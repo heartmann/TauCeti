@@ -61,6 +61,22 @@ lemma μIso_hom_natural_right (X : C) {Y Y' : C} (g : Y ⟶ Y') :
     F.obj X ◁ F.map g ≫ (Q.μIso X Y').hom = (Q.μIso X Y).hom ≫ F.map (X ◁ g) := by
   simpa using Q.μIso_hom_natural (𝟙 X) g
 
+/-- Naturality of the inverse tensor comparison in both inputs. -/
+@[reassoc (attr := simp)]
+lemma μIso_inv_natural {X X' Y Y' : C} (f : X ⟶ X') (g : Y ⟶ Y') :
+    (Q.μIso X Y).inv ≫ (F.map f ⊗ₘ F.map g) = F.map (f ⊗ₘ g) ≫ (Q.μIso X' Y').inv :=
+  (CommSq.horiz_inv ⟨(Q.μIso_hom_natural f g).symm⟩).w
+
+@[reassoc (attr := simp)]
+lemma μIso_inv_natural_left {X X' : C} (f : X ⟶ X') (Y : C) :
+    (Q.μIso X Y).inv ≫ F.map f ▷ F.obj Y = F.map (f ▷ Y) ≫ (Q.μIso X' Y).inv := by
+  simpa using Q.μIso_inv_natural f (𝟙 Y)
+
+@[reassoc (attr := simp)]
+lemma μIso_inv_natural_right (X : C) {Y Y' : C} (g : Y ⟶ Y') :
+    (Q.μIso X Y).inv ≫ F.obj X ◁ F.map g = F.map (X ◁ g) ≫ (Q.μIso X Y').inv := by
+  simpa using Q.μIso_inv_natural (𝟙 X) g
+
 /-- The comparison as an isomorphism of bifunctors. -/
 def μNatIso : F.prod F ⋙ tensor D ≅ tensor C ⋙ F :=
   NatIso.ofComponents (fun p ↦ Q.μIso p.1 p.2) fun f ↦ Q.μIso_hom_natural f.1 f.2
@@ -123,6 +139,11 @@ lemma toCoreMonoidal_εIso (h : Q.IsNormalized) (assoc) :
 @[simp]
 lemma toCoreMonoidal_μIso (h : Q.IsNormalized) (assoc) (X Y : C) :
     (Q.toCoreMonoidal h assoc).μIso X Y = Q.μIso X Y := (rfl)
+
+/-- Forgetting the monoidal structure built from `Q` recovers its comparisons. -/
+lemma ofMonoidal_toCoreMonoidal (h : Q.IsNormalized) (assoc) :
+    letI := (Q.toCoreMonoidal h assoc).toMonoidal
+    ofMonoidal F = Q := (rfl)
 
 /-- The natural automorphism obtained by going around the left unit triangle. -/
 def leftDefect : F ≅ F :=
@@ -315,8 +336,9 @@ lemma rightDefect_adjust (a b : F ≅ F) (hb : b.app (𝟙_ C) = Iso.refl _) :
     tensorIso_hom, Iso.refl_hom, Iso.app_hom, NatTrans.comp_app, Category.assoc]
   rw [whiskerLeft_comp_tensorHom_assoc, comp_id, rightUnitor_inv_comp_tensorHom_assoc]
 
-/-- Correct the left triangle on the second input. Then the remaining right defect
-fixes the unit, so correcting it on the first input preserves the left triangle. -/
+/-- The normalization of `Q` keeps the functor and unit identification fixed and satisfies
+both unit triangles (`isNormalized_normalize`). It precomposes the tensorator with the inverse
+left defect on the second input, then with the inverse remaining right defect on the first. -/
 def normalize : F.QuasiTensor :=
   let P := Q.adjust (Iso.refl F) Q.leftDefect.symm
   P.adjust P.rightDefect.symm (Iso.refl F)
@@ -345,6 +367,7 @@ theorem isNormalized_normalize : Q.normalize.IsNormalized := by
   have hl : P.leftDefect = Iso.refl F := by
     rw [leftDefect_adjust _ _ _ (by rfl)]
     simp
+  -- The remaining right defect fixes the unit, so correcting it preserves the left triangle.
   have hr : P.rightDefect.symm.app (𝟙_ C) = Iso.refl _ := by
     have h := P.leftDefect_app_unit_eq_rightDefect.symm
     rw [hl] at h
@@ -355,14 +378,14 @@ theorem isNormalized_normalize : Q.normalize.IsNormalized := by
 
 /-- Normalization fixes every choice already satisfying the unit laws. -/
 @[simp]
-theorem normalize_eq_iff : Q.normalize = Q ↔ Q.IsNormalized := by
+theorem normalize_eq_self_iff : Q.normalize = Q ↔ Q.IsNormalized := by
   refine ⟨fun h ↦ h ▸ Q.isNormalized_normalize, fun h ↦ ?_⟩
   obtain ⟨hl, hr⟩ := Q.isNormalized_iff.mp h
   simp [normalize_def, hl, hr]
 
 @[simp]
 lemma normalize_normalize : Q.normalize.normalize = Q.normalize :=
-  Q.normalize.normalize_eq_iff.mpr Q.isNormalized_normalize
+  Q.normalize.normalize_eq_self_iff.mpr Q.isNormalized_normalize
 
 /-- Compose the comparisons in the same order as the underlying functors. -/
 def comp {K : D ⥤ E} (R : K.QuasiTensor) : (F ⋙ K).QuasiTensor where
@@ -379,6 +402,11 @@ lemma comp_εIso {K : D ⥤ E} (R : K.QuasiTensor) :
 @[simp]
 lemma comp_μIso {K : D ⥤ E} (R : K.QuasiTensor) (X Y : C) :
     (Q.comp R).μIso X Y = R.μIso (F.obj X) (F.obj Y) ≪≫ K.mapIso (Q.μIso X Y) := (rfl)
+
+/-- Forgetting coherence commutes with composition of monoidal functors. -/
+@[simp]
+lemma comp_ofMonoidal (F : C ⥤ D) (K : D ⥤ E) [F.Monoidal] [K.Monoidal] :
+    (ofMonoidal F).comp (ofMonoidal K) = ofMonoidal (F ⋙ K) := (rfl)
 
 /-- A morphism of quasi-tensor structures is a natural transformation compatible
 with the chosen unit identifications and tensor comparisons. -/
@@ -442,7 +470,7 @@ lemma IsHom.inv {e : F ≅ G} (h : Q.IsHom P e.hom) : P.IsHom Q e.inv where
 
 /-- A morphism intertwines the left unit defects. -/
 @[reassoc]
-lemma IsHom.leftDefect_hom (h : Q.IsHom P τ) :
+lemma IsHom.leftDefect_hom_comp (h : Q.IsHom P τ) :
     Q.leftDefect.hom ≫ τ = τ ≫ P.leftDefect.hom := by
   ext X
   simp only [NatTrans.comp_app, leftDefect_hom_app, Category.assoc, NatTrans.naturality,
@@ -451,7 +479,7 @@ lemma IsHom.leftDefect_hom (h : Q.IsHom P τ) :
 
 /-- A morphism intertwines the right unit defects. -/
 @[reassoc]
-lemma IsHom.rightDefect_hom (h : Q.IsHom P τ) :
+lemma IsHom.rightDefect_hom_comp (h : Q.IsHom P τ) :
     Q.rightDefect.hom ≫ τ = τ ≫ P.rightDefect.hom := by
   ext X
   simp only [NatTrans.comp_app, rightDefect_hom_app, Category.assoc, NatTrans.naturality,
@@ -473,9 +501,9 @@ theorem IsHom.normalize (h : Q.IsHom P τ) : Q.normalize.IsHom P.normalize τ :=
   have hl : (Q.adjust (Iso.refl F) Q.leftDefect.symm).IsHom
       (P.adjust (Iso.refl G) P.leftDefect.symm) τ := by
     apply h.adjust (by simp)
-    exact (CommSq.horiz_inv ⟨h.leftDefect_hom⟩).w
+    exact (CommSq.horiz_inv ⟨h.leftDefect_hom_comp⟩).w
   apply hl.adjust _ (by simp)
-  exact (CommSq.horiz_inv ⟨hl.rightDefect_hom⟩).w
+  exact (CommSq.horiz_inv ⟨hl.rightDefect_hom_comp⟩).w
 
 variable (Q)
 
@@ -496,6 +524,11 @@ lemma transport_εIso (e : F ≅ G) :
 lemma transport_μIso (e : F ≅ G) (X Y : C) :
     (Q.transport e).μIso X Y =
       (e.symm.app X ⊗ᵢ e.symm.app Y) ≪≫ Q.μIso X Y ≪≫ e.app (X ⊗ Y) := (rfl)
+
+/-- Transporting the comparisons of a monoidal functor agrees with monoidal transport. -/
+lemma transport_ofMonoidal [F.Monoidal] (e : F ≅ G) :
+    letI := Monoidal.transport e
+    (ofMonoidal F).transport e = ofMonoidal G := (rfl)
 
 /-- The transported comparisons make the given isomorphism comparison-preserving. -/
 lemma isHom_transport (e : F ≅ G) : Q.IsHom (Q.transport e) e.hom where
@@ -530,10 +563,11 @@ lemma normalize_transport (e : F ≅ G) :
     (Q.transport e).normalize = Q.normalize.transport e :=
   ((Q.normalize.transport_eq_iff e).mpr (Q.isHom_transport e).normalize).symm
 
+/-- Transport along a natural isomorphism preserves and reflects both unit laws. -/
 @[simp]
 theorem isNormalized_transport_iff (e : F ≅ G) :
     (Q.transport e).IsNormalized ↔ Q.IsNormalized := by
-  rw [← normalize_eq_iff, normalize_transport, ← Q.normalize_eq_iff]
+  rw [← normalize_eq_self_iff, normalize_transport, ← Q.normalize_eq_self_iff]
   exact ⟨fun h ↦ by simpa using congrArg (fun R ↦ transport R e.symm) h,
     fun h ↦ by rw [h]⟩
 

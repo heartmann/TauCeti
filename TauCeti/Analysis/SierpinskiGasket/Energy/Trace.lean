@@ -67,8 +67,9 @@ theorem energyLimit_eq_sum (f : Plane → ℝ) :
   exact Fintype.sum_equiv (Equiv.funUnique (Fin 1) (Fin 3)) _ _ fun w ↦ by
     simp [List.ofFn_succ, Equiv.funUnique]
 
-/-- The energy already equals the level-`m` energy exactly when each subsequent step
-obeys the midpoint rule. In particular every such function has finite energy. -/
+/-- The energy equals the level-`m` energy exactly when `f` follows the `(2/5, 2/5, 1/5)` rule
+at every subsequent step, meaning that for every `n ≥ m`, `f` agrees with `ruleExtension n f` on
+`V_(n+1)`. In particular every such function has finite energy. -/
 theorem energyLimit_eq_ofReal_energy_iff {m : ℕ} {f : Plane → ℝ} :
     energyLimit f = ENNReal.ofReal (energy m f) ↔
       ∀ n ≥ m, EqOn f (ruleExtension n f) (vertices (n + 1)) := by

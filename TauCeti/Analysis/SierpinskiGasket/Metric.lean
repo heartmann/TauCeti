@@ -16,8 +16,6 @@ import TauCeti.Combinatorics.ElectricalNetwork.ResistanceMetric
 The trace of the energy on each vertex set is the level energy. Consequently, the resistance
 of two vertices is their effective resistance in *any* level network containing them
 (`resistance_eq_effResistance`). In particular it inherits the triangle inequality.
-The variational definition on the plane gives infinite resistance between distinct points
-if either lies outside the vertex set.
 
 Energy self-similarity makes each cell map a contraction in resistance with factor `3/5`.
 Applying the chain of corners estimate and Euclidean cell separation then gives a Hölder
@@ -66,21 +64,6 @@ theorem resistance_corner {i j : Fin 3} (hij : i ≠ j) :
   rw [resistance_eq_effResistance 0 (corner_mem_vertices 0 i) (corner_mem_vertices 0 j),
     effResistance_levelNetwork_zero_corner hij, ENNReal.ofReal_div_of_pos (by norm_num)]
   simp
-
-/-- Away from the diagonal, resistance is finite precisely for pairs of vertices. -/
-theorem resistance_lt_top_iff {x y : Plane} (hxy : x ≠ y) :
-    resistance x y < ⊤ ↔ x ∈ vertexSet ∧ y ∈ vertexSet := by
-  have key {a b : Plane} (hab : a ≠ b) (h : resistance a b < ⊤) : a ∈ vertexSet := by
-    by_contra ha
-    have hz : energyLimit (Pi.single a 1) = 0 := by
-      rw [← energyLimit_zero]
-      exact energyLimit_congr fun z hz ↦ Pi.single_eq_of_ne (ne_of_mem_of_not_mem hz ha) _
-    have hle := inv_energyLimit_le_resistance (x := a) (y := b) (f := Pi.single a 1)
-      (by simp) (Pi.single_eq_of_ne hab.symm _)
-    rw [hz, ENNReal.inv_zero] at hle
-    exact h.not_ge hle
-  exact ⟨fun h ↦ ⟨key hxy h, key hxy.symm (resistance_comm x y ▸ h)⟩,
-    fun h ↦ resistance_lt_top h.1 h.2⟩
 
 /-- Resistance separates points. -/
 @[simp]

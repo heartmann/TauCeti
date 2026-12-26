@@ -9,6 +9,7 @@ public import TauCeti.RepresentationTheory.Subrepresentation
 public import TauCeti.RingTheory.KrullSchmidt.Indecomposable
 import Mathlib.RingTheory.Nilpotent.Lemmas
 import TauCeti.LinearAlgebra.Dimension.Submodule
+import TauCeti.LinearAlgebra.Eigenspace.Separation
 import TauCeti.LinearAlgebra.End.Nilpotent.Basic
 
 /-!
@@ -44,9 +45,8 @@ theorem Representation.isIndecomposableModule_asModule_of_isNilpotent_sub_smul_o
   have hker (S : Subrepresentation ρ) (hs : S.toSubmodule ≠ ⊤) :
       S.toSubmodule ≤ LinearMap.ker (f ^ n) := by
     have hstable : ∀ x ∈ S.toSubmodule, f x ∈ S.toSubmodule := by
-      intro x hx
-      simp only [f, LinearMap.sub_apply, LinearMap.smul_apply, one_apply_eq_self]
-      exact S.toSubmodule.sub_mem (S.apply_mem_toSubmodule g hx) (S.toSubmodule.smul_mem a hx)
+      simpa only [f, pow_one] using Module.End.pow_sub_smul_one_mem (f := ρ g)
+        (P := S.toSubmodule) (fun _ hx ↦ S.apply_mem_toSubmodule g hx) a 1
     have hdim := Submodule.finrank_lt hs
     have hz := Module.End.pow_eq_zero_of_finrank_le (f.restrict hstable)
       (Module.End.isNilpotent.restrict hstable hnil) (n := n) (by omega)

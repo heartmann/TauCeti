@@ -8,7 +8,6 @@ module
 public import TauCeti.Algebra.AlgebraicGroup.MultiplicativeType.NewtonSlopes
 public import TauCeti.NumberTheory.LocalField.Unramified.Frobenius
 public import TauCeti.NumberTheory.LocalField.Unramified.KottwitzSet
-import TauCeti.Algebra.AlgebraicGroup.MultiplicativeType.Norm
 
 /-!
 # Kottwitz's set `B(T)` of an unramified torus
@@ -44,6 +43,7 @@ determine the class.
 
 * `TauCeti.MaxUnramifiedCompletion.torusKottwitzEquiv`: the bijection from `B(T)` to the
   coinvariants of `σ` on `X_*`.
+* `TauCeti.MaxUnramifiedCompletion.torusKottwitzMulEquiv`: the Kottwitz map as a group isomorphism.
 * `TauCeti.MaxUnramifiedCompletion.torusNewtonPoint`: the Newton point of a class in `B(T)`.
 
 ## Main results
@@ -114,37 +114,48 @@ invariant, in the integral coinvariants. -/
 theorem torusKottwitzEquiv_mk_twistedNorm (n : ℕ) (b : WithConv (H →ₐ[E] Breve E)) :
     torusKottwitzEquiv hsplit
         (.mk _ ((AlgHom.mapValue (frobenius E : Breve E →ₐ[E] Breve E)).twistedNorm n b)) =
-      n • torusKottwitzEquiv hsplit (.mk _ b) := by
-  let κ := (cocharacterOfPoint hsplit (valuation (Breve E)).normalizedValuation).toCoinvariants
-    (G := WithConv (H →ₐ[E] Breve E))
-    (cocharacterAut H (frobenius E))
-  have hκ : ∀ x, κ (AlgHom.mapValue (frobenius E : Breve E →ₐ[E] Breve E) x) = κ x := by
-    intro x
-    apply Multiplicative.ext
-    simp only [κ, MonoidHom.toAdd_toCoinvariants_apply,
-      toAdd_cocharacterOfPoint_mapValue hsplit normalizedValuation_comp_frobenius,
-      AddEquiv.zpowersRepresentation_mk_self_apply]
-  simpa only [κ, torusKottwitzEquiv_mk, toAdd_pow, MonoidHom.toAdd_toCoinvariants_apply] using
-    congrArg Multiplicative.toAdd (MonoidHom.map_twistedNorm_eq_pow κ hκ n b)
+      n • torusKottwitzEquiv hsplit (.mk _ b) :=
+  twistedConjClassesEquivCoinvariants_mk_twistedNorm hsplit _ _ _ n b
 
 /-- With the group law on `B(T)`, the Kottwitz map turns products into sums. -/
 @[simp]
 theorem torusKottwitzEquiv_mul [Coalgebra.IsCocomm E H] (x y : KottwitzSet E H) :
     torusKottwitzEquiv hsplit (x * y) =
-      torusKottwitzEquiv hsplit x + torusKottwitzEquiv hsplit y := by
-  obtain ⟨b, rfl⟩ := MonoidHom.TwistedConjClasses.mk_surjective _ x
-  obtain ⟨c, rfl⟩ := MonoidHom.TwistedConjClasses.mk_surjective _ y
-  let q := AlgHom.TwistedConjClasses.mkHom (H := H) (frobenius E : Breve E →ₐ[E] Breve E)
-  have h := map_mul q b c
-  simp only [q, AlgHom.TwistedConjClasses.mkHom_apply] at h
-  rw [← h]
-  simp only [torusKottwitzEquiv_mk, map_mul, toAdd_mul, map_add]
+      torusKottwitzEquiv hsplit x + torusKottwitzEquiv hsplit y :=
+  twistedConjClassesEquivCoinvariants_mul hsplit _ _ _ x y
 
 /-- The trivial class has Kottwitz invariant zero. -/
 @[simp]
 theorem torusKottwitzEquiv_one [Coalgebra.IsCocomm E H] :
-    torusKottwitzEquiv hsplit 1 = 0 := by
-  simpa using (torusKottwitzEquiv_mul hsplit 1 1).symm
+    torusKottwitzEquiv hsplit 1 = 0 :=
+  twistedConjClassesEquivCoinvariants_one hsplit _ _ _
+
+section IsCocomm
+
+variable [Coalgebra.IsCocomm E H]
+
+/-- The Kottwitz map of an unramified torus as a group isomorphism. -/
+noncomputable def torusKottwitzMulEquiv :
+    KottwitzSet E H ≃*
+      Multiplicative (cocharacterAut H (frobenius E)).zpowersRepresentation.Coinvariants :=
+  twistedConjClassesMulEquivCoinvariants hsplit normalizedValuation_comp_frobenius
+    (Valuation.normalizedValuation_surjective _) fun _ hn ↦
+      ker_normalizedValuation_subset_range_commutatorMap_iterate hn
+
+/-- The group isomorphism sends a class to its Kottwitz invariant. -/
+@[simp]
+theorem torusKottwitzMulEquiv_apply (x : KottwitzSet E H) :
+    torusKottwitzMulEquiv hsplit x = .ofAdd (torusKottwitzEquiv hsplit x) :=
+  twistedConjClassesMulEquivCoinvariants_apply hsplit _ _ _ x
+
+/-- The inverse group isomorphism is the inverse Kottwitz map on the underlying class. -/
+@[simp]
+theorem torusKottwitzMulEquiv_symm_apply
+    (x : Multiplicative (cocharacterAut H (frobenius E)).zpowersRepresentation.Coinvariants) :
+    (torusKottwitzMulEquiv hsplit).symm x = (torusKottwitzEquiv hsplit).symm x.toAdd :=
+  twistedConjClassesMulEquivCoinvariants_symm_apply hsplit _ _ _ x
+
+end IsCocomm
 
 /-- The class in `B(T)` that corresponds to the class of a cocharacter `λ` is the class of `λ(π)`,
 for every uniformizer `π` of `E`. -/
@@ -210,9 +221,8 @@ variable [IsMulTorsionFree (CharacterGroup E (Breve E) H)]
 /-- A class of an unramified torus has zero Newton point exactly when its Kottwitz
 invariant has finite additive order. -/
 theorem torusNewtonPoint_eq_zero_iff_isOfFinAddOrder (x : KottwitzSet E H) :
-    torusNewtonPoint hsplit x = 0 ↔ IsOfFinAddOrder (torusKottwitzEquiv hsplit x) := by
-  obtain ⟨b, rfl⟩ := MonoidHom.TwistedConjClasses.mk_surjective _ x
-  rw [torusNewtonPoint_mk, torusKottwitzEquiv_mk, cocharacterAverage_eq_zero_iff_isOfFinAddOrder]
+    torusNewtonPoint hsplit x = 0 ↔ IsOfFinAddOrder (torusKottwitzEquiv hsplit x) :=
+  newtonCocharacter_eq_zero_iff_isOfFinAddOrder hsplit _ _ _ x
 
 /-- The Newton point of the class in `B(T)` that corresponds to the class of a cocharacter `λ` under
 `torusKottwitzEquiv` is the average of `λ` over the powers of Frobenius. For the relation of this

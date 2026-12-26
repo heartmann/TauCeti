@@ -7,6 +7,7 @@ module
 
 public import TauCeti.Combinatorics.ButcherTree.Basic
 public import TauCeti.Order.Sigma
+public import TauCeti.Order.SuccPred.Sigma
 public import TauCeti.Order.SuccPred.Tree
 public import Mathlib.Basic.Finite.Sigma
 public import Mathlib.Data.Fintype.WithTopBot

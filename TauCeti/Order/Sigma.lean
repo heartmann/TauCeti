@@ -6,42 +6,20 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.Order.Sigma
-public import Mathlib.Order.SuccPred.Basic
 public import Mathlib.Order.Bounds.Basic
+public import Mathlib.Order.WithBot
 
 /-!
-# Disjoint sums of orders with predecessors and meets
+# Meets in disjoint sums with a new bottom
 
-In a disjoint sum every predecessor stays in its own summand. After adjoining a bottom
-element, two elements of different summands have a meet, namely the new bottom. Thus a
+After adjoining a bottom element, two elements of different summands have a meet,
+namely the new bottom. Within a summand the original meet is preserved. Thus a
 family of trees ordered by ancestry can be joined at a new common root.
 -/
 
 public section
 
 variable {ι : Type*} {α : ι → Type*}
-
-namespace Sigma
-
-open Order
-
-variable [∀ i, Preorder (α i)] [∀ i, PredOrder (α i)]
-
-/-- The predecessor order on a disjoint sum is computed in each summand. -/
-instance predOrder : PredOrder (Σ i, α i) where
-  pred x := ⟨x.1, pred x.2⟩
-  pred_le x := Sigma.mk_le_mk_iff.mpr (pred_le _)
-  min_of_le_pred := by
-    rintro _ h _ ⟨i, a, b, hab⟩
-    exact Sigma.mk_le_mk_iff.mpr (min_of_le_pred ((Sigma.mk_le_mk_iff (α := α) (i := i)).mp h) hab)
-  le_pred_of_lt := by
-    rintro _ _ ⟨i, a, b, h⟩
-    exact Sigma.mk_le_mk_iff.mpr (le_pred_of_lt h)
-
-@[simp] theorem pred_mk (i : ι) (x : α i) :
-    pred (Sigma.mk i x) = Sigma.mk i (pred x) := (rfl)
-
-end Sigma
 
 namespace WithBot
 

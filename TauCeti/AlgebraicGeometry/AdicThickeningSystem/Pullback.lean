@@ -65,18 +65,8 @@ private lemma isPullback_pullbackMap_fst (f : 𝔛 ⟶ 𝔖) (g : 𝔜 ⟶ 𝔖)
       (Limits.pullback.map (f.app n) (g.app n) (f.app (n + 1)) (g.app (n + 1))
         (𝔛.ι n) (𝔜.ι n) (𝔖.ι n) (f.naturality n).symm (g.naturality n).symm)
       (Limits.pullback.fst (f.app n) (g.app n))
-      (Limits.pullback.fst (f.app (n + 1)) (g.app (n + 1))) (𝔛.ι n) := by
-  have hout : IsPullback
-      (Limits.pullback.map (f.app n) (g.app n) (f.app (n + 1)) (g.app (n + 1))
-          (𝔛.ι n) (𝔜.ι n) (𝔖.ι n) (f.naturality n).symm (g.naturality n).symm ≫
-        Limits.pullback.snd (f.app (n + 1)) (g.app (n + 1)))
-      (Limits.pullback.fst (f.app n) (g.app n))
-      (g.app (n + 1)) (𝔛.ι n ≫ f.app (n + 1)) := by
-    rw [Limits.pullback.lift_snd, f.naturality]
-    exact (IsPullback.of_hasPullback (f.app n) (g.app n)).flip.paste_horiz
-      (IsAdicHom.isPullback (f := g) n)
-  exact hout.of_right (by simp)
-    (IsPullback.of_hasPullback (f.app (n + 1)) (g.app (n + 1))).flip
+      (Limits.pullback.fst (f.app (n + 1)) (g.app (n + 1))) (𝔛.ι n) :=
+  IsPullback.pullback_map_fst (f.naturality n).symm (IsAdicHom.isPullback (f := g) n).flip
 
 /-- Pasting `isPullback_pullbackMap_fst` across the first `m` transitions shows that the level map
 of the levelwise fibre product is the base change of `𝔛.levelMap m`. -/

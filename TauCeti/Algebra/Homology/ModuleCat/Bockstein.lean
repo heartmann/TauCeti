@@ -11,6 +11,7 @@ public import TauCeti.Algebra.Category.ModuleCat.Tower.Subsequence
 public import TauCeti.Algebra.Homology.ModuleCat.AdicCompletion
 import TauCeti.Algebra.Category.ModuleCat.Tower.Exact
 import TauCeti.Algebra.Homology.ShortComplex.ShortExact
+import TauCeti.RingTheory.AdicCompletion.DerivedComplete.BoundedTorsion
 
 /-!
 # The Bockstein sequence of towers
@@ -236,18 +237,6 @@ theorem adicCompletionToLimReduction_of (r : R) (i : ι) (x : K.homology i) :
     (x := AdicCompletion.of _ _ x) (y := x) rfl).trans
     (K.coe_homologyToLimReduction_apply r i x (n + 1)).symm
 
-/-- When integral classes already cover the completion and compatible roots vanish
-in the next homology, the comparison agrees with the integral control equivalence. -/
-theorem adicCompletionHomologyEquiv_toLinearMap
-    (hi : IsPrecomplete (Ideal.span {r}) (K.homology i))
-    (hj : Function.Injective (telescope (K.homology j) r)) :
-    (K.adicCompletionHomologyEquiv h hij hi hj).toLinearMap =
-      K.adicCompletionToLimReduction r i := by
-  apply LinearMap.ext
-  intro x
-  obtain ⟨y, rfl⟩ := AdicCompletion.of_surjective _ _ x
-  rw [LinearEquiv.coe_toLinearMap, adicCompletionHomologyEquiv_of, adicCompletionToLimReduction_of]
-
 include h in
 /-- The completion of homology embeds in the limit of homology of reductions. -/
 theorem adicCompletionToLimReduction_injective (i : ι) :
@@ -324,6 +313,81 @@ theorem adicCompletionToLimReduction_bijective_of_bounded_torsion {k : ℕ}
     exact ht n x hx
   exact (K.adicCompletionToLimReduction_bijective_iff h hij).mpr
     (Submodule.subsingleton_iff_eq_bot.mpr (lim_eq_bot_of_isProZero hz))
+
+/-! ### Integral control -/
+
+/-- If `r` acts injectively on each term of `K` and the next homology admits no nonzero
+compatible sequence of `r`-power roots, the completion of homology identifies with the
+limit of the homology of the reductions. -/
+def adicCompletionHomologyEquiv (hj : Function.Injective (telescope (K.homology j) r)) :
+    AdicCompletion (Ideal.span {r}) (K.homology i) ≃ₗ[R] (K.homologyReductionTower r i).lim :=
+  LinearEquiv.ofBijective (K.adicCompletionToLimReduction r i) <| by
+    apply (K.adicCompletionToLimReduction_bijective_iff h hij).mpr
+    refine subsingleton_of_forall_eq 0 fun y ↦ ?_
+    obtain ⟨x, rfl⟩ := K.limMap_homologyReductionBockstein_surjective h hij y
+    refine ModuleTower.lim_ext _ fun n ↦ ?_
+    rw [map_zero, ← LinearMap.comp_apply, limπ_comp_limMap, LinearMap.comp_apply]
+    rw [← Subtype.coe_inj, homologyReductionBockstein_app_apply, Submodule.coe_zero]
+    exact K.δ_limπ_homologyReductionTower_eq_zero h hij hj x n
+
+/-- The linear map underlying the equivalence is the completion comparison. -/
+@[simp]
+theorem adicCompletionHomologyEquiv_toLinearMap
+    (hj : Function.Injective (telescope (K.homology j) r)) :
+    (K.adicCompletionHomologyEquiv h hij hj).toLinearMap = K.adicCompletionToLimReduction r i :=
+  (rfl)
+
+/-- The comparison sends an integral class to its family of reductions. -/
+@[simp]
+theorem adicCompletionHomologyEquiv_of (hj : Function.Injective (telescope (K.homology j) r))
+    (x : K.homology i) :
+    K.adicCompletionHomologyEquiv h hij hj (AdicCompletion.of _ _ x) =
+      K.homologyToLimReduction r i x := by
+  rw [← LinearEquiv.coe_toLinearMap, adicCompletionHomologyEquiv_toLinearMap,
+    adicCompletionToLimReduction_of]
+
+include h hij in
+/-- Precompleteness in the current degree and absence of compatible roots in the next
+suffice to lift any compatible family of homology classes. -/
+theorem homologyToLimReduction_surjective
+    (hi : IsPrecomplete (Ideal.span {r}) (K.homology i))
+    (hj : Function.Injective (telescope (K.homology j) r)) :
+    Function.Surjective (K.homologyToLimReduction r i) := by
+  simpa only [Function.comp_def, adicCompletionHomologyEquiv_of] using
+    (K.adicCompletionHomologyEquiv h hij hj).surjective.comp
+      (AdicCompletion.of_surjective (Ideal.span {r}) (K.homology i))
+
+include h in
+/-- **Integral control** (Pan, Lemma 4.4.4). Suppose each term of `K` is
+derived `(r)`-complete with `r` acting injectively. If the inverse limit of `H_i(K / rⁿ K)`
+has bounded `r`-power torsion, then `H_i(K)` is classically `(r)`-adically complete.
+The torsion bound is only needed in degree `i`. -/
+theorem isAdicComplete_homology_of_bounded_torsion (i : ι)
+    (hc : ∀ a, IsDerivedComplete (Ideal.span {r}) (K.X a)) {k : ℕ}
+    (ht : ∀ x : (K.homologyReductionTower r i).lim, r ^ (k + 1) • x = 0 → r ^ k • x = 0) :
+    IsAdicComplete (Ideal.span {r}) (K.homology i) := by
+  have hH := (K.sc i).isDerivedComplete_homology (hc _) (hc _) (hc _)
+  refine hH.isAdicComplete_span_singleton_of_bounded_torsion_adicCompletion (k := k)
+    fun x hx ↦ ?_
+  apply K.adicCompletionToLimReduction_injective h i
+  rw [map_smul, map_zero]
+  apply ht
+  rw [← map_smul, hx, map_zero]
+
+include h hij in
+/-- Suppose `c.Rel i j` and each term of `K` is derived `(r)`-complete with `r` acting
+injectively. If the inverse limit of `H_i(K / rⁿ K)` has bounded `r`-power torsion,
+reduction maps `H_i(K)` bijectively onto that limit (Pan, Lemma 4.4.4). -/
+theorem homologyToLimReduction_bijective_of_bounded_torsion
+    (hc : ∀ a, IsDerivedComplete (Ideal.span {r}) (K.X a)) {k : ℕ}
+    (ht : ∀ x : (K.homologyReductionTower r i).lim, r ^ (k + 1) • x = 0 → r ^ k • x = 0) :
+    Function.Bijective (K.homologyToLimReduction r i) := by
+  have hcomplete := K.isAdicComplete_homology_of_bounded_torsion h i hc ht
+  have hHj := (K.sc j).isDerivedComplete_homology (hc _) (hc _) (hc _)
+  have hj := (hHj.bijective (Ideal.mem_span_singleton_self r)).injective
+  simpa only [Function.comp_def, adicCompletionHomologyEquiv_of] using
+    (K.adicCompletionHomologyEquiv h hij hj).bijective.comp
+      (AdicCompletion.of_bijective_iff.mpr hcomplete)
 
 /-! ### Naturality in the complex -/
 

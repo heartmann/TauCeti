@@ -5,13 +5,14 @@ Authors: The Tau Ceti contributors
 -/
 module
 
+public import TauCeti.Analysis.FunctionalSpaces.FourierRestriction.FreeEvolution
 public import TauCeti.Analysis.FunctionalSpaces.FourierRestriction.TimeTrace
 public import TauCeti.Analysis.Sobolev.BesselPotential.WeightedL2
 import TauCeti.Analysis.Fourier.ChangeOfVariables
+import TauCeti.Analysis.Fourier.Continuous
 import TauCeti.MeasureTheory.Function.Lp.Basic
 import TauCeti.MeasureTheory.Function.Lp.CastMeasure
 import TauCeti.MeasureTheory.Function.Lp.Curry
-import TauCeti.MeasureTheory.Function.Lp.Multiplication.Unimodular
 import TauCeti.MeasureTheory.Integral.Bochner.Lp
 import TauCeti.MeasureTheory.Measure.Prod
 import TauCeti.MeasureTheory.Measure.WithDensity
@@ -41,59 +42,6 @@ open scoped FourierTransform ENNReal Real RealInnerProductSpace
 namespace TauCeti
 
 variable {Ξ : Type*} [MeasurableSpace Ξ] {m : Measure Ξ} {h w : Ξ → ℝ} {b : ℝ}
-
-/-- At zero dispersion the restriction measure is the product of the Sobolev measure in
-time frequency with `w² m` in space frequency. -/
-theorem fourierRestrictionMeasure_zero [SFinite m] (hw : Measurable w) (b : ℝ) :
-    fourierRestrictionMeasure m 0 w b =
-      (volume.withDensity fun σ : ℝ ↦ ENNReal.ofReal ((1 + ‖σ‖ ^ 2) ^ b)).prod
-        (m.withDensity fun ξ ↦ ENNReal.ofReal (w ξ ^ 2)) := by
-  rw [fourierRestrictionMeasure_def, prod_withDensity (by fun_prop) (by fun_prop)]
-  congr 1
-  funext ⟨σ, ξ⟩
-  simp [ENNReal.ofReal_mul (sq_nonneg _), mul_comm]
-
-section FreeEvolution
-
-variable {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]
-
-/-- Free evolution `U_h(t)` on spatial Fourier data for a measurable dispersion relation `h`.
-The measure can incorporate the spatial Sobolev weight. -/
-def freeEvolution (hh : Measurable h) (t : ℝ) : Lp E 2 m ≃ₗᵢ[ℂ] Lp E 2 m :=
-  Lp.mulUnimodularₗᵢ E 2 (fun ξ ↦ (𝐞 (t * h ξ) : ℂ))
-    ((continuous_subtypeVal.comp Real.continuous_fourierChar).measurable.comp
-      (measurable_const.mul hh)).aestronglyMeasurable (.of_forall fun _ ↦ by simp)
-
-/-- Free evolution multiplies spatial Fourier data by the phase `e^{2πith(ξ)}`. -/
-theorem coeFn_freeEvolution (hh : Measurable h) (t : ℝ) (f : Lp E 2 m) :
-    freeEvolution hh t f =ᵐ[m] fun ξ ↦ (𝐞 (t * h ξ) : ℂ) • f ξ := by
-  unfold freeEvolution
-  exact Lp.coeFn_mulUnimodularₗᵢ _ _ f
-
-/-- At time zero free evolution fixes every datum. -/
-@[simp]
-theorem freeEvolution_zero_apply (hh : Measurable h) (f : Lp E 2 m) :
-    freeEvolution hh 0 f = f := by
-  apply Lp.ext
-  simpa using coeFn_freeEvolution hh 0 f
-
-/-- The group law for free evolution. -/
-theorem freeEvolution_add_apply (hh : Measurable h) (s t : ℝ) (f : Lp E 2 m) :
-    freeEvolution hh (s + t) f = freeEvolution hh s (freeEvolution hh t f) := by
-  apply Lp.ext
-  filter_upwards [coeFn_freeEvolution hh (s + t) f, coeFn_freeEvolution hh t f,
-    coeFn_freeEvolution hh s (freeEvolution hh t f)] with ξ hst ht hs
-  rw [hst, hs, ht, add_mul, AddChar.map_add_eq_mul, Circle.coe_mul, mul_smul]
-
-/-- Evolution backwards in time is the inverse of free evolution. -/
-@[simp]
-theorem freeEvolution_symm (hh : Measurable h) (t : ℝ) :
-    (freeEvolution hh t : Lp E 2 m ≃ₗᵢ[ℂ] Lp E 2 m).symm = freeEvolution hh (-t) := by
-  ext f : 1
-  rw [LinearIsometryEquiv.symm_apply_eq, ← freeEvolution_add_apply, add_neg_cancel,
-    freeEvolution_zero_apply]
-
-end FreeEvolution
 
 namespace FourierRestrictionSpace
 
@@ -139,19 +87,18 @@ and the initial data. In the modulation variable it is the elementary tensor
 `σ ↦ η̂(σ) • f`, so the construction makes sense for every real order `b`. -/
 def cutoffFreeSolution (hh : Measurable h) (hw : Measurable w) :
     H^{b}(ℝ, ℂ) →L[ℂ] H →L[ℂ] FourierRestrictionSpace E m h w b :=
-  let ν := volume.withDensity fun σ : ℝ ↦ ENNReal.ofReal ((1 + ‖σ‖ ^ 2) ^ b)
-  let T := (fourierFunₗᵢ ℝ H b).symm.trans (besselPotentialEquiv hh hw).symm
+  let T := (toLpₗᵢ ℝ H b 2).symm.trans (besselPotentialEquiv hh hw).symm
   (ContinuousLinearMap.compL ℂ H _ _ T.toContinuousLinearEquiv.toContinuousLinearMap).comp
-    (((ContinuousLinearMap.lsmul (E := H) ℂ ℂ).flip.compLpL₂ 2 ν).flip.comp
-      (fourierFunₗᵢ ℝ ℂ b).toContinuousLinearEquiv.toContinuousLinearMap)
+    (((ContinuousLinearMap.lsmul (E := H) ℂ ℂ).flip.compLpL₂ 2 (volume : Measure ℝ)).flip.comp
+      (toLpₗᵢ ℝ ℂ b 2).toContinuousLinearEquiv.toContinuousLinearMap)
 
 /-- Undoing the evolution leaves just the time factor times the initial data. -/
 @[simp]
 theorem besselPotentialEquiv_cutoffFreeSolution (hh : Measurable h) (hw : Measurable w)
     (η : H^{b}(ℝ, ℂ)) (f : H) :
     besselPotentialEquiv hh hw (cutoffFreeSolution hh hw η f) =
-      (fourierFunₗᵢ ℝ H b).symm
-        ((ContinuousLinearMap.toSpanSingleton ℂ f).compLp (fourierFunₗᵢ ℝ ℂ b η)) := by
+      postcomp ℝ b 2 (ContinuousLinearMap.toSpanSingleton ℂ f) η := by
+  apply (toLpₗᵢ ℝ H b 2).injective
   simp [cutoffFreeSolution]
 
 /-- **Exact free solution estimate**. The restriction norm of `η(t) U_h(t) f` is the product
@@ -160,20 +107,14 @@ of the time Sobolev norm of `η` and the spatial norm of `f`. -/
 theorem norm_cutoffFreeSolution (hh : Measurable h) (hw : Measurable w)
     (η : H^{b}(ℝ, ℂ)) (f : H) : ‖cutoffFreeSolution hh hw η f‖ = ‖η‖ * ‖f‖ := by
   rw [← (besselPotentialEquiv hh hw).norm_map, besselPotentialEquiv_cutoffFreeSolution,
-    LinearIsometryEquiv.norm_map, Lp.norm_toSpanSingleton_compLp, LinearIsometryEquiv.norm_map]
+    ← norm_toLp_eq, toLp_postcomp, Lp.norm_toSpanSingleton_compLp, norm_toLp_eq]
 
 private theorem fourierFun_besselPotentialEquiv_cutoffFreeSolution
     (hh : Measurable h) (hw : Measurable w) (η : H^{b}(ℝ, ℂ)) (f : H) :
     (besselPotentialEquiv hh hw (cutoffFreeSolution hh hw η f)).fourierFun =ᵐ[volume]
       fun σ ↦ η.fourierFun σ • f := by
   rw [besselPotentialEquiv_cutoffFreeSolution]
-  have hac : volume ≪ volume.withDensity (fun σ : ℝ ↦ ENNReal.ofReal ((1 + ‖σ‖ ^ 2) ^ b)) :=
-    absolutelyContinuous_withDensity_ofReal (by fun_prop) (.of_forall fun _ ↦ by positivity)
-  let L := ContinuousLinearMap.toSpanSingleton ℂ f
-  refine (fourierFun_fourierFunₗᵢ_symm _).trans ?_
-  filter_upwards [hac.ae_le (L.coeFn_compLp (fourierFunₗᵢ ℝ ℂ b η)),
-    coeFn_fourierFunₗᵢ η] with σ hL hη
-  exact hL.trans (congrArg L hη)
+  exact fourierFun_postcomp (ContinuousLinearMap.toSpanSingleton ℂ f) η
 
 /-- The space-time Fourier transform of a localized free solution is the translate of
 the time Fourier transform by the dispersion relation, times the initial data. -/
@@ -217,8 +158,7 @@ theorem timeTrace_eq_freeEvolution (hh : Measurable h) (hw : Measurable w) (hb :
       continuous_subtypeVal.comp (Real.continuous_fourierChar.comp (by fun_prop))
     have hi := integrable_fourierFun hd v
     have hint : Integrable (fun σ : ℝ ↦ (𝐞 ⟪σ, t⟫ : ℂ) • v.fourierFun σ) := by
-      rw [← integrable_norm_iff (hc.aestronglyMeasurable.fun_smul hi.1)]
-      simpa [norm_smul] using hi.norm
+      simpa only [Circle.smul_def] using hi.fourierChar_smul (φ := fun σ ↦ ⟪σ, t⟫) (by fun_prop)
     refine hint.coeFn_integral_Lp
       (X := fun σ ξ ↦ (𝐞 ⟪σ, t⟫ : ℂ) • F (σ + h ξ, ξ)) ?_ ?_
     · have hshift : Measurable (fun p : ℝ × Ξ ↦ (p.1 + h p.2, p.2)) := by fun_prop

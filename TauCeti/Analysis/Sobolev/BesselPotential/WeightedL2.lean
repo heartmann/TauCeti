@@ -8,7 +8,6 @@ module
 public import TauCeti.Analysis.Sobolev.BesselPotential.FourierWeight
 public import TauCeti.Analysis.Sobolev.BesselPotential.ZeroAtInfty
 import TauCeti.Analysis.Fourier.Continuous
-import TauCeti.Analysis.SpecialFunctions.JapaneseBracket.Lp
 import TauCeti.Analysis.Fourier.LpSpace
 import TauCeti.MeasureTheory.Function.WeightL2Isometry
 
@@ -65,13 +64,6 @@ theorem fourierFun_fourierFunₗᵢ_symm (g : Lp F 2
     ((fourierFunₗᵢ E F s).symm g).fourierFun =ᵐ[volume] g := by
   simpa only [LinearIsometryEquiv.apply_symm_apply] using
     (coeFn_fourierFunₗᵢ ((fourierFunₗᵢ E F s).symm g)).symm
-
-/-- Above the Sobolev embedding threshold the Fourier transform is absolutely integrable. -/
-theorem integrable_fourierFun (hs : Module.finrank ℝ E < 2 * s) (u : H^{s}(E, F)) :
-    Integrable u.fourierFun := by
-  rw [← integrable_norm_iff u.aestronglyMeasurable_fourierFun]
-  simp_rw [u.norm_fourierFun]
-  exact (memLp_rpow_neg_one_add_norm_sq volume hs).integrable_mul (Lp.memLp (𝓕 u.toLp)).norm
 
 /-- The continuous representative above the embedding threshold is given everywhere by the
 inverse Fourier integral of the weighted-space representative. -/

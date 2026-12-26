@@ -9,7 +9,6 @@ public import TauCeti.Analysis.CStarAlgebra.Hom
 public import TauCeti.Topology.Algebra.PointwiseTopology.StarAlgHom
 public import Mathlib.Topology.Hom.ContinuousEval
 public import Mathlib.Topology.MetricSpace.Polish
-import Mathlib.Topology.MetricSpace.UniformConvergence
 import TauCeti.Algebra.Star.Subalgebra
 import TauCeti.Topology.UniformSpace.LocallyUniformConvergence
 

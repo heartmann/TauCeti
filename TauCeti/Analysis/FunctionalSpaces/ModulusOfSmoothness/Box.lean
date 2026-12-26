@@ -37,14 +37,18 @@ As for `TauCeti.intervalModulus`, the bounds use `ρ = min 1 p` and allow quasi-
   by the sum of the corresponding powers along the axes.
 * `eLpNorm_two_rpow_mul_boxModulus_one_lt_top_iff` gives the resulting equivalence of
   the isotropic and coordinate tests for dyadic Besov smoothness of first order.
-* `boxModulus_mul_rpow_min_le` and `boxModulus_mul_le` control changes of scale.
-  After subdivision by `TauCeti.fwdDiff_iter_nsmul_eq_sum`, the zero extension of the
-  shorter difference allows the use of `TauCeti.eLpNorm_sum_comp_add_le` on the whole space.
+* `boxModulus_of_div_le` shows that for `r ≠ 0` the modulus is constant from scale
+  `‖b - a‖ / r` onwards.
+* `boxModulus_mul_rpow_min_le` gives `ω_r(f, m t)^ρ ≤ m^r ω_r(f, t)^ρ` for positive integers `m`.
+* `boxModulus_mul_le` gives `ω_r(f, c t) ≤ r^e (1 + c)^(r + e) ω_r(f, t)` for `r ≠ 0`
+  and real `c ≥ 0`, where `e = (1/p - 1)₊` for `p > 0`.
 
 ## References
 
 * R. A. DeVore and G. G. Lorentz, *Constructive Approximation*, Chapter 2, §7.
 * R. A. DeVore and V. A. Popov, *Interpolation of Besov spaces*, §4.
+* Yu. Kolomoitsev, S. Tikhonov, *Properties of moduli of smoothness in `L_p(ℝ^d)`*,
+  J. Approx. Theory 257 (2020), Section 2.
 -/
 
 public section
@@ -82,13 +86,13 @@ theorem boxDiffDomain_zero (a b : ι → ℝ) : boxDiffDomain a b 0 = Icc a b :=
 /-- Every intermediate point of a difference stencil lies in the box. -/
 theorem add_nsmul_mem_Icc_of_mem_boxDiffDomain (hx : x ∈ boxDiffDomain a b (r • h))
     (hk : k ≤ r) : x + k • h ∈ Icc a b := by
-  obtain ⟨⟨ha, hb⟩, hc, hd⟩ := mem_boxDiffDomain.mp hx
-  have hk' : (k : ℝ) ≤ r := by exact_mod_cast hk
-  constructor <;> intro i <;>
-    specialize ha i <;> specialize hb i <;> specialize hc i <;> specialize hd i <;>
-    simp only [Pi.add_apply, Pi.smul_apply] at hc hd ⊢ <;>
-    simp only [nsmul_eq_mul] at hc hd ⊢ <;>
-    rcases le_total 0 (h i) with hi | hi <;> nlinarith
+  rcases eq_or_ne r 0 with rfl | hr
+  · simpa [Nat.eq_zero_of_le_zero hk] using hx.1
+  have ht : (k : ℝ) / r ∈ Icc (0 : ℝ) 1 :=
+    ⟨by positivity, div_le_one_of_le₀ (by exact_mod_cast hk) (by positivity)⟩
+  have hmem := (convex_Icc (𝕜 := ℝ) a b).add_smul_mem hx.1 hx.2 ht
+  rwa [← Nat.cast_smul_eq_nsmul ℝ, smul_smul, div_mul_cancel₀ _ (by positivity),
+    Nat.cast_smul_eq_nsmul] at hmem
 
 /-- Translating by `j` steps leaves room for a further `k` steps if `j + k ≤ r`. -/
 theorem mapsTo_add_nsmul_boxDiffDomain {j : ℕ} (hjk : j + k ≤ r) :
@@ -105,6 +109,15 @@ omit [Fintype ι] in
 @[measurability]
 theorem measurableSet_boxDiffDomain [Countable ι] : MeasurableSet (boxDiffDomain a b h) :=
   measurableSet_Icc.inter (measurableSet_Icc.preimage (measurable_id.add_const h))
+
+/-- A displacement longer than the diagonal of the box has no admissible base point. -/
+theorem boxDiffDomain_eq_empty (hh : ‖b - a‖ < ‖h‖) : boxDiffDomain a b h = ∅ := by
+  refine eq_empty_iff_forall_notMem.mpr fun x hx ↦ hh.not_ge ?_
+  refine (pi_norm_le_iff_of_nonneg (norm_nonneg _)).mpr fun i ↦ ?_
+  have hd := Real.dist_le_of_mem_Icc (x := (x + h) i) (y := x i) (x' := a i) (y' := b i)
+    ⟨hx.2.1 i, hx.2.2 i⟩ ⟨hx.1.1 i, hx.1.2 i⟩
+  rw [Pi.add_apply, dist_eq_norm_sub, add_sub_cancel_left] at hd
+  exact hd.trans ((le_abs_self _).trans (norm_le_pi_norm (b - a) i))
 
 /-- Changing representatives on the box preserves differences almost everywhere on their
 respective domains. -/
@@ -148,10 +161,7 @@ theorem boxModulus_singleton [DecidableEq ι] (i : ι) (t : ℝ) :
   apply le_antisymm
   · refine iSup₂_le fun h hh ↦ ?_
     have he : Pi.single i (h i) = h := by
-      ext j
-      by_cases hj : j = i
-      · simp [hj]
-      · rw [Pi.single_eq_of_ne hj, Function.support_subset_iff'.mp hh.1 j hj]
+      rw [← Set.indicator_singleton, Set.indicator_eq_self.mpr hh.1]
     have ht : |h i| ≤ t := (norm_le_pi_norm h i).trans hh.2
     exact le_iSup₂_of_le (h i) ht (by rw [he])
   · refine iSup₂_le fun u hu ↦ le_iSup₂_of_le (Pi.single i u) ⟨?_, ?_⟩ le_rfl
@@ -189,6 +199,18 @@ theorem boxModulus_mono : Monotone (boxModulus p r a b s f) :=
   fun _ _ htu ↦ boxModulus_le_iff.mpr fun _ hh ↦
     eLpNorm_fwdDiff_iter_le_boxModulus hh.1 (hh.2.trans htu)
 
+/-- For positive order the modulus is constant once the scale reaches `‖b - a‖ / r`. -/
+theorem boxModulus_of_div_le (hr : r ≠ 0) (ht : ‖b - a‖ / r ≤ t) :
+    boxModulus p r a b s f t = boxModulus p r a b s f (‖b - a‖ / r) := by
+  refine le_antisymm (boxModulus_le_iff.mpr fun h hh ↦ ?_) (boxModulus_mono ht)
+  rcases le_or_gt ‖h‖ (‖b - a‖ / r) with hle | hlt
+  · exact eLpNorm_fwdDiff_iter_le_boxModulus hh.1 hle
+  have hlong : ‖b - a‖ < ‖r • h‖ := by
+    rw [← Nat.cast_smul_eq_nsmul ℝ, norm_smul, Real.norm_natCast, mul_comm]
+    exact (div_lt_iff₀ (by positivity : (0 : ℝ) < r)).mp hlt
+  rw [boxDiffDomain_eq_empty hlong, Measure.restrict_empty, eLpNorm_measure_zero]
+  exact bot_le
+
 /-- The box modulus depends only on the almost everywhere class on the box. -/
 theorem boxModulus_congr_ae (hfg : f =ᵐ[volume.restrict (Icc a b)] g) (t : ℝ) :
     boxModulus p r a b s f t = boxModulus p r a b s g t := by
@@ -208,7 +230,7 @@ theorem boxModulus_of_nonpos (hr : r ≠ 0) (ht : t ≤ 0) : boxModulus p r a b 
   le_bot_iff.mp ((boxModulus_le_modulusOfSmoothness t).trans_eq
     (Measure.modulusOfSmoothness_of_nonpos hr ht))
 
-/-- At order zero the modulus is the seminorm on the whole box. -/
+/-- At order zero and scale `t ≥ 0` the modulus is the seminorm on the whole box. -/
 @[simp]
 theorem boxModulus_order_zero (ht : 0 ≤ t) :
     boxModulus p 0 a b s f t = eLpNorm f p (volume.restrict (Icc a b)) := by
@@ -216,7 +238,7 @@ theorem boxModulus_order_zero (ht : 0 ≤ t) :
   simpa using eLpNorm_fwdDiff_iter_le_boxModulus (r := 0) (a := a) (b := b) (p := p)
     (h := 0) (s := s) (f := f) (by simp) (by simpa using ht)
 
-/-- The modulus tends to zero with the scale for finite exponents and positive orders. -/
+/-- For `p < ∞`, `r ≠ 0` and `f ∈ Lᵖ[a,b]`, the modulus tends to zero with the scale. -/
 theorem tendsto_boxModulus_zero (hp : p ≠ ∞) (hr : r ≠ 0)
     (hf : MemLp f p (volume.restrict (Icc a b))) :
     Tendsto (boxModulus p r a b s f) (𝓝 0) (𝓝 0) := by
@@ -309,12 +331,12 @@ omit [Fintype ι] in
 /-- Moving just a subset of the coordinates from one endpoint to the other stays in the box. -/
 theorem add_indicator_mem_Icc_of_mem_boxDiffDomain (hx : x ∈ boxDiffDomain a b h) (s : Set ι) :
     x + s.indicator h ∈ Icc a b := by
-  obtain ⟨⟨ha, hb⟩, hc, hd⟩ := mem_boxDiffDomain.mp hx
-  constructor <;> intro i <;> by_cases hi : i ∈ s
-  · simpa [hi] using hc i
-  · simpa [hi] using ha i
-  · simpa [hi] using hd i
-  · simpa [hi] using hb i
+  classical
+  have he : x + s.indicator h = s.piecewise (x + h) x := by
+    ext i
+    by_cases hi : i ∈ s <;> simp [hi]
+  rw [he]
+  exact Set.piecewise_mem_Icc' hx.2 hx.1
 
 private theorem eLpNorm_fwdDiff_indicator_rpow_min_le_sum (hp : p ≠ 0) (f : (ι → ℝ) → F)
     (ht : ‖h‖ ≤ t) (u : Finset ι) :
@@ -461,51 +483,24 @@ theorem boxModulus_mul_rpow_min_le (f : (ι → ℝ) → F) (r : ℕ) {m : ℕ} 
   gcongr
   exact eLpNorm_fwdDiff_iter_le_boxModulus hs ht
 
-/-- Real dilation for positive orders, with exponent `r + (1/p - 1)₊`. The improvement over
-`r/p` for `p < 1` and `r > 1` comes from counting distinct translates after subdivision. -/
+/-- For `r ≠ 0` and real `c ≥ 0`, dilating the scale by `c` costs at most the factor
+`r^e (1 + c)^(r + e)`. For `p > 0` the exponent `r + e = r + (1/p - 1)₊` is that of
+Kolomoitsev–Tikhonov, as in `MeasureTheory.Measure.modulusOfSmoothness_mul_le`. -/
 theorem boxModulus_mul_le (f : (ι → ℝ) → F) (hr : r ≠ 0) (c : ℝ≥0) (t : ℝ) :
     boxModulus p r a b s f (c * t) ≤
       (r : ℝ≥0∞) ^ (p⁻¹ - 1).toReal * (1 + (c : ℝ≥0∞)) ^ ((r : ℝ) + (p⁻¹ - 1).toReal) *
         boxModulus p r a b s f t := by
-  classical
   rcases le_total t 0 with ht | ht
   · rw [boxModulus_of_nonpos hr (mul_nonpos_of_nonneg_of_nonpos c.coe_nonneg ht)]
     exact bot_le
-  let m := ⌊c⌋₊ + 1
-  have hcm : (c : ℝ) ≤ m := by exact_mod_cast (Nat.lt_succ_floor c).le
-  have hmc : (m : ℝ≥0∞) ≤ 1 + c := by
-    rw [add_comm]
-    dsimp only [m]
-    rw [Nat.cast_add, Nat.cast_one]
-    gcongr
-    exact_mod_cast Nat.floor_le c.coe_nonneg
+  obtain ⟨m, hm, hcm, hbound⟩ :=
+    exists_nat_ge_with_dilation_bound hr (ENNReal.toReal_nonneg (a := p⁻¹ - 1)) c
   refine (boxModulus_mono (mul_le_mul_of_nonneg_right hcm ht)).trans ?_
-  refine boxModulus_mul_le_of_sum_le (m := m) (Nat.succ_ne_zero _) fun v hs hv ↦ ?_
-  let w := fun i : Fin r → Fin m ↦ (∑ j, (i j : ℕ)) • v
-  have hcard : (#(univ.image w) : ℝ≥0∞) ≤ r * (1 + c : ℝ≥0∞) := by
-    have hsub : Finset.univ.image w ⊆ (Finset.range (r * m)).image (· • v) := by
-      intro y hy
-      obtain ⟨i, -, rfl⟩ := mem_image.mp hy
-      refine mem_image_of_mem (· • v) (mem_range.mpr ?_)
-      have hi : ∑ j, (i j : ℕ) ≤ ∑ _j : Fin r, ⌊c⌋₊ := sum_le_sum fun j _ ↦
-        Nat.le_of_lt_succ (i j).isLt
-      simp only [sum_const, card_univ, Fintype.card_fin, smul_eq_mul] at hi
-      exact hi.trans_lt (Nat.mul_lt_mul_of_pos_left (Nat.lt_succ_self _) (Nat.pos_of_ne_zero hr))
-    have hle := (Finset.card_le_card hsub).trans (card_image_le.trans (card_range _).le)
-    calc (#(univ.image w) : ℝ≥0∞) ≤ ((r * m : ℕ) : ℝ≥0∞) := by exact_mod_cast hle
-      _ ≤ _ := by rw [Nat.cast_mul]; gcongr
-  refine (eLpNorm_sum_comp_add_le _ univ w).trans ?_
-  simp only [eLpNorm_indicator_eq_eLpNorm_restrict measurableSet_boxDiffDomain.nullMeasurableSet,
-    card_univ, Fintype.card_fun, Fintype.card_fin, Nat.cast_pow]
-  calc
-    _ ≤ (r * (1 + (c : ℝ≥0∞))) ^ (p⁻¹ - 1).toReal * (1 + (c : ℝ≥0∞)) ^ r *
-        boxModulus p r a b s f t := by
-      gcongr
-      exact eLpNorm_fwdDiff_iter_le_boxModulus hs hv
-    _ = _ := by
-      rw [ENNReal.mul_rpow_of_nonneg _ _ ENNReal.toReal_nonneg,
-        ENNReal.rpow_add _ _ (by positivity) (by simp), ENNReal.rpow_natCast]
-      ring
+  refine boxModulus_mul_le_of_sum_le hm fun v hs hv ↦ ?_
+  -- Count distinct translates of the shorter difference extended by zero.
+  refine (eLpNorm_sum_comp_add_sum_nsmul_le _ v m r).trans ?_
+  rw [eLpNorm_indicator_eq_eLpNorm_restrict measurableSet_boxDiffDomain.nullMeasurableSet]
+  exact mul_le_mul' hbound (eLpNorm_fwdDiff_iter_le_boxModulus hs hv)
 
 end Dilation
 

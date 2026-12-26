@@ -5,7 +5,7 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import TauCeti.RepresentationTheory.LinearCharacter.Exact
+public import TauCeti.RepresentationTheory.LinearCharacter.TwistedAugmentation
 public import Mathlib.Data.ZMod.Basic
 import Mathlib.Data.Nat.Totient
 

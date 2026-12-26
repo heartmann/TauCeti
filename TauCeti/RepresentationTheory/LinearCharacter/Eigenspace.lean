@@ -75,6 +75,9 @@ those components.
   spanning a `G`-stable line lies in `V^χ` for some linear character `χ`;
   `Representation.finrank_charEigenspace_of_span_singleton_eq_top`: on a line with character `ψ`,
   the `χ`-eigenspace has dimension `1` if `χ = ψ` and `0` otherwise.
+* `Representation.IntertwiningMap.existsUnique_mem_charEigenspace_of_exact` gives a unique
+  eigenvector lift through an injection when the obstruction vanishes, as in the lifting of
+  power classes to unit classes in Calegari, Garoufalidis and Zagier, Lemma 3.5.
 * `Representation.IntertwiningMap.finrank_charEigenspace_eq_add`: over a field in which `#G` is
   invertible, `dim V^χ` is additive in short exact sequences with finite-dimensional middle term.
 * `Representation.charSum_apply_mem`, `Representation.charSum_apply_of_mem`,
@@ -94,6 +97,8 @@ those components.
 
 ## References
 
+* F. Calegari, S. Garoufalidis and D. Zagier, *Bloch groups, algebraic K-theory, units, and Nahm's
+  conjecture*, arXiv:1712.04887v3, Lemma 3.5.
 * K. Rubin, *Euler Systems*, Annals of Mathematics Studies 147 (2000), Chapter I, §6.2,
   Definition 6.2, and Chapter III, §2.2, display (4), and the proof of Theorem 2.3, display (6).
 -/
@@ -185,6 +190,25 @@ theorem apply_mem_charEigenspace (f : IntertwiningMap ρ σ) {v : V}
   rw [mem_charEigenspace_iff] at hv ⊢
   intro g
   rw [← f.isIntertwining, hv, map_smul]
+
+/-- An injective intertwining map reflects the character equations. -/
+theorem apply_mem_charEigenspace_iff_of_injective {f : IntertwiningMap ρ σ}
+    (hf : Function.Injective f) {v : V} :
+    f v ∈ σ.charEigenspace χ ↔ v ∈ ρ.charEigenspace χ := by
+  refine ⟨fun h ↦ ?_, f.apply_mem_charEigenspace χ⟩
+  rw [mem_charEigenspace_iff] at h ⊢
+  exact fun g ↦ hf (by rw [f.isIntertwining, h, map_smul])
+
+/-- **Unique eigenvector lifting.** In an exact pair with injective first map, an eigenvector
+killed by the second map lifts uniquely to an eigenvector. The obstruction map need not be
+equivariant and the monoid need not be finite. -/
+theorem existsUnique_mem_charEigenspace_of_exact {U : Type*} [Zero U]
+    {f : IntertwiningMap ρ σ} {p : W → U} (hf : Function.Injective f) (h : Function.Exact f p)
+    {w : W} (hw : w ∈ σ.charEigenspace χ) (hp : p w = 0) :
+    ∃! v, v ∈ ρ.charEigenspace χ ∧ f v = w := by
+  obtain ⟨v, rfl⟩ := (h w).1 hp
+  exact ⟨v, ⟨(apply_mem_charEigenspace_iff_of_injective χ hf).1 hw, rfl⟩,
+    fun _ hv ↦ hf hv.2⟩
 
 /-- The restriction `V^χ → W^χ` of an intertwining map `f : ρ → σ`. -/
 def charEigenspaceMap (f : IntertwiningMap ρ σ) :

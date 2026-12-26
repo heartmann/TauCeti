@@ -10,13 +10,9 @@ public import TauCeti.NumberTheory.NumberField.Global.Places.Rat
 
 import Mathlib.LinearAlgebra.Matrix.Dual
 import TauCeti.NumberTheory.DiophantineApproximation.Subspace.Vojta
-import TauCeti.NumberTheory.Height.Northcott
 import TauCeti.NumberTheory.Height.NumberField
 import TauCeti.NumberTheory.NumberField.AdjoinPair
-import TauCeti.NumberTheory.NumberField.FinitePlace.Basic
-import TauCeti.NumberTheory.NumberField.FinitePlace.InfinitePlace
 import TauCeti.NumberTheory.NumberField.InfinitePlace.Basic
-import TauCeti.NumberTheory.Padics.AbsoluteValue
 
 /-!
 # The Subspace Theorem for integer points
@@ -69,15 +65,17 @@ private theorem exists_forms_on_range {r : ℕ} (hr : n ≤ r) (L : Fin r → Fi
   simpa only [Equiv.refl_symm, Equiv.refl_apply, hcoeff, Function.comp_def] using
     hL.comp_injective e he
 
--- A power of the height absorbs the constant. The remaining powers of X account for
--- the extra forms at infinity, and Y is the product of the finite local sup norms.
-private theorem generalProd_le_of_large {r : ℕ} {G H X Y C δ : ℝ}
+-- X is the sup norm at infinity and Y the product of the finite local sup norms.
+-- The extra forms at infinity contribute the factor X ^ (r - n) on both sides.
+private theorem le_mul_height_rpow_of_mul_le {r : ℕ} {G H X Y C δ : ℝ}
     (hG : 0 ≤ G) (hH : 0 < H) (hHX : H ≤ X * Y) (hle : X * Y ≤ X)
-    (hδ : 0 < δ) (hC : C ≤ H ^ (δ / 2))
+    (hδ : 0 < δ)
     (h : G * (X ^ r * Y ^ n) ≤ C * X ^ ((r : ℝ) - n - δ)) :
-    G ≤ H ^ (-(n : ℝ) - δ / 2) := by
+    G ≤ C * H ^ (-(n : ℝ) - δ) := by
   have hXH : H ≤ X := hHX.trans hle
   have hX := hH.trans_le hXH
+  have hY := pos_of_mul_pos_right (hH.trans_le hHX) hX.le
+  have hC : 0 ≤ C := nonneg_of_mul_nonneg_left (le_trans (by positivity) h) (by positivity)
   apply le_of_mul_le_mul_right _ (mul_pos (pow_pos hH n)
     (Real.rpow_pos_of_pos hX ((r : ℝ) - n)))
   calc
@@ -88,12 +86,11 @@ private theorem generalProd_le_of_large {r : ℕ} {G H X Y C δ : ℝ}
     _ ≤ C * X ^ ((r : ℝ) - n - δ) := h
     _ = C * X ^ (-δ) * X ^ ((r : ℝ) - n) := by
       rw [mul_assoc, ← Real.rpow_add hX, sub_eq_add_neg _ δ, add_comm (-δ)]
-    _ ≤ H ^ (δ / 2) * H ^ (-δ) * X ^ ((r : ℝ) - n) := by
-      refine mul_le_mul_of_nonneg_right (mul_le_mul hC ?_ (by positivity) (by positivity))
-        (by positivity)
-      exact Real.rpow_le_rpow_of_nonpos hH hXH (by linarith)
+    _ ≤ C * H ^ (-δ) * X ^ ((r : ℝ) - n) := by
+      refine mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left ?_ hC) (by positivity)
+      exact Real.rpow_le_rpow_of_nonpos hH hXH (neg_nonpos.mpr hδ.le)
     _ = _ := by
-      rw [← mul_assoc, ← Real.rpow_natCast H n, ← Real.rpow_add hH, ← Real.rpow_add hH]
+      rw [← mul_assoc, mul_assoc C _ (H ^ n), ← Real.rpow_natCast H n, ← Real.rpow_add hH]
       ring_nf
 
 variable [NumberField K]
@@ -103,17 +100,16 @@ private theorem generalProd_le_of_prod_le [Nonempty (Fin n)] (T : Finset (Finite
     (w : AbsoluteValue ℚ ℝ → AbsoluteValue K ℝ) (d : AbsoluteValue ℚ ℝ → ℕ)
     (F : AbsoluteValue ℚ ℝ → ℕ → Dual K (Fin n → K)) (x : Fin n → ℤ)
     (hx : ∀ v ∈ T, d v.val = n ∨ univ.gcd x = 1) (hx₀ : (fun j ↦ (x j : ℚ)) ≠ 0)
-    {C δ : ℝ} (hδ : 0 < δ) (hC : C ≤ mulHeight (fun j ↦ (x j : ℚ)) ^ (δ / 2))
+    {C δ : ℝ} (hδ : 0 < δ)
     (hprod : (∏ i ∈ range (d Rat.infinitePlace.val),
         w Rat.infinitePlace.val (F Rat.infinitePlace.val i fun j ↦ (x j : K))) *
       (∏ v ∈ T, ∏ i ∈ range (d v.val), w v.val (F v.val i fun j ↦ (x j : K))) ≤
         C * ‖x‖ ^ ((d Rat.infinitePlace.val : ℝ) - n - δ)) :
     generalProd {Rat.infinitePlace} T w (range ∘ d) F (fun j ↦ (x j : ℚ)) ≤
-      mulHeight (fun j ↦ (x j : ℚ)) ^ (-(n : ℝ) - δ / 2) := by
+      C * mulHeight (fun j ↦ (x j : ℚ)) ^ (-(n : ℝ) - δ) := by
   have hinf : (⨆ i, Rat.infinitePlace (x i)) = ‖x‖ := by
     simp only [InfinitePlace.map_intCast]
-    exact le_antisymm (ciSup_le fun i ↦ norm_le_pi_norm x i)
-      ((pi_norm_le_iff_of_nonempty x).mpr fun i ↦ Finite.le_ciSup (fun j ↦ ‖x j‖) i)
+    exact (IsGreatest.pi_norm x).csSup_eq
   have hfin : (∏ v ∈ T, (⨆ j, v (x j)) ^ d v.val) = (∏ v ∈ T, ⨆ j, v (x j)) ^ n := by
     rw [← prod_pow]
     refine prod_congr rfl fun v hv ↦ ?_
@@ -126,8 +122,8 @@ private theorem generalProd_le_of_prod_le [Nonempty (Fin n)] (T : Finset (Finite
   have hb := mulHeight_le_prod_of_forall_le_one T hx₀ fun v _ ↦ hle v
   rw [Fintype.prod_subsingleton _ Rat.infinitePlace, Rat.isReal_infinitePlace.mult_eq_one,
     pow_one, hinf] at hb
-  refine generalProd_le_of_large (r := d Rat.infinitePlace.val) (generalProd_nonneg _)
-    (mulHeight_pos _) hb ?_ hδ hC ?_
+  refine le_mul_height_rpow_of_mul_le (r := d Rat.infinitePlace.val) (generalProd_nonneg _)
+    (mulHeight_pos _) hb ?_ hδ ?_
   · exact mul_le_of_le_one_right (norm_nonneg _)
       (prod_le_one₀ (fun v _ ↦ Real.iSup_nonneg fun i ↦ apply_nonneg v _)
         fun v _ ↦ ciSup_le (hle v))
@@ -153,30 +149,18 @@ private theorem exists_cover_of_prod_le (hn : 2 ≤ n) (T : Finset (FinitePlace 
         ∃ V ∈ U, (fun j ↦ (x j : ℚ)) ∈ V := by
   classical
   have := Fin.nontrivial_iff_two_le.mpr hn
-  obtain ⟨U, hU, hlarge⟩ := NumberField.exists_finset_submodule_of_generalProd_le
+  obtain ⟨U, hU, hcover⟩ := NumberField.exists_finset_submodule_of_generalProd_le
     {Rat.infinitePlace} T w (by simpa using hw) hwT (range ∘ d) F
-    (fun v _ ↦ hF v.val) (fun v _ ↦ hF v.val) (half_pos hδ)
-  obtain ⟨A, hA, hsmall⟩ :=
-    Real.exists_finset_finrank_eq_one_forall_exists_mem_of_mulHeight_le (K := ℚ) (ι := Fin n)
-      ((max C 0) ^ (δ / 2)⁻¹)
-  refine ⟨insert ⊥ (A ∪ U), ?_, fun x hx hprod ↦ ?_⟩
-  · simp only [forall_mem_insert, forall_mem_union]
-    refine ⟨bot_ne_top, fun V hV ↦ (Submodule.lt_top_of_finrank_lt_finrank ?_).ne, hU⟩
-    rw [hA V hV, finrank_fintype_fun_eq_card]
-    exact Fintype.one_lt_card
+    (fun v _ ↦ hF v.val) (fun v _ ↦ hF v.val) C hδ
+  refine ⟨insert ⊥ U, ?_, fun x hx hprod ↦ ?_⟩
+  · simp only [forall_mem_insert]
+    exact ⟨bot_ne_top, hU⟩
   let y := fun j ↦ (x j : ℚ)
   by_cases hy : y = 0
   · exact ⟨⊥, mem_insert_self .., (Submodule.mem_bot ℚ).mpr hy⟩
-  by_cases hs : mulHeight y ≤ (max C 0) ^ (δ / 2)⁻¹
-  · obtain ⟨V, hV, hyV⟩ := hsmall y hy hs
-    exact ⟨V, mem_insert_of_mem (mem_union_left _ hV), hyV⟩
-  have hC := (le_max_left C 0).trans
-    ((Real.rpow_inv_le_iff_of_pos (le_max_right C 0) (mulHeight_pos y).le
-      (half_pos hδ)).mp (le_of_not_ge hs))
-  have h := generalProd_le_of_prod_le T w d F x hx hy hδ hC hprod
-  rw [Fintype.card_fin] at hlarge
-  obtain ⟨V, hV, hyV⟩ := hlarge y hy h
-  exact ⟨V, mem_insert_of_mem (mem_union_right _ hV), hyV⟩
+  rw [Fintype.card_fin] at hcover
+  obtain ⟨V, hV, hyV⟩ := hcover y hy (generalProd_le_of_prod_le T w d F x hx hy hδ hprod)
+  exact ⟨V, mem_insert_of_mem hV, hyV⟩
 
 -- At a finite place with exactly n forms one can dispense with primitivity.
 private theorem exists_cover_of_padic_prod_le (hn : 2 ≤ n)
@@ -190,40 +174,28 @@ private theorem exists_cover_of_padic_prod_le (hn : 2 ≤ n)
       ∀ x : Fin n → ℤ, (∀ p : S, r (some p) = n ∨ univ.gcd x = 1) →
         ∏ p, ∏ i, v p (L p i ⬝ᵥ (fun j ↦ (x j : K))) ≤ C * ‖x‖ ^ ((r none : ℝ) - n - δ) →
         ∃ V ∈ U, (fun j ↦ (x j : ℚ)) ∈ V := by
-  classical
-  let P (p : S) : Nat.Primes := ⟨p, hS p p.property⟩
-  let u (p : S) := FinitePlace.mk ((Rat.HeightOneSpectrum.primesEquiv (R := 𝓞 ℚ)).symm (P p))
-  have hu : Function.Injective u :=
-    FinitePlace.mk_injective.comp (Equiv.injective _ |>.comp
-      (fun _ _ h ↦ Subtype.ext (congrArg (fun q : Nat.Primes ↦ q.val) h)))
-  let f (p : S) := (u p).val
-  let a := Function.extend f some (fun _ ↦ none)
-  have ha (p : S) : a (u p).val = some p :=
-    (Subtype.val_injective.comp hu).extend_apply _ _ p
-  have ha₀ : a Rat.infinitePlace.val = none := Function.extend_apply' _ _ _ fun ⟨p, h⟩ ↦
-    (u p).val_ne_infinitePlace_val Rat.infinitePlace h
+  obtain ⟨u, a, ha, ha₀, hu⟩ := S.exists_finitePlace_embedding_of_prime hS (v ∘ some) hp
   have hw : (v (a Rat.infinitePlace.val)).LiesOver Rat.infinitePlace.val := by
     refine ⟨AbsoluteValue.ext fun q ↦ ?_⟩
     rw [AbsoluteValue.under_apply, eq_ratCast, ha₀, hv, ← InfinitePlace.coe_apply,
       Rat.infinitePlace_apply, Rat.cast_abs]
-  have hwT : ∀ z ∈ univ.image u, (v (a z.val)).LiesOver z.val := by
-    simp only [forall_mem_image, mem_univ, forall_const]
-    intro p
-    have : Fact p.val.Prime := ⟨hS p p.property⟩
-    rw [ha, Nat.Primes.finitePlace_mk_val_eq_padic]
-    exact ((v (some p)).liesOver_padic_iff p).mpr (hp p)
+  have hwT : ∀ z ∈ univ.map u, (v (a z.val)).LiesOver z.val := by
+    simpa only [forall_mem_map, mem_univ, forall_const, ha, Function.comp_apply] using hu
   choose F hF heval using fun p ↦ exists_forms_on_range (hr p) (L p) (hL p)
-  obtain ⟨U, hU, hcov⟩ := exists_cover_of_prod_le hn (univ.image u) (v ∘ a) hw hwT
+  obtain ⟨U, hU, hcov⟩ := exists_cover_of_prod_le hn (univ.map u) (v ∘ a) hw hwT
     (r ∘ a) (F ∘ a) (fun z ↦ hF (a z)) C hδ
   refine ⟨U, hU, fun x hx h ↦ hcov x ?_ ?_⟩
-  · simpa only [forall_mem_image, mem_univ, forall_const, Function.comp_apply, ha] using hx
-  rw [prod_image hu.injOn]
+  · simpa only [forall_mem_map, mem_univ, forall_const, Function.comp_apply, ha] using hx
+  rw [prod_map]
   simp only [Function.comp_apply, ha, ha₀, ← Fin.prod_univ_eq_prod_range, heval]
   rwa [Fintype.prod_option] at h
 
 /-- **Schlickewei's Subspace Theorem in general position** for primitive integer points.
-The number of forms may vary with the place. Only the number at infinity occurs in the
-exponent of the sup norm. -/
+On the number field `K`, `v none` extends the ordinary absolute value of `ℚ` and `v (some p)`
+extends the `p`-adic one for each prime `p ∈ S`. At each place `q`, take `r q ≥ n ≥ 2` forms
+in general position. For `δ > 0`, the primitive integer vectors `x` for which the product of all
+local absolute values of the forms is at most `C * ‖x‖ ^ (r none - n - δ)` lie in finitely
+many proper rational subspaces. Only the number of forms at infinity enters the exponent. -/
 theorem padic_subspace_theorem_general_position (hn : 2 ≤ n)
     (S : Finset ℕ) (hS : ∀ p ∈ S, p.Prime) (v : Option S → AbsoluteValue K ℝ)
     (hv : ∀ q : ℚ, v none q = |(q : ℝ)|)
@@ -238,8 +210,11 @@ theorem padic_subspace_theorem_general_position (hn : 2 ≤ n)
   obtain ⟨U, hU, hcov⟩ := exists_cover_of_padic_prod_le hn S hS v hv hp r hr L hL C hδ
   exact ⟨U, hU, fun x hx ↦ hcov x fun _ ↦ Or.inr hx⟩
 
-/-- **Schlickewei's p-adic Subspace Theorem** for integer points. With an independent
-system of `n` forms at each place no primitivity condition is needed. -/
+/-- **Schlickewei's p-adic Subspace Theorem** for integer points. Let `v none` and `v (some p)`
+extend the ordinary and `p`-adic absolute values of `ℚ` to `K`, respectively, for primes `p ∈ S`.
+Take `n ≥ 2` independent forms at each place. For `δ > 0`, the integer vectors `x` for which
+the product of all local absolute values of the forms is at most `C * ‖x‖ ^ (-δ)` lie in
+finitely many proper rational subspaces. No primitivity condition is needed. -/
 theorem padic_subspace_theorem (hn : 2 ≤ n)
     (S : Finset ℕ) (hS : ∀ p ∈ S, p.Prime) (v : Option S → AbsoluteValue K ℝ)
     (hv : ∀ q : ℚ, v none q = |(q : ℝ)|)

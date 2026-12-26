@@ -10,6 +10,7 @@ public import TauCeti.NumberTheory.ModularForms.CongruenceSubgroups.Diamond.Trac
 public import TauCeti.NumberTheory.ModularForms.Degeneracy.Gamma0
 import TauCeti.Algebra.Group.Hom.Lift
 import TauCeti.LinearAlgebra.Matrix.SpecialLinearGroup.ConjAct
+import TauCeti.NumberTheory.ModularForms.CongruenceSubgroups.Principal
 import TauCeti.NumberTheory.ModularForms.CongruenceSubgroups.Wohlfahrt
 
 /-!
@@ -83,10 +84,9 @@ theorem eq_zero_of_mem_congruenceClasses_Gamma1_of_trace_eq_two {ψ : Additive (
   let t : Gamma1 N := ⟨_, T_zpow_mem_Gamma1 N (-g.val 0 1)⟩
   have ht : ψ (Additive.ofMul t) = 0 := htr t (by
     norm_num [t, ModularGroup.coe_T_zpow, trace_fin_two])
-  have hg : (t * g : Gamma1 N).val ∈ Gamma N := by
-    obtain ⟨ha, hd, hc⟩ := (Gamma1_mem N _).mp g.property
-    rw [Gamma_mem]
-    simp [t, Matrix.mul_apply, Fin.sum_univ_two, ModularGroup.coe_T_zpow, ha, hd, hc]
+  have hg : t * g ∈ (Gamma N).subgroupOf (Gamma1 N) := by
+    rw [← ker_gamma1UpperRightHom, MonoidHom.mem_ker, map_mul]
+    simp [gamma1UpperRightHom_apply, t, ModularGroup.coe_T_zpow]
   simpa only [ofMul_mul, map_add, ht, zero_add] using
     mem_congruenceClassesOfLevel.mp hlevel (t * g) hg
 
@@ -142,25 +142,26 @@ theorem mem_congruenceClasses_Gamma0_and_forall_abs_trace_le_two_iff [NeZero N]
 
 /-! ## Agreement under the two degeneracy maps -/
 
-/-- For characters of `Γ₁(N)` that kill trace-two elements and agree on the mixed level,
-it suffices to detect congruence of the second character on the principal subgroup.
-For `p` coprime to `N`, this applies to conjugation by `diag(p, 1)` at every
-coefficient prime. -/
-theorem eq_zero_and_eq_zero_iff_comp_inclusion_mem_congruenceClasses_Gamma1
-    [NeZero N] {p : ℕ} [NeZero p]
-    (c : ↥(Gamma1 N ⊓ Gamma0 p) →* Gamma1 N)
+/-- Let `Γ` be a congruence subgroup of `Γ₁(N)` and `c : Γ → Γ₁(N)` a homomorphism.
+Suppose `ψ` and `φ` kill trace-two elements and the restriction of `ψ` to `Γ` equals
+the pullback of `φ` along `c`. Then both characters vanish if and only if `φ` restricts
+to a congruence character on `Γ(N)`.
+
+For Ihara's lemma, take `Γ = Γ₁(N) ∩ Γ₀(p)` and `c` conjugation by `diag(p, 1)`
+for a prime `p` coprime to `N`. This applies at every coefficient prime. -/
+theorem eq_zero_and_eq_zero_iff_comp_inclusion_mem_congruenceClasses_Gamma
+    [NeZero N] (hΓ : Γ ≤ Gamma1 N) (hcong : IsCongruenceSubgroup Γ) (c : Γ →* Gamma1 N)
     {ψ φ : Additive (Gamma1 N) →+ A}
     (hψ : ∀ g : Gamma1 N, g.val.val.trace = 2 → ψ (Additive.ofMul g) = 0)
     (hφ : ∀ g : Gamma1 N, g.val.val.trace = 2 → φ (Additive.ofMul g) = 0)
-    (hagree : ψ.comp (Subgroup.inclusion inf_le_left).toAdditive = φ.comp c.toAdditive) :
+    (hagree : ψ.comp (Subgroup.inclusion hΓ).toAdditive = φ.comp c.toAdditive) :
     ψ = 0 ∧ φ = 0 ↔ φ.comp (Subgroup.inclusion (Gamma_le_Gamma1 N)).toAdditive ∈
       congruenceClasses (Gamma N) R A := by
   rw [comp_inclusion_mem_congruenceClasses_iff _ (Gamma_is_cong_sub N)]
   refine ⟨fun h ↦ h.2.symm ▸ zero_mem _, fun h ↦ ?_⟩
   have hzero := eq_zero_of_mem_congruenceClasses_Gamma1_of_trace_eq_two h hφ
   refine ⟨eq_zero_of_mem_congruenceClasses_Gamma1_of_trace_eq_two (R := R) ?_ hψ, hzero⟩
-  rw [← comp_inclusion_mem_congruenceClasses_iff inf_le_left
-    ((Gamma1_is_congruence N).inf (Gamma0_is_congruence p)), hagree, hzero]
+  rw [← comp_inclusion_mem_congruenceClasses_iff hΓ hcong, hagree, hzero]
   exact zero_mem _
 
 open TauCeti in

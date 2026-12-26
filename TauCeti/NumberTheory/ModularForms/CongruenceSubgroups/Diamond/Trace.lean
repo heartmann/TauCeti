@@ -31,8 +31,7 @@ theorem exists_trace_eq_and_Gamma0Map_eq_iff (t : ℤ) (u : ZMod N) :
       u ^ 2 - t * u + 1 = 0 := by
   constructor
   · rintro ⟨g, rfl, rfl⟩
-    have h := SpecialLinearGroup.intCast_fin_two_mul_sub_mul_eq_one (R := ZMod N) g.val
-    rw [Gamma0_mem.mp g.property, mul_zero, sub_zero] at h
+    have h := intCast_apply_zero_zero_mul_apply_one_one_of_mem_Gamma0 g.property
     rw [Gamma0Map_apply, trace_fin_two, Int.cast_add]
     linear_combination -h
   · intro hu

@@ -171,13 +171,9 @@ theorem isBaseChange_integralFormToLocalizedForm :
       refine eq_top_iff.mpr (hg.ge.trans (Algebra.adjoin_mono ?_))
       exact Set.range_subset_iff.mpr (generator_mem_range_integralFormToLocalizedForm D K)
     rw [h, Algebra.top_toSubmodule]
-  let e := AlgEquiv.ofInjective j (integralFormToLocalizedForm_injective D K)
-  have he : j.toLinearMap = j.range.val.toLinearMap.comp e.toLinearEquiv.toLinearMap := by
-    refine LinearMap.ext fun x => ?_
-    simp [e]
-  rw [he]
-  exact IsBaseChange.comp_equiv e.toLinearEquiv j.range.val.toLinearMap (j.range.isBaseChange_val
-    (Algebra.algebraMapSubmonoid 𝓐 serreCoefficientDenominators) hspan)
+  let e := LinearEquiv.ofInjective j.toLinearMap (integralFormToLocalizedForm_injective D K)
+  exact IsBaseChange.comp_equiv e j.range.val.toLinearMap
+    (j.range.isBaseChange_val (Algebra.algebraMapSubmonoid 𝓐 serreCoefficientDenominators) hspan)
 
 /-- Localization of the integral form at the Serre denominators, as an algebra isomorphism. -/
 def integralFormLocalizationEquiv : 𝓡 ⊗[𝓐] integralForm D K ≃ₐ[𝓡] localizedForm D K :=

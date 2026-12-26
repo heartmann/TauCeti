@@ -9,15 +9,16 @@ public import TauCeti.Algebra.Group.AutomorphyFactor.Descent
 public import TauCeti.Analysis.Complex.UpperHalfPlane.PSL.Action
 public import TauCeti.Geometry.Shimura.AutomorphicBundles.ClassicalForms.Slash
 public import Mathlib.Analysis.Complex.UpperHalfPlane.Manifold
+import TauCeti.LinearAlgebra.Matrix.SpecialLinearGroup.MapGL
 
 /-!
 # The modular automorphy factor on the projective image
 
-For any subgroup `Γ` of `SL(2, ℤ)`, the weight-`k` factor `(cτ + d)^k` on the upper
+For any subgroup `Γ` of `SL(2, ℝ)`, the weight-`k` factor `(cτ + d)^k` on the upper
 half-plane descends to the image of `Γ` in `PSL(2, ℝ)` exactly when `-1 ∈ Γ → Even k`.
-The descended factor is holomorphic and its sections are the functions invariant under
-Mathlib's weight-`k` slash action of `Γ`. This removes the ineffective centre only.
-For descent to the coarse modular curve one must still check elliptic stabilizers.
+The descended factor is holomorphic. For an integral subgroup its sections are the
+functions invariant under Mathlib's weight-`k` slash action. This removes only the ineffective
+centre. For descent to the coarse modular curve one must still check elliptic stabilizers.
 -/
 
 public section
@@ -27,23 +28,17 @@ open UpperHalfPlane Matrix.SpecialLinearGroup
 
 namespace TauCeti.AutomorphicBundles
 
-variable (Γ : Subgroup SL(2, ℤ)) (k : ℤ)
+variable (Γ : Subgroup SL(2, ℝ)) (k : ℤ)
 
-/-- **Central descent for modular weights.** The weight factor on `Γ` is induced by a
-unique factor on its projective image precisely when `Γ` excludes `-1` or the weight is even. -/
-theorem existsUnique_projectiveDenomAutomorphyFactor_iff :
-    (∃! K : AutomorphyFactor (Γ.map sl2zToPSL2R) ℍ ℂˣ, ∀ (g : Γ) (τ : ℍ),
-      K (sl2zToPSL2R.subgroupMap Γ g) τ = denomAutomorphyFactor ℤ g τ ^ k) ↔
+/-- The central kernel acts trivially on the weight-`k` fibre exactly when membership of
+`-1` in the subgroup forces even weight. -/
+theorem denomAutomorphyFactor_zpow_eq_one_on_ker_iff :
+    (∀ g ∈ ((QuotientGroup.mk' (Subgroup.center SL(2, ℝ))).subgroupMap Γ).ker, ∀ τ,
+      (denomAutomorphyFactor ℝ ^ k).comap Γ.subtype (by simp [Subgroup.smul_def]) g τ = 1) ↔
         (-1 ∈ Γ → Even k) := by
-  have hdesc := ((denomAutomorphyFactor ℤ ^ k).comap Γ.subtype
-    (by intros; rw [Subgroup.coe_subtype, Subgroup.smul_def])).existsUnique_comap_eq_iff
-      (sl2zToPSL2R.subgroupMap Γ) (sl2zToPSL2R.subgroupMap_surjective Γ)
-      (by simp only [Subgroup.smul_def, MonoidHom.subgroupMap_apply_coe,
-        sl2zToPSL2R_smul, implies_true])
-  simp only [AutomorphyFactor.comap_eq_iff, AutomorphyFactor.comap_apply,
-    Subgroup.coe_subtype, Subgroup.ker_subgroupMap, sl2zToPSL2R_ker, Subgroup.mem_subgroupOf,
-    mem_center_iff_eq_one_or_eq_neg_one, AutomorphyFactor.zpow_apply] at hdesc
-  rw [hdesc]
+  simp only [AutomorphyFactor.comap_apply, Subgroup.coe_subtype, Subgroup.ker_subgroupMap,
+    QuotientGroup.ker_mk', Subgroup.mem_subgroupOf, mem_center_iff_eq_one_or_eq_neg_one,
+    AutomorphyFactor.zpow_apply]
   constructor
   · intro h hm
     have he := congrArg Units.val (h ⟨-1, hm⟩ (Or.inr rfl) UpperHalfPlane.I)
@@ -60,36 +55,84 @@ theorem existsUnique_projectiveDenomAutomorphyFactor_iff :
       apply Units.ext
       simp [denom_neg, denom_one, hk.neg_one_zpow]
 
+/-- **Central descent for modular weights.** The weight factor on `Γ` is induced by a
+unique factor on its projective image precisely when `Γ` excludes `-1` or the weight is even. -/
+theorem existsUnique_projectiveDenomAutomorphyFactor_iff :
+    (∃! K : AutomorphyFactor (Γ.map (QuotientGroup.mk' (Subgroup.center SL(2, ℝ)))) ℍ ℂˣ,
+      ∀ (g : Γ) (τ : ℍ), K ((QuotientGroup.mk' (Subgroup.center SL(2, ℝ))).subgroupMap Γ g) τ =
+        denomAutomorphyFactor ℝ g τ ^ k) ↔ (-1 ∈ Γ → Even k) := by
+  rw [← denomAutomorphyFactor_zpow_eq_one_on_ker_iff,
+    ← AutomorphyFactor.existsUnique_comap_eq_iff _
+      ((QuotientGroup.mk' (Subgroup.center SL(2, ℝ))).subgroupMap Γ)
+      ((QuotientGroup.mk' _).subgroupMap_surjective Γ) (by simp [Subgroup.smul_def])]
+  simp only [AutomorphyFactor.comap_eq_iff, AutomorphyFactor.comap_apply,
+    Subgroup.coe_subtype, AutomorphyFactor.zpow_apply]
+
 variable (hk : -1 ∈ Γ → Even k)
 
 /-- The factor `(cτ + d)^k` on the projective image, with entries taken from a lift in `Γ`.
 For odd weight the lift is unique, and for even weight its sign is immaterial. -/
 noncomputable def projectiveDenomAutomorphyFactor :
-    AutomorphyFactor (Γ.map sl2zToPSL2R) ℍ ℂˣ :=
-  ((existsUnique_projectiveDenomAutomorphyFactor_iff Γ k).2 hk).exists.choose
+    AutomorphyFactor (Γ.map (QuotientGroup.mk' (Subgroup.center SL(2, ℝ)))) ℍ ℂˣ :=
+  ((denomAutomorphyFactor ℝ ^ k).comap Γ.subtype (by simp [Subgroup.smul_def])).descend
+    ((QuotientGroup.mk' (Subgroup.center SL(2, ℝ))).subgroupMap Γ)
+    ((QuotientGroup.mk' _).subgroupMap_surjective Γ) (by simp [Subgroup.smul_def])
+    ((denomAutomorphyFactor_zpow_eq_one_on_ker_iff Γ k).2 hk)
+
+/-- Express the projective factor as a descent to apply the general descent laws. -/
+theorem projectiveDenomAutomorphyFactor_eq_descend :
+    projectiveDenomAutomorphyFactor Γ k hk =
+      ((denomAutomorphyFactor ℝ ^ k).comap Γ.subtype (by simp [Subgroup.smul_def])).descend
+        ((QuotientGroup.mk' (Subgroup.center SL(2, ℝ))).subgroupMap Γ)
+        ((QuotientGroup.mk' _).subgroupMap_surjective Γ) (by simp [Subgroup.smul_def])
+        ((denomAutomorphyFactor_zpow_eq_one_on_ker_iff Γ k).2 hk) := (rfl)
+
+@[simp]
+theorem comap_projectiveDenomAutomorphyFactor :
+    (projectiveDenomAutomorphyFactor Γ k hk).comap
+      ((QuotientGroup.mk' (Subgroup.center SL(2, ℝ))).subgroupMap Γ) (by simp [Subgroup.smul_def]) =
+        (denomAutomorphyFactor ℝ ^ k).comap Γ.subtype (by simp [Subgroup.smul_def]) := by
+  rw [projectiveDenomAutomorphyFactor_eq_descend, AutomorphyFactor.comap_descend]
 
 @[simp]
 theorem projectiveDenomAutomorphyFactor_apply (g : Γ) (τ : ℍ) :
-    projectiveDenomAutomorphyFactor Γ k hk (sl2zToPSL2R.subgroupMap Γ g) τ =
-      denomAutomorphyFactor ℤ g τ ^ k :=
-  ((existsUnique_projectiveDenomAutomorphyFactor_iff Γ k).2 hk).exists.choose_spec g τ
+    projectiveDenomAutomorphyFactor Γ k hk
+      ((QuotientGroup.mk' (Subgroup.center SL(2, ℝ))).subgroupMap Γ g) τ =
+        denomAutomorphyFactor ℝ g τ ^ k := by
+  rw [projectiveDenomAutomorphyFactor_eq_descend, AutomorphyFactor.descend_apply,
+    AutomorphyFactor.comap_apply, AutomorphyFactor.zpow_apply, Subgroup.coe_subtype]
 
 /-- The descended coefficient is holomorphic in the base point for every integer weight. -/
-theorem contMDiff_projectiveDenomAutomorphyFactor (g : Γ.map sl2zToPSL2R) {n : ℕ∞ω} :
-    CMDiff n (fun τ ↦ (projectiveDenomAutomorphyFactor Γ k hk g τ : ℂ)) := by
-  obtain ⟨γ, rfl⟩ := sl2zToPSL2R.subgroupMap_surjective Γ g
-  simpa only [projectiveDenomAutomorphyFactor_apply, Units.val_zpow_eq_zpow_val,
-    coe_denomAutomorphyFactor_apply] using contMDiff_denom_zpow (n := n) (mapGL ℝ γ.val) k
+theorem contMDiff_projectiveDenomAutomorphyFactor {n : ℕ∞ω} :
+    ∀ g, CMDiff n (fun τ ↦ (projectiveDenomAutomorphyFactor Γ k hk g τ : ℂ)) := by
+  rw [projectiveDenomAutomorphyFactor_eq_descend,
+    AutomorphyFactor.forall_descend_iff _ _ _ _ _ (fun F : ℍ → ℂˣ ↦ CMDiff n (fun τ ↦ (F τ : ℂ)))]
+  intro γ
+  simpa only [AutomorphyFactor.comap_apply, Subgroup.coe_subtype, AutomorphyFactor.zpow_apply,
+    Units.val_zpow_eq_zpow_val, coe_denomAutomorphyFactor_apply] using
+      contMDiff_denom_zpow (n := n) (mapGL ℝ γ.val) k
 
-/-- Sections for the projective action satisfy exactly the original modular transformation
-law. Holomorphy and the cusp conditions on the function are separate requirements. -/
+/-- Sections for the projective action satisfy exactly the original transformation law. -/
 theorem mem_sections_projectiveDenomAutomorphyFactor_iff {f : ℍ → ℂ} :
     f ∈ (projectiveDenomAutomorphyFactor Γ k hk).sections ℂ ℂ ↔
-      ∀ g ∈ Γ, f ∣[k] g = f := by
-  rw [AutomorphyFactor.mem_sections_iff, (sl2zToPSL2R.subgroupMap_surjective Γ).forall]
-  simp only [projectiveDenomAutomorphyFactor_apply, Subgroup.smul_def,
-    MonoidHom.subgroupMap_apply_coe, sl2zToPSL2R_smul, Subtype.forall,
-    ← slashActionOfAutomorphyFactor_denom, slashActionOfAutomorphyFactor_map_eq_self_iff,
-    AutomorphyFactor.zpow_apply]
+      ∀ g ∈ Γ, ∀ τ, f (g • τ) = denom (mapGL ℝ g) τ ^ k * f τ := by
+  rw [projectiveDenomAutomorphyFactor_eq_descend, AutomorphyFactor.sections_descend]
+  simp only [AutomorphyFactor.mem_sections_iff, AutomorphyFactor.comap_apply,
+    AutomorphyFactor.zpow_apply, Subgroup.coe_subtype, Subgroup.smul_def, Subtype.forall,
+    Units.smul_def, smul_eq_mul, Units.val_zpow_eq_zpow_val, coe_denomAutomorphyFactor_apply]
+
+/-- For an integral subgroup, projective sections are slash-invariant functions.
+Holomorphy and the cusp conditions on the function are separate requirements. -/
+theorem mem_sections_projectiveDenomAutomorphyFactor_iff_slash (H : Subgroup SL(2, ℤ))
+    (h : -1 ∈ H → Even k) {f : ℍ → ℂ} :
+    f ∈ (projectiveDenomAutomorphyFactor
+      (H.map (Matrix.SpecialLinearGroup.map (Int.castRingHom ℝ))) k
+      (h ∘ not_imp_not.mp H.neg_one_notMem_map_specialLinearGroupMap)).sections ℂ ℂ ↔
+        ∀ g ∈ H, f ∣[k] g = f := by
+  rw [mem_sections_projectiveDenomAutomorphyFactor_iff]
+  simp only [← SetLike.mem_coe, Subgroup.coe_map, Set.forall_mem_image, map_intCastRingHom_smul]
+  simp only [← algebraMap_int_eq, mapGL_map_algebraMap, ← slashActionOfAutomorphyFactor_denom,
+    slashActionOfAutomorphyFactor_map_eq_self_iff, AutomorphyFactor.zpow_apply, Units.smul_def,
+    smul_eq_mul, Units.val_zpow_eq_zpow_val, coe_denomAutomorphyFactor_apply]
 
 end TauCeti.AutomorphicBundles

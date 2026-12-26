@@ -11,7 +11,7 @@ public import TauCeti.GroupTheory.GroupAction.Effective
 /-!
 # Descent of automorphy factors through a group quotient
 
-Let `q : G →* Q` be surjective, with both groups acting compatibly on `X`. A factor for
+Let `q : G →* Q` be surjective, with compatible actions on `X`. A factor for
 `G` descends to `Q` precisely when every element of the kernel acts trivially in every
 fibre. This applies in particular to the faithful quotient of the base action. The kernel
 can be infinite, as happens for central units acting on a Hilbert modular domain.
@@ -63,6 +63,31 @@ theorem comap_comap {L : Type*} [Monoid L] [MulAction L X] (p : L →* G)
       K.comap (q.comp p) (fun l x ↦ (hact (p l) x).trans (hp l x)) :=
   ext fun _ _ ↦ rfl
 
+@[simp]
+theorem map_comap {H' : Type*} [Monoid H'] (φ : H →* H') :
+    (K.comap q hact).map φ = (K.map φ).comap q hact :=
+  ext fun _ _ ↦ by simp
+
+@[simp]
+theorem changeFrame_comap {C : Type*} [Group C] (K : AutomorphyFactor Q X C) (u : X → C) :
+    (K.comap q hact).changeFrame u = (K.changeFrame u).comap q hact := by
+  ext g x
+  simp [hact]
+
+@[simp]
+theorem comap_one : (1 : AutomorphyFactor Q X H).comap q hact = 1 :=
+  ext fun _ _ ↦ rfl
+
+@[simp]
+theorem comap_mul {C : Type*} [CommMonoid C] (K L : AutomorphyFactor Q X C) :
+    (K * L).comap q hact = K.comap q hact * L.comap q hact :=
+  ext fun _ _ ↦ rfl
+
+@[simp]
+theorem comap_zpow {C : Type*} [CommGroup C] (K : AutomorphyFactor Q X C) (k : ℤ) :
+    (K ^ k).comap q hact = K.comap q hact ^ k :=
+  ext fun _ _ ↦ rfl
+
 /-- Restriction along a surjection detects equality of factors. -/
 theorem comap_injective (hq : Function.Surjective q) :
     Function.Injective (fun K : AutomorphyFactor Q X H ↦ K.comap q hact) := by
@@ -83,18 +108,19 @@ end Comap
 
 section Descent
 
-variable {G Q X H : Type*} [Group G] [Group Q] [MulAction G X] [Monoid H]
+variable {G Q X H : Type*} [Group G] [Monoid Q] [MulAction G X] [Monoid H]
   (J : AutomorphyFactor G X H) (q : G →* Q)
 
-/-- The factor is constant on the fibres of a group homomorphism exactly when it is
-trivial on the kernel. No action of the target group is needed for this test. -/
+/-- The factor is constant on the fibres of a homomorphism exactly when it is
+trivial on the kernel. No action of the target monoid is needed for this test. -/
 theorem factorsThrough_iff :
     Function.FactorsThrough J q ↔ ∀ g ∈ q.ker, ∀ x, J g x = 1 := by
   constructor
   · intro h g hg x
     rw [h ((MonoidHom.mem_ker.mp hg).trans (_root_.map_one q).symm), J.map_one]
   · intro h a b hab
-    have hk : a * b⁻¹ ∈ q.ker := by simp [MonoidHom.mem_ker, hab]
+    have hk : a * b⁻¹ ∈ q.ker := by
+      rw [MonoidHom.mem_ker, _root_.map_mul, hab, ← _root_.map_mul, mul_inv_cancel, _root_.map_one]
     funext x
     simpa only [mul_assoc, inv_mul_cancel, mul_one, h _ hk, one_mul] using J.map_mul (a * b⁻¹) b x
 
@@ -150,6 +176,7 @@ theorem sections_descend (R V : Type*) [Semiring R] [AddCommMonoid V] [Module R 
   rw [← sections_comap _ q hact hq, comap_descend]
 
 /-- Applying a homomorphism to the fibre operators commutes with descent. -/
+@[simp]
 theorem map_descend {H' : Type*} [Monoid H'] (φ : H →* H') :
     (J.descend q hq hact hker).map φ =
       (J.map φ).descend q hq hact (fun g hg x ↦ by simp [hker g hg]) := by
@@ -161,18 +188,11 @@ end Descent
 
 section Frame
 
-/-- A frame change conjugates the action of each point stabilizer, so it cannot remove
-a nontrivial stabilizer action on the fibre. -/
-theorem changeFrame_eq_one_iff_of_smul_eq {G X H : Type*} [Monoid G] [MulAction G X] [Group H]
-    (J : AutomorphyFactor G X H) (u : X → H) {g : G} {x : X} (hg : g • x = x) :
-    J.changeFrame u g x = 1 ↔ J g x = 1 := by
-  rw [changeFrame_apply, hg]
-  simp [mul_inv_eq_one]
-
-variable {G Q X H : Type*} [Group G] [Group Q] [MulAction G X] [MulAction Q X] [Group H]
+variable {G Q X H : Type*} [Group G] [Monoid Q] [MulAction G X] [MulAction Q X] [Group H]
   (J : AutomorphyFactor G X H) (q : G →* Q) (hact : ∀ g (x : X), q g • x = g • x)
 
 /-- The same frame change works on the descended coefficient. -/
+@[simp]
 theorem changeFrame_descend (hq : Function.Surjective q) (hker : ∀ g ∈ q.ker, ∀ x, J g x = 1)
     (u : X → H) :
     (J.descend q hq hact hker).changeFrame u =

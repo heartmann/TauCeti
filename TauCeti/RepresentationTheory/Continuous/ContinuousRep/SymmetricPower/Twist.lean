@@ -7,7 +7,6 @@ module
 
 public import TauCeti.RepresentationTheory.Continuous.ContinuousRep.SymmetricPower
 public import TauCeti.RepresentationTheory.SymmetricPower.Twist
-import TauCeti.Algebra.Group.Subgroup.Ker
 import TauCeti.Topology.Algebra.Group.LocallyConstant
 import Mathlib.Topology.Algebra.Group.ClosedSubgroup
 
@@ -60,51 +59,42 @@ theorem isOpen_eqLocus_of_symmetricPower_eq (hd : d ≠ 0)
   have hi := Representation.index_eqLocus_dvd_of_symmetricPower_eq h
   have : (σ.toRepresentation.eqLocus ρ.toRepresentation).FiniteIndex :=
     Subgroup.finiteIndex_iff.mpr (ne_zero_of_dvd_ne_zero hd hi)
-  apply Subgroup.isOpen_of_isClosed_of_finiteIndex
-  have he : (σ.toRepresentation.eqLocus ρ.toRepresentation : Set G) =
-      ⋂ x : V, {g | σ g x = ρ g x} := by
-    ext g
-    simp [LinearMap.ext_iff]
-  rw [he]
-  exact isClosed_iInter fun x ↦ isClosed_eq (σ.continuous_orbit x) (ρ.continuous_orbit x)
+  exact Subgroup.isOpen_of_isClosed_of_finiteIndex _ (isClosed_eqLocus σ ρ)
 
 variable [TopologicalSpace K] [ContinuousMul K] [ContinuousSMul K V] [Nontrivial V]
 
 /-- Two jointly continuous actions induce the same positive symmetric power precisely
-when they differ by a unique continuous character of order dividing the degree. -/
-theorem symmetricPower_eq_iff_existsUnique_twist (hd : d ≠ 0) :
+when they differ by a continuous character of order dividing the degree. -/
+theorem symmetricPower_eq_iff_exists_twist (hd : d ≠ 0) :
     σ.toRepresentation.symmetricPower d = ρ.toRepresentation.symmetricPower d ↔
-      ∃! χ : G →ₜ* Kˣ, χ ^ d = 1 ∧ σ = ρ.twist χ := by
+      ∃ χ : G →ₜ* Kˣ, χ ^ d = 1 ∧ σ = ρ.twist χ := by
   constructor
   · intro h
-    obtain ⟨χ, ⟨hpow, hχ⟩, huniq⟩ :=
-      (Representation.symmetricPower_eq_iff_existsUnique_charTwist hd).mp h
+    obtain ⟨χ, hpow, hχ⟩ :=
+      (Representation.symmetricPower_eq_iff_exists_charTwist hd).mp h
     have hopen := isOpen_eqLocus_of_symmetricPower_eq hd h
     rw [hχ, Representation.eqLocus_charTwist] at hopen
     let ψ : G →ₜ* Kˣ := ⟨χ, (χ.isLocallyConstant_of_isOpen_ker hopen).continuous⟩
-    refine ⟨ψ, ⟨ContinuousMonoidHom.ext fun g ↦ ?_, ?_⟩, ?_⟩
+    refine ⟨ψ, ContinuousMonoidHom.ext fun g ↦ ?_, ?_⟩
     · simpa [ψ] using DFunLike.congr_fun hpow g
     · refine ext fun g x ↦ ?_
       simpa [ψ] using LinearMap.congr_fun (DFunLike.congr_fun hχ g) x
-    · rintro φ ⟨hφ, rfl⟩
-      apply ContinuousMonoidHom.toMonoidHom_injective
-      refine huniq φ.toMonoidHom ⟨MonoidHom.ext fun g ↦ ?_, toRepresentation_twist ρ φ⟩
-      simpa using DFunLike.congr_fun hφ g
-  · rintro ⟨χ, ⟨hχ, rfl⟩, -⟩
+  · rintro ⟨χ, hχ, rfl⟩
     have hpow : (χ : G →* Kˣ) ^ d = 1 :=
       MonoidHom.ext fun g ↦ by simpa using DFunLike.congr_fun hχ g
     rw [toRepresentation_twist, Representation.symmetricPower_charTwist, hpow,
       Representation.charTwist_one]
 
 /-- Continuous lifts of a fixed representation modulo the central signs differ by a
-unique continuous quadratic character, possibly trivial. -/
-theorem quotient_eq_iff_existsUnique_quadratic_twist :
+continuous quadratic character, possibly trivial. The character is unique by
+`TauCeti.ContinuousRep.twist_injective`. -/
+theorem mk'_comp_toHomUnits_eq_iff_exists_twist :
     (QuotientGroup.mk' (Subgroup.zpowers (-1 : (Module.End K V)ˣ))).comp
         σ.toRepresentation.toHomUnits =
       (QuotientGroup.mk' (Subgroup.zpowers (-1 : (Module.End K V)ˣ))).comp
         ρ.toRepresentation.toHomUnits ↔
-      ∃! χ : G →ₜ* Kˣ, χ ^ 2 = 1 ∧ σ = ρ.twist χ := by
-  rw [← Representation.symmetricPower_two_eq_iff_quotient_eq,
-    symmetricPower_eq_iff_existsUnique_twist (by decide : 2 ≠ 0)]
+      ∃ χ : G →ₜ* Kˣ, χ ^ 2 = 1 ∧ σ = ρ.twist χ := by
+  rw [← Representation.symmetricPower_two_eq_iff_mk'_comp_toHomUnits_eq,
+    symmetricPower_eq_iff_exists_twist (by decide : 2 ≠ 0)]
 
 end TauCeti.ContinuousRep

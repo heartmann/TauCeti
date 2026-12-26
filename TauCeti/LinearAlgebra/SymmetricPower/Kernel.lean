@@ -6,17 +6,17 @@ Authors: The Tau Ceti contributors
 module
 
 public import TauCeti.LinearAlgebra.SymmetricPower.Algebra
-import Mathlib.LinearAlgebra.Center
+public import Mathlib.LinearAlgebra.TensorProduct.Tower
+import Mathlib.RingTheory.Flat.Basic
 import Mathlib.LinearAlgebra.Dual.Lemmas
 
 /-!
 # The kernel of a symmetric power
 
-Over a field, an endomorphism inducing the identity on the positive-degree symmetric
-power is scalar, with scalar a root of unity of order dividing the degree.
-This identifies the ambiguity in recovering an operator from its symmetric square even
-in characteristic two. Testing pure powers against linear forms avoids division
-by the factorial of the degree.
+Over a field, two linear maps induce the same positive-degree symmetric power exactly
+when they differ by a root of unity of order dividing the degree. Testing pure powers
+against linear forms detects proportionality at each vector. A mixed tensor then fixes
+the same scalar for all vectors, without division by the factorial of the degree.
 -/
 
 public section
@@ -25,62 +25,87 @@ open scoped TensorProduct
 
 namespace SymmetricPower
 
-/-- The degree of homogeneity of a symmetric power is the number of factors. -/
-@[simp]
-theorem map_smul {R M N ι : Type*} [CommSemiring R] [AddCommMonoid M] [Module R M]
-    [AddCommMonoid N] [Module R N] [Fintype ι] (a : R) (f : M →ₗ[R] N) :
-    map (ι := ι) (a • f) = a ^ Fintype.card ι • map f := by
-  refine SymmetricPower.ext fun m ↦ ?_
-  simpa only [map_tprod, LinearMap.smul_apply, RingHom.id_apply, Finset.prod_const,
-    Finset.card_univ] using
-    (tprod R).map_smul_univ (fun _ : ι ↦ a) (fun i ↦ f (m i))
+variable {K V W : Type*} [Field K] [AddCommGroup V] [Module K V]
+  [AddCommGroup W] [Module K W] {d : ℕ} {f g : V →ₗ[K] W}
 
-variable {K V : Type*} [Field K] [AddCommGroup V] [Module K V] {d : ℕ}
-
-private theorem pow_apply_eq_of_map_eq_one {f : Module.End K V}
-    (h : map (ι := Fin d) f = 1) (v : V) (ℓ : Module.Dual K V) :
-    ℓ (f v) ^ d = ℓ v ^ d := by
+private theorem pow_apply_eq_of_map_eq (h : map (ι := Fin d) f = map g)
+    (v : V) (ℓ : Module.Dual K W) : ℓ (f v) ^ d = ℓ (g v) ^ d := by
   have he := LinearMap.congr_fun h (⨂ₛ[K] (_ : Fin d), v)
-  rw [map_tprod, one_apply_eq_self] at he
-  simpa using congrArg (fun x ↦ SymmetricAlgebra.lift ℓ (toSymmetricAlgebra K V d x)) he
+  rw [map_tprod, map_tprod] at he
+  simpa using congrArg (fun x ↦ SymmetricAlgebra.lift ℓ (toSymmetricAlgebra K W d x)) he
+
+/-- Two linear maps inducing the same positive symmetric power differ by a scalar
+whose order divides the degree. -/
+theorem map_eq_map_iff (hd : d ≠ 0) :
+    map (ι := Fin d) f = map g ↔ ∃ a : K, a ^ d = 1 ∧ f = a • g := by
+  have hscale (a : K) (ha : a ^ d = 1) : map (ι := Fin d) (a • g) = map g := by
+    refine SymmetricPower.ext fun m ↦ ?_
+    simp [(tprod K).map_smul_univ, ha]
+  constructor
+  · intro h
+    have hspan (v : V) : f v ∈ Submodule.span K {g v} := by
+      by_contra hout
+      obtain ⟨ℓ, hne, hzero⟩ := Submodule.exists_dual_map_eq_bot_of_notMem hout inferInstance
+      rw [Submodule.map_span, Set.image_singleton, Submodule.span_singleton_eq_bot] at hzero
+      exact pow_ne_zero d hne ((pow_apply_eq_of_map_eq h v ℓ).trans (by rw [hzero, zero_pow hd]))
+    by_cases hg : ∀ v, g v = 0
+    · refine ⟨1, one_pow _, LinearMap.ext fun v ↦ ?_⟩
+      simpa [hg] using hspan v
+    obtain ⟨v, hv⟩ := not_forall.mp hg
+    obtain ⟨a, ha⟩ := Submodule.mem_span_singleton.mp (hspan v)
+    obtain ⟨ℓ, hℓ⟩ := Module.Projective.exists_dual_eq_one K hv
+    have ha' : a ^ d = 1 := by
+      simpa [← ha, hℓ] using pow_apply_eq_of_map_eq h v ℓ
+    refine ⟨a, ha', ?_⟩
+    have he := h.trans (hscale a ha').symm
+    have hne : f v ≠ 0 := by
+      rw [← ha]
+      exact smul_ne_zero ((pow_ne_zero_iff hd).mp (by rw [ha']; exact one_ne_zero)) hv
+    -- Cancel the common factors contributed by v in the symmetric algebra.
+    obtain _ | n := d
+    · contradiction
+    refine LinearMap.ext fun x ↦ SymmetricAlgebra.ι_injective K W ?_
+    have hinj := SymmetricAlgebra.ι_injective K W
+    apply mul_right_cancel₀ (pow_ne_zero n ((map_ne_zero_iff _ hinj).mpr hne))
+    let m : Fin (n + 1) → V := Fin.cons x (fun _ ↦ v)
+    have ht := LinearMap.congr_fun he (⨂ₛ[K] i, m i)
+    rw [map_tprod, map_tprod] at ht
+    simpa [m, Fin.prod_univ_succ, ← ha] using congrArg (toSymmetricAlgebra K W (n + 1)) ht
+  · rintro ⟨a, ha, rfl⟩
+    exact hscale a ha
 
 /-- The kernel of the degree-`d` symmetric power consists precisely of scalar operators
 whose scalar is a `d`-th root of unity. -/
 theorem map_eq_one_iff (hd : d ≠ 0) {f : Module.End K V} :
     map (ι := Fin d) f = 1 ↔ ∃ a : K, a ^ d = 1 ∧ f = a • 1 := by
-  constructor
-  · intro h
-    rcases subsingleton_or_nontrivial V with hV | hV
-    · exact ⟨1, one_pow _, Subsingleton.elim _ _⟩
-    obtain ⟨a, rfl⟩ := LinearMap.exists_eq_smul_id_of_forall_notLinearIndependent
-      (f := f) fun v hv ↦ by
-        have hout : f v ∉ Submodule.span K {v} := by
-          simpa using hv.notMem_span_image (show (1 : Fin 2) ∉ {0} by decide)
-        obtain ⟨ℓ, hne, hzero⟩ := Submodule.exists_dual_map_eq_bot_of_notMem hout inferInstance
-        have he := pow_apply_eq_of_map_eq_one h v ℓ
-        rw [Submodule.map_span, Set.image_singleton, Submodule.span_singleton_eq_bot] at hzero
-        exact pow_ne_zero d hne (he.trans (by rw [hzero, zero_pow hd]))
-    obtain ⟨v, hv⟩ := exists_ne (0 : V)
-    obtain ⟨ℓ, hℓ⟩ := Module.Projective.exists_dual_eq_one K hv
-    exact ⟨a, by simpa [hℓ] using pow_apply_eq_of_map_eq_one h v ℓ, rfl⟩
-  · rintro ⟨a, ha, rfl⟩
-    simp [ha, Module.End.one_eq_id]
+  simpa only [Module.End.one_eq_id, map_id] using map_eq_map_iff (f := f) (g := 1) hd
 
-/-- An invertible operator is determined by its positive symmetric power up to
-multiplication by a root of unity. -/
-theorem map_eq_map_iff (hd : d ≠ 0) {f : Module.End K V} (g : (Module.End K V)ˣ) :
-    map (ι := Fin d) f = map (g : Module.End K V) ↔
-      ∃ a : K, a ^ d = 1 ∧ f = a • (g : Module.End K V) := by
+/-- Extension of the coefficient field preserves and reflects equality of symmetric powers. -/
+@[simp]
+theorem map_baseChange_eq_iff (L : Type*) [Field L] [Algebra K L] (d : ℕ) :
+    map (ι := Fin d) (f.baseChange L) = map (g.baseChange L) ↔
+      map (ι := Fin d) f = map g := by
+  rcases eq_or_ne d 0 with rfl | hd
+  · constructor <;> intro _ <;> refine SymmetricPower.ext fun m ↦ ?_ <;>
+      rw [map_tprod, map_tprod] <;> exact congrArg (tprod _) (funext fun i ↦ Fin.elim0 i)
+  rw [map_eq_map_iff hd, map_eq_map_iff hd]
   constructor
-  · intro h
-    have he : map (ι := Fin d) (f * (↑g⁻¹ : Module.End K V)) = 1 := by
-      rw [Module.End.mul_eq_comp, map_comp, h, ← map_comp, ← Module.End.mul_eq_comp, Units.mul_inv]
-      simp [Module.End.one_eq_id, map_id]
-    obtain ⟨a, ha, heq⟩ := (map_eq_one_iff hd).mp he
-    refine ⟨a, ha, ?_⟩
-    simpa only [mul_assoc, Units.inv_mul, mul_one, smul_mul_assoc, one_mul] using
-      congrArg (· * (g : Module.End K V)) heq
+  · rintro ⟨a, ha, h⟩
+    by_cases hg : ∀ v, g v = 0
+    · have : g = 0 := LinearMap.ext hg
+      subst g
+      refine ⟨1, one_pow _, (LinearMap.baseChange_inj K V L).mp ?_⟩
+      simpa using h
+    obtain ⟨v, hv⟩ := not_forall.mp hg
+    obtain ⟨ℓ, hℓ⟩ := Module.Projective.exists_dual_eq_one K hv
+    have he : algebraMap K L (ℓ (f v)) = a := by
+      have ht := LinearMap.congr_fun h (1 ⊗ₜ[K] v)
+      simpa [hℓ, Algebra.algebraMap_eq_smul_one] using congrArg (ℓ.baseChange L) ht
+    refine ⟨ℓ (f v), (algebraMap K L).injective ?_, (LinearMap.baseChange_inj K V L).mp ?_⟩
+    · rw [map_pow, he, ha, map_one]
+    · rw [LinearMap.baseChange_smul, ← algebraMap_smul L, he, h]
   · rintro ⟨a, ha, rfl⟩
-    rw [map_smul, Fintype.card_fin, ha, one_smul]
+    exact ⟨algebraMap K L a, by rw [← map_pow, ha, map_one],
+      by rw [LinearMap.baseChange_smul, algebraMap_smul]⟩
 
 end SymmetricPower

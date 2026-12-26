@@ -5,94 +5,51 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import TauCeti.AlgebraicGeometry.GroupScheme.ClassifyingStack
+public import TauCeti.AlgebraicGeometry.Stack.PrincipalBundle
 public import TauCeti.AlgebraicGeometry.Geometrically.GlobalSections
 import TauCeti.AlgebraicGeometry.AffineScheme.BaseChange
 import TauCeti.AlgebraicGeometry.BaseChangeSection
 import TauCeti.AlgebraicGeometry.RationalPoint.Finite.Basic
 import TauCeti.AlgebraicGeometry.Scheme.SpecAlgHom
-import TauCeti.CategoryTheory.Comma.Over.Post
-import TauCeti.CategoryTheory.Sites.Descent.Precomposition
 
 /-!
-# The fppf stack of bundles
+# The fppf stack of bundles on all schemes
 
-For a family `p : X ⟶ B` and an affine group scheme `G` over `X`, the groupoid of
-`G`-bundles over a test scheme `S` over `B` is the groupoid of fppf torsors under the
-pullback of `G` to `S ×[B] X`. This defines a stack on the big fppf site of `B`
-(`TauCeti.GroupScheme.bundlePseudofunctor`). Extending to all schemes gives
-`TauCeti.GroupScheme.bunG` with its projection to `B`.
+For a family `p : X ⟶ B` and an affine group scheme `G` over `X`, we extend
+`TauCeti.AlgebraicGeometry.principalBundleStack` from schemes over `B` to all schemes
+using `StackInGroupoids.sigmaOver`. A point over `A` consists of a map `a : A ⟶ B` and
+a torsor under the pullback of `G` to `A ×[B] X`.
 
-For a smooth projective curve over a field this is the stack of bundles considered by
-Heinloth, *Uniformization of G-bundles*, Proposition 1, and Arasteh Rad and Hartl,
-*Uniformizing the moduli stacks of global G-shtukas*, Theorem 2.5. The stack condition
-alone requires no smoothness or properness. It follows by direct image of the stack of
-torsors along `p` by `Pseudofunctor.isStack_comp`. Base change preserves covers and
-pullbacks, so `Over.representablyFlat_post` gives flatness on slices.
-
-We use `TauCeti.GroupScheme.torsorPseudofunctor` on the big site of `X` and share
-the extension `StackInGroupoids.sigmaOver` with `TauCeti.GroupScheme.classifyingStack`.
-The equivalence `bunG.autTrivialEquiv` identifies automorphisms of the trivial bundle with
-sections of `G`, compatibly with pullback. It transports `Sheaf.Torsor.trivialOverEndEquiv`
-along the comparison between sheaf torsors and geometric torsors. For a constant
-group on a smooth projective geometrically connected curve over a field `k`, this
-gives the group of `k`-points, finite when `k` is finite and the group has finite type.
+The inclusion of the fibre over `a` is fully faithful, so `bunG.autTrivialEquiv`
+identifies automorphisms of the trivial bundle with sections of `G` over `A ×[B] X`.
+For a constant group on a smooth projective geometrically connected curve over a field
+`k`, this gives the group of `k`-points, finite when `k` is finite and the group has
+finite type.
 -/
 
 public section
 
 universe u
 
-open CategoryTheory Opposite AlgebraicGeometry Bicategory
+open CategoryTheory Opposite AlgebraicGeometry
+open TauCeti.AlgebraicGeometry
 
 namespace TauCeti.GroupScheme
 
 variable {X B : Scheme.{u}} (p : X ⟶ B) (G : Grp (Over X)) [IsAffineHom G.X.hom]
-
-/-- The groupoids of bundles on the base changes of `X`, with their coherent pullback functors. -/
--- Expose the fibres as categories of geometric torsors.
-@[expose]
-noncomputable def bundlePseudofunctor : LocallyDiscrete (Over B)ᵒᵖ ⥤ᵖ Cat.{u, u + 1} :=
-  (Over.pullback p).op.toPseudofunctor.comp (torsorPseudofunctor G)
-
-/-- The fibre over `S` consists of fppf torsors under the group scheme on `S ×[B] X`
-obtained by pulling back `G` along the second projection. Arrows are equivariant maps. -/
-@[simp]
-lemma bundlePseudofunctor_obj (S : Over B) :
-    (bundlePseudofunctor p G).obj (.mk (op S)) =
-      Cat.of ((Scheme.fppfTopology.over (Limits.pullback S.hom p)).torsorProperty
-        ((Over.pullback (Limits.pullback.snd S.hom p)).mapGrp.obj G)).FullSubcategory :=
-  rfl
-
-/-- Pullback of bundles along `f` is the torsor pullback along `f ×[B] X`. -/
-@[simp]
-lemma bundlePseudofunctor_map_toFunctor {S S' : Over B} (f : S' ⟶ S) :
-    ((bundlePseudofunctor p G).map f.op.toLoc).toFunctor =
-      ((torsorPseudofunctor G).map ((Over.pullback p).map f).op.toLoc).toFunctor :=
-  rfl
-
-/-- Every equivariant map between bundles in the same fibre is invertible. -/
-instance (S : LocallyDiscrete (Over B)ᵒᵖ) : IsGroupoid ((bundlePseudofunctor p G).obj S) :=
-  inferInstanceAs (IsGroupoid ((torsorPseudofunctor G).obj
-    (.mk (op ((Over.pullback p).obj S.as.unop)))))
-
-/-- Objects and arrows of the groupoids of bundles satisfy effective fppf descent. -/
-instance isStack_bundlePseudofunctor :
-    (bundlePseudofunctor p G).IsStack (Scheme.fppfTopology.over B) :=
-  Pseudofunctor.isStack_comp (torsorPseudofunctor G)
-    (Scheme.fppfTopology.coverPreserving_overPullback p)
 
 /-- The stack of bundles on `X` under `G`. Over a scheme `S` an object is a map `S ⟶ B`
 and a bundle on the corresponding base change of `X`. -/
 -- The projection uses the description as a dependent sum.
 @[expose]
 noncomputable def bunG : AlgebraicGeometry.StackInGroupoids.{u} :=
-  AlgebraicGeometry.StackInGroupoids.sigmaOver (bundlePseudofunctor p G)
+  AlgebraicGeometry.StackInGroupoids.sigmaOver (principalBundleStack (Over.mk p) G)
 
 /-- Over all schemes the bundle stack is the dependent sum over maps to the base. -/
 @[simp]
 lemma bunG_toSchPseudofunctor :
-    (bunG p G).toSchPseudofunctor = Pseudofunctor.sigmaOver (bundlePseudofunctor p G) :=
+    (bunG p G).toSchPseudofunctor =
+      Pseudofunctor.sigmaOver (principalBundleStack (Over.mk p) G) :=
   (rfl)
 
 namespace bunG
@@ -102,10 +59,11 @@ open TauCeti.AlgebraicGeometry.StackInGroupoids
 /-- The projection of the bundle stack to the base of the family. -/
 noncomputable def toBase : (bunG p G).Hom (ofScheme B) :=
   -- bunG is the sigmaOver stack by definition, with the same projection to ofScheme B.
-  sigmaOver.toBase (bundlePseudofunctor p G)
+  sigmaOver.toBase (principalBundleStack (Over.mk p) G)
 
 /-- The bundle stack projects to the base by the first projection of the dependent sum. -/
-lemma toBase_def : toBase p G = Pseudofunctor.sigmaOver.fst.{u + 1} (bundlePseudofunctor p G) :=
+lemma toBase_def : toBase p G =
+      Pseudofunctor.sigmaOver.fst.{u + 1} (principalBundleStack (Over.mk p) G) :=
   sigmaOver.toBase_def _
 
 /-- The projection recovers the structure map of the test scheme. -/
@@ -116,7 +74,7 @@ lemma objEquiv_toBase_app_toFunctor_obj {S : Scheme.{u}}
       Pseudofunctor.sigmaOver.Obj.base x := by
   rw [toBase_def, ← sigmaOver.toBase_def]
   -- The source and target agree by bunG_toSchPseudofunctor and ofScheme_toSchPseudofunctor.
-  exact sigmaOver.objEquiv_toBase_app_toFunctor_obj (bundlePseudofunctor p G) x
+  exact sigmaOver.objEquiv_toBase_app_toFunctor_obj (principalBundleStack (Over.mk p) G) x
 
 open scoped MonObj
 
@@ -128,8 +86,8 @@ variable {A : Scheme.{u}} (a : A ⟶ B)
 -- Expose the pair so that its fibre can be identified with the regular torsor.
 @[expose]
 noncomputable def trivial : (bunG p G).toSchPseudofunctor.obj (.mk (op A)) :=
-  (Pseudofunctor.sigmaOver.ι (bundlePseudofunctor p G) a).obj
-    (trivialTorsor G ((Over.pullback p).obj (Over.mk a)))
+  (Pseudofunctor.sigmaOver.ι (principalBundleStack (Over.mk p) G) a).obj
+    (principalBundleStack.trivial (Over.mk p) G (Over.mk a))
 
 /-- The trivial bundle lies over the given map to the base. -/
 @[simp]
@@ -138,24 +96,23 @@ lemma trivial_base : Obj.base (trivial p G a) = a := rfl
 /-- The fibre component of the trivial bundle is the trivial torsor on the base change. -/
 @[simp]
 lemma trivial_fiber :
-    Obj.fiber (trivial p G a) = trivialTorsor G ((Over.pullback p).obj (Over.mk a)) := rfl
+    Obj.fiber (trivial p G a) =
+      principalBundleStack.trivial (Over.mk p) G (Over.mk a) := rfl
 
 /-- Automorphisms in the bundle stack of the trivial bundle over `a` are sections of
 `G` over `A ×[B] X`. The inclusion of the fibre over `a` is fully faithful. -/
 noncomputable def autTrivialEquiv :
     Aut (trivial p G a) ≃* ((Over.pullback p).obj (Over.mk a) ⟶ G.X) :=
-  -- The bundle fibre is definitionally the torsor fibre on the base change.
-  let x : (bundlePseudofunctor p G).obj (.mk (op (Over.mk a))) :=
-    trivialTorsor G ((Over.pullback p).obj (Over.mk a))
-  ((fullyFaithfulι (bundlePseudofunctor p G) a).autMulEquivOfFullyFaithful x).symm.trans
-    (autTrivialTorsorEquiv G ((Over.pullback p).obj (Over.mk a)))
+  ((fullyFaithfulι (principalBundleStack (Over.mk p) G) a).autMulEquivOfFullyFaithful
+    (principalBundleStack.trivial (Over.mk p) G (Over.mk a))).symm.trans
+    (principalBundleStack.autTrivialMulEquiv (Over.mk p) G (Over.mk a))
 
 /-- The automorphism of the stack point attached to a section is the image of its
 torsor automorphism under the inclusion of the fibre. -/
 lemma autTrivialEquiv_symm_apply_asIso_hom (g : (Over.pullback p).obj (Over.mk a) ⟶ G.X) :
     ((autTrivialEquiv p G a).symm g).asIso.hom =
-      (Pseudofunctor.sigmaOver.ι (bundlePseudofunctor p G) a).map
-        ((autTrivialTorsorEquiv G _).symm g).asIso.hom :=
+      (Pseudofunctor.sigmaOver.ι (principalBundleStack (Over.mk p) G) a).map
+        ((principalBundleStack.autTrivialMulEquiv (Over.mk p) G (Over.mk a)).symm g).asIso.hom :=
   (rfl)
 
 section Constant
@@ -207,8 +164,6 @@ lemma autTrivialEquivOfBaseChange_symm_apply (g : Over.mk s ⟶ H.X) :
   (rfl)
 
 end Constant
-
-open TauCeti.AlgebraicGeometry
 
 /-- Let `p : X ⟶ B` be universally closed, geometrically reduced and geometrically
 connected, and let `H` be an affine group scheme of finite type over `B`. For every

@@ -39,11 +39,21 @@ theorem unfrozenWeightLcm_def :
     letI := B.finite_index
     B.unfrozenWeightLcm = (Set.toFinite B.unfrozenIndex).toFinset.lcm B.weight := (rfl)
 
+/-- The least common multiple divides exactly the common multiples of the mutable weights. -/
+theorem unfrozenWeightLcm_dvd_iff {n : ℕ} :
+    B.unfrozenWeightLcm ∣ n ↔ ∀ k : B.unfrozenIndex, B.weight k ∣ n := by
+  simp [unfrozenWeightLcm_def, Finset.lcm_dvd_iff, Subtype.forall]
+
+/-- With no mutable indices the least common multiple is one. -/
+@[simp]
+theorem unfrozenWeightLcm_eq_one_of_isEmpty [IsEmpty B.unfrozenIndex] :
+    B.unfrozenWeightLcm = 1 :=
+  Nat.eq_one_of_dvd_one (B.unfrozenWeightLcm_dvd_iff.mpr fun k ↦ isEmptyElim k)
+
 /-- Every mutable weight divides the common multiple. -/
 theorem weight_dvd_unfrozenWeightLcm (k : B.unfrozenIndex) :
-    B.weight k ∣ B.unfrozenWeightLcm := by
-  rw [unfrozenWeightLcm_def]
-  exact Finset.dvd_lcm (by simp)
+    B.weight k ∣ B.unfrozenWeightLcm :=
+  B.unfrozenWeightLcm_dvd_iff.mp dvd_rfl k
 
 /-- Positivity also holds when the mutable index set is empty. -/
 theorem unfrozenWeightLcm_pos : 0 < B.unfrozenWeightLcm := by
@@ -53,19 +63,21 @@ theorem unfrozenWeightLcm_pos : 0 < B.unfrozenWeightLcm := by
 private theorem isSkewSymmetrizer_skewMap :
     (Matrix.of fun i j : B.unfrozenIndex ↦
       d.skewMap (B.unfrozenBasis j) (B.dualSublatticeBasis i)).IsSkewSymmetrizer
-        (fun i ↦ ((B.unfrozenWeightLcm / B.weight i : ℕ) : ℤ)) where
-  pos i := Int.natCast_pos.mpr (Nat.div_pos
-    (Nat.le_of_dvd B.unfrozenWeightLcm_pos (B.weight_dvd_unfrozenWeightLcm i)) (B.weight_pos i))
-  mul_apply i j := by
-    have h (k : B.unfrozenIndex) :
-        ((B.unfrozenWeightLcm / B.weight k : ℕ) : ℚ) * B.weight k = B.unfrozenWeightLcm := by
-      exact_mod_cast Nat.div_mul_cancel (B.weight_dvd_unfrozenWeightLcm k)
+        (fun i ↦ ((B.unfrozenWeightLcm / B.weight i : ℕ) : ℤ)) := by
+  have h : (Matrix.of fun i j : B.unfrozenIndex ↦
+      d.skewMap (B.unfrozenBasis j) (B.dualSublatticeBasis i)) =
+      B.toLatticeSeed.exchangeMatrix.transpose := by
+    ext i j
     apply Int.cast_injective (α := ℚ)
-    simp only [Matrix.of_apply, Int.cast_mul, Int.cast_neg, Int.cast_natCast,
-      intCast_skewMap_apply, unfrozenBasis_apply, form_basis_dualSublatticeBasis,
-      exchangeMatrix_apply]
-    rw [d.form_skew (B.basis j)]
-    linear_combination d.form (B.basis i) (B.basis j) * (h j - h i)
+    rw [Matrix.of_apply, Matrix.transpose_apply, intCast_toLatticeSeed_exchangeMatrix_apply,
+      intCast_skewMap_apply, unfrozenBasis_apply, form_basis_dualSublatticeBasis]
+  rw [h]
+  refine B.toLatticeSeed.isSkewSymmetrizer_exchangeMatrix.transpose_of_mul_eq
+    (L := B.unfrozenWeightLcm) (fun i ↦ ?_) (fun i ↦ ?_)
+  · exact Int.natCast_pos.mpr (Nat.div_pos
+      (Nat.le_of_dvd B.unfrozenWeightLcm_pos (B.weight_dvd_unfrozenWeightLcm i)) (B.weight_pos i))
+  · rw [toLatticeSeed_weight]
+    exact_mod_cast Nat.div_mul_cancel (B.weight_dvd_unfrozenWeightLcm i)
 
 /-- The extended exchange matrix of an adapted basis in Fomin–Zelevinsky convention.
 Its mutable rows are indexed by the inclusion of the unfrozen index set. -/

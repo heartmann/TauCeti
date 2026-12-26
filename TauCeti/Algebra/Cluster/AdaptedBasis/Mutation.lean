@@ -94,17 +94,16 @@ variable (k : B.unfrozenIndex) (σ : ℤˣ)
 
 /-- Weighted column coefficients for mutation are the corresponding row coefficients
 with the opposite sign, including at frozen indices. -/
-theorem weight_mul_posPart_num_exchangeMatrix (c : ℤ) (i : I) :
-    (B.weight i : ℤ) * (c * (B.exchangeMatrix i k).num)⁺ =
-      B.weight k * (-(c * (B.exchangeMatrix k i).num))⁺ := by
+private theorem weight_mul_posPart_num_exchangeMatrix (i : I) :
+    (B.weight i : ℤ) * ((σ : ℤ) * (B.exchangeMatrix i k).num)⁺ =
+      B.weight k * (-((σ : ℤ) * (B.exchangeMatrix k i).num))⁺ := by
   apply Int.cast_injective (α := ℚ)
   simp only [posPart_def, Int.cast_mul, Int.cast_natCast, Int.cast_max, Int.cast_zero,
     Int.cast_neg, B.intCast_num_exchangeMatrix (.inr k.property),
     B.intCast_num_exchangeMatrix (.inl k.property)]
-  rw [mul_max_of_nonneg _ _ (B.isSkewSymmetrizer_exchangeMatrix.pos i).le,
-    mul_max_of_nonneg _ _ (B.isSkewSymmetrizer_exchangeMatrix.pos k).le, mul_zero, mul_zero]
-  congr 1
-  linear_combination (c : ℚ) * B.isSkewSymmetrizer_exchangeMatrix.mul_apply i k
+  rcases Int.units_eq_one_or σ with rfl | rfl
+  · simpa [posPart_def, negPart_def] using B.isSkewSymmetrizer_exchangeMatrix.mul_posPart i k
+  · simpa [posPart_def, negPart_def] using B.isSkewSymmetrizer_exchangeMatrix.mul_negPart i k
 
 section Mutation
 
@@ -255,19 +254,32 @@ theorem exchangeMatrix_mutation :
     Function.Embedding.refl_apply, neg_neg, neg_mul]
   ring
 
+/-- Mutation negates the entire pivot column, including frozen rows. -/
+@[simp]
+theorem exchangeMatrix_mutation_apply_right_self (i : I) :
+    (B.mutation k σ).exchangeMatrix i k = -B.exchangeMatrix i k := by
+  rw [exchangeMatrix_mutation, matrixMutation_apply_col]
+
+/-- Mutation negates the entire pivot row, including frozen columns. -/
+@[simp]
+theorem exchangeMatrix_mutation_apply_left_self (j : I) :
+    (B.mutation k σ).exchangeMatrix k j = -B.exchangeMatrix k j := by
+  rw [exchangeMatrix_mutation]
+  exact matrixMutation_apply_row (row := Function.Embedding.refl I) j
+
 /-- Signed mutations with opposite signs are inverse on the entire adapted basis. -/
 @[simp]
 theorem mutation_mutation_neg : (B.mutation k σ).mutation k (-σ) = B := by
   refine AdaptedBasis.ext (Module.Basis.eq_of_apply_eq fun i ↦ ?_)
   obtain rfl | hi := eq_or_ne i k.val
   · simp
-  rw [(B.mutation k σ).mutation_basis_of_ne k (-σ) hi, exchangeMatrix_mutation,
+  rw [(B.mutation k σ).mutation_basis_of_ne k (-σ) hi, exchangeMatrix_mutation_apply_right_self,
     B.mutation_basis_of_ne k σ hi, mutation_basis_self]
   simp
 
 /-- Mutation fixes each character of the dual basis away from the pivot. -/
 @[simp]
-theorem mutation_dualBasis_of_ne {i : I} (hi : i ≠ k.val) :
+theorem mutation_dualBasis_dualSublatticeBasis_of_ne {i : I} (hi : i ≠ k.val) :
     letI := B.finite_index
     (B.mutation k σ).dualSublatticeBasis.dualBasis i = B.dualSublatticeBasis.dualBasis i := by
   have := B.finite_index
@@ -280,7 +292,7 @@ theorem mutation_dualBasis_of_ne {i : I} (hi : i ≠ k.val) :
 
 /-- The new pivot character is the negative of the old one plus the other
 characters weighted by the opposite signed part of the pivot row. -/
-theorem mutation_dualBasis_self [Fintype I] :
+theorem mutation_dualBasis_dualSublatticeBasis_self [Fintype I] :
     (B.mutation k σ).dualSublatticeBasis.dualBasis k =
       -B.dualSublatticeBasis.dualBasis k +
         ∑ i, (-((σ : ℤ) * (B.exchangeMatrix k i).num))⁺ • B.dualSublatticeBasis.dualBasis i := by

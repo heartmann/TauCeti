@@ -7,6 +7,7 @@ module
 
 public import TauCeti.Analysis.SpecialFunctions.EllipticIntegral.Legendre
 import TauCeti.Analysis.SpecialFunctions.Integrals.Trigonometric.Basic
+import TauCeti.Analysis.SpecialFunctions.Pow.Real
 
 /-!
 # The algebraic form of Legendre's elliptic integrals
@@ -178,6 +179,32 @@ theorem integrableOn_legendrePi_algebraic_integrand {k α2 : ℝ} (hk : k ^ 2 < 
   simp only [sin_neg, sin_pi_div_two, smul_eq_mul] at h
   rw [intervalIntegrable_iff_integrableOn_Icc_of_le (by norm_num)] at h
   exact h.congr_fun (thirdKind_algebraic_integrand k α2) measurableSet_Icc
+
+/-! ### The quadratic moment of the first kind -/
+
+/-- The quadratic moment of the algebraic first-kind integrand. -/
+theorem integral_sq_div_sqrt_eq_legendreK_sub_legendreEc_div {k : ℝ}
+    (hk₀ : 0 < k ^ 2) (hk : k ^ 2 < 1) :
+    (∫ t in (0 : ℝ)..1, t ^ 2 / √((1 - t ^ 2) * (1 - k ^ 2 * t ^ 2))) =
+      (legendreK k - legendreEc k) / k ^ 2 := by
+  have sub : Icc (0 : ℝ) 1 ⊆ Icc (-1) 1 := Icc_subset_Icc (by norm_num) le_rfl
+  rw [legendreK_eq_integral_algebraic, legendreEc_eq_integral_algebraic,
+    ← intervalIntegral.integral_sub
+      ((intervalIntegrable_iff_integrableOn_Icc_of_le zero_le_one).mpr
+        ((integrableOn_legendreF_algebraic_integrand hk).mono_set sub))
+      ((intervalIntegrable_iff_integrableOn_Icc_of_le zero_le_one).mpr
+        ((integrableOn_legendreE_algebraic_integrand k).mono_set sub)),
+    ← intervalIntegral.integral_div]
+  apply intervalIntegral.integral_congr_Ioo_of_le zero_le_one
+  generalize k ^ 2 = m at hk₀ hk ⊢
+  intro t ht
+  have ht' : 0 < 1 - t ^ 2 := by nlinarith [ht.1, ht.2]
+  have hd : 0 < 1 - m * t ^ 2 := sub_pos.mpr
+    ((mul_le_of_le_one_right hk₀.le (sub_pos.mp ht').le).trans_lt hk)
+  simp only [← inv_sqrt_eq_rpow, ← sqrt_eq_rpow, sqrt_mul ht'.le]
+  field_simp
+  rw [sq_sqrt (by nlinarith)]
+  ring
 
 /-! ### The complete integral of the first kind as a Lebesgue integral -/
 

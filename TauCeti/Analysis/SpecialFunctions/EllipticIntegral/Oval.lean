@@ -47,7 +47,7 @@ noncomputable section
 variable {m : ℝ}
 
 /-- Substitution `x = t²` on the first interval, with a weight in the affine coordinate. -/
-theorem integral_lower_substitution (m : ℝ) (w : ℝ → ℝ) :
+theorem integral_lower_eq_integral_algebraic (m : ℝ) (w : ℝ → ℝ) :
     (∫ x in (0 : ℝ)..1, w x / (2 * √(x * (1 - x) * (1 - m * x)))) =
       ∫ t in (0 : ℝ)..1, w (t ^ 2) / √((1 - t ^ 2) * (1 - m * t ^ 2)) := by
   have h := integral_comp_mul_deriv_of_deriv_nonneg (a := 0) (b := 1)
@@ -86,7 +86,7 @@ private lemma upper_sqrt (hm : 0 < m) (hm' : m < 1) {t : ℝ} (ht : t ∈ Ioo (0
 
 /-- Substitution `x = 1/(1-(1-m)t²)` on the second interval. The square root in the
 denominator is the magnitude of the imaginary coordinate on the outgoing sheet. -/
-theorem integral_upper_substitution (hm : 0 < m) (hm' : m < 1) (w : ℝ → ℝ) :
+theorem integral_upper_eq_integral_algebraic (hm : 0 < m) (hm' : m < 1) (w : ℝ → ℝ) :
     (∫ x in (1 : ℝ)..1 / m, w x / (2 * √(x * (x - 1) * (1 - m * x)))) =
       ∫ t in (0 : ℝ)..1, w (1 / (1 - (1 - m) * t ^ 2)) /
         √((1 - t ^ 2) * (1 - (1 - m) * t ^ 2)) := by
@@ -129,45 +129,26 @@ This identity of total integrals asserts convergence only in conjunction with
 `intervalIntegrable_lower` for `m < 1`. -/
 theorem integral_lower_eq_legendreK (hm : 0 ≤ m) :
     (∫ x in (0 : ℝ)..1, 1 / (2 * √(x * (1 - x) * (1 - m * x)))) = legendreK √m := by
-  rw [integral_lower_substitution m (fun _ ↦ 1), legendreK_eq_integral_algebraic, sq_sqrt hm]
+  rw [integral_lower_eq_integral_algebraic m (fun _ ↦ 1), legendreK_eq_integral_algebraic,
+    sq_sqrt hm]
   simp only [one_div, inv_sqrt_eq_rpow]
 
 /-- First kind on the upper interval, with the phase `i` removed. -/
 theorem integral_upper_eq_legendreK (hm : 0 < m) (hm' : m < 1) :
     (∫ x in (1 : ℝ)..1 / m, 1 / (2 * √(x * (x - 1) * (1 - m * x)))) =
       legendreK √(1 - m) := by
-  rw [integral_upper_substitution hm hm' (fun _ ↦ 1), legendreK_eq_integral_algebraic,
+  rw [integral_upper_eq_integral_algebraic hm hm' (fun _ ↦ 1), legendreK_eq_integral_algebraic,
     sq_sqrt (sub_nonneg.mpr hm'.le)]
   simp only [one_div, inv_sqrt_eq_rpow]
-
-/-- The quadratic moment of the algebraic first-kind integrand. -/
-theorem integral_sq_div_sqrt_eq_legendreK_sub_legendreEc_div (hm : 0 < m) (hm' : m < 1) :
-    (∫ t in (0 : ℝ)..1, t ^ 2 / √((1 - t ^ 2) * (1 - m * t ^ 2))) =
-      (legendreK √m - legendreEc √m) / m := by
-  have hk : (√m) ^ 2 < 1 := by rwa [sq_sqrt hm.le]
-  have sub : Icc (0 : ℝ) 1 ⊆ Icc (-1) 1 := Icc_subset_Icc (by norm_num) le_rfl
-  rw [legendreK_eq_integral_algebraic, legendreEc_eq_integral_algebraic,
-    ← intervalIntegral.integral_sub
-      ((intervalIntegrable_iff_integrableOn_Icc_of_le zero_le_one).mpr
-        ((integrableOn_legendreF_algebraic_integrand hk).mono_set sub))
-      ((intervalIntegrable_iff_integrableOn_Icc_of_le zero_le_one).mpr
-        ((integrableOn_legendreE_algebraic_integrand √m).mono_set sub)),
-    ← intervalIntegral.integral_div, sq_sqrt hm.le]
-  apply integral_congr_Ioo_of_le zero_le_one
-  intro t ht
-  have ht' : 0 < 1 - t ^ 2 := by nlinarith [ht.1, ht.2]
-  have hd : 0 < 1 - m * t ^ 2 := by nlinarith [mul_pos hm ht']
-  simp only [← inv_sqrt_eq_rpow, ← sqrt_eq_rpow, sqrt_mul ht'.le]
-  field_simp
-  rw [sq_sqrt (by nlinarith)]
-  ring
 
 /-- Second kind on the lower interval. -/
 theorem integral_lower_mul_coord (hm : 0 < m) (hm' : m < 1) :
     (∫ x in (0 : ℝ)..1, x / (2 * √(x * (1 - x) * (1 - m * x)))) =
       (legendreK √m - legendreEc √m) / m := by
-  rw [integral_lower_substitution m (fun x ↦ x),
-    integral_sq_div_sqrt_eq_legendreK_sub_legendreEc_div hm hm']
+  rw [integral_lower_eq_integral_algebraic m (fun x ↦ x)]
+  simpa only [sq_sqrt hm.le] using
+    integral_sq_div_sqrt_eq_legendreK_sub_legendreEc_div (k := √m)
+      (by rwa [sq_sqrt hm.le]) (by rwa [sq_sqrt hm.le])
 
 /-- Second kind on the upper interval, with the phase `i` removed. Its pullback is the
 complete third-kind integral with characteristic equal to the squared complementary modulus. -/
@@ -177,7 +158,7 @@ theorem integral_upper_mul_coord (hm : 0 < m) (hm' : m < 1) :
   have hs := sq_sqrt (sub_nonneg.mpr hm'.le)
   have h := legendrePic_modulus_sq (k := √(1 - m)) (by rw [hs]; linarith)
   rw [legendrePic_eq_integral_algebraic, hs, sub_sub_cancel] at h
-  rw [integral_upper_substitution hm hm' (fun x ↦ x), ← h]
+  rw [integral_upper_eq_integral_algebraic hm hm' (fun x ↦ x), ← h]
   simp only [← inv_sqrt_eq_rpow]
   simp only [div_eq_mul_inv, one_mul]
 
@@ -227,6 +208,18 @@ theorem integral_lower_pos (hm' : m < 1) {w : ℝ → ℝ}
   have := sub_pos.mpr ((mul_lt_of_lt_one_left hx₀ hm').trans hx.2)
   exact div_pos (hpos x hx) (by positivity)
 
+/-- Positivity of the upper half-integral with positive weight on the open interval. -/
+theorem integral_upper_pos (hm : 0 < m) (hm' : m < 1) {w : ℝ → ℝ}
+    (hw : ContinuousOn w (Icc 1 (1 / m))) (hpos : ∀ x ∈ Ioo 1 (1 / m), 0 < w x) :
+    0 < ∫ x in (1 : ℝ)..1 / m, w x / (2 * √(x * (x - 1) * (1 - m * x))) := by
+  refine intervalIntegral_pos_of_pos_on (intervalIntegrable_upper hm hm' hw) ?_
+    ((one_lt_div hm).mpr hm')
+  intro x hx
+  have hx₀ := zero_lt_one.trans hx.1
+  have hx₁ := sub_pos.mpr hx.1
+  have := sub_pos.mpr ((lt_div_iff₀' hm).mp hx.2)
+  exact div_pos (hpos x hx) (by positivity)
+
 /-- On the first interval, inserting the coordinate strictly decreases the half-integral. -/
 theorem integral_lower_mul_coord_lt_legendreK (hm : 0 ≤ m) (hm' : m < 1) :
     (∫ x in (0 : ℝ)..1, x / (2 * √(x * (1 - x) * (1 - m * x)))) < legendreK √m := by
@@ -243,48 +236,44 @@ theorem legendreK_lt_integral_upper_mul_coord (hm : 0 < m) (hm' : m < 1) :
   have h₀ := intervalIntegrable_upper hm hm' (continuousOn_const (c := (1 : ℝ)))
   have h₁ := intervalIntegrable_upper hm hm' (continuousOn_id' _)
   rw [← integral_upper_eq_legendreK hm hm', ← sub_pos, ← intervalIntegral.integral_sub h₁ h₀]
-  refine intervalIntegral_pos_of_pos_on (h₁.sub h₀) ?_ ((one_lt_div hm).mpr hm')
-  intro x hx
-  have hx₀ := zero_lt_one.trans hx.1
-  have hx₁ := sub_pos.mpr hx.1
-  have := sub_pos.mpr ((lt_div_iff₀' hm).mp hx.2)
-  rw [← sub_div]
-  positivity
+  simp_rw [← sub_div]
+  exact integral_upper_pos hm hm' ((continuousOn_id' _).sub continuousOn_const)
+    fun _ hx ↦ sub_pos.mpr hx.1
 
 /-! ## The scalar integration matrix -/
 
 open Complex (I)
 
 /-- The outward sheet over `[0,1]`, with nonnegative real ordinate. -/
-def lowerSheet (m x : ℝ) : ℂ := √(x * (1 - x) * (1 - m * x))
+def realBranch (m x : ℝ) : ℂ := √(x * (1 - x) * (1 - m * x))
 
 /-- The outward sheet over `[1,1/m]`, with nonpositive imaginary ordinate. -/
-def upperSheet (m x : ℝ) : ℂ := -I * (√(x * (x - 1) * (1 - m * x)) : ℂ)
+def imaginaryBranch (m x : ℝ) : ℂ := -I * (√(x * (x - 1) * (1 - m * x)) : ℂ)
 
-theorem lowerSheet_def (m x : ℝ) :
-    lowerSheet m x = ↑√(x * (1 - x) * (1 - m * x)) := (rfl)
+theorem realBranch_def (m x : ℝ) :
+    realBranch m x = ↑√(x * (1 - x) * (1 - m * x)) := (rfl)
 
-theorem upperSheet_def (m x : ℝ) :
-    upperSheet m x = -I * (√(x * (x - 1) * (1 - m * x)) : ℂ) := (rfl)
+theorem imaginaryBranch_def (m x : ℝ) :
+    imaginaryBranch m x = -I * (√(x * (x - 1) * (1 - m * x)) : ℂ) := (rfl)
 
 /-- The positive real branch solves the cubic on the first interval. -/
 @[simp]
-theorem lowerSheet_sq (hm : m ≤ 1) {x : ℝ} (hx : x ∈ Icc (0 : ℝ) 1) :
-    lowerSheet m x ^ 2 = (x : ℂ) * (1 - x) * (1 - m * x) := by
+theorem realBranch_sq (hm : m ≤ 1) {x : ℝ} (hx : x ∈ Icc (0 : ℝ) 1) :
+    realBranch m x ^ 2 = (x : ℂ) * (1 - x) * (1 - m * x) := by
   have hmx := (mul_le_of_le_one_left hx.1 hm).trans hx.2
-  rw [lowerSheet_def, ← Complex.ofReal_pow, sq_sqrt
+  rw [realBranch_def, ← Complex.ofReal_pow, sq_sqrt
     (mul_nonneg (mul_nonneg hx.1 (sub_nonneg.mpr hx.2)) (sub_nonneg.mpr hmx))]
   push_cast
   rfl
 
 /-- The negative imaginary branch solves the same cubic on the second interval. -/
 @[simp]
-theorem upperSheet_sq {x : ℝ} (hx : x ∈ Icc (1 : ℝ) m⁻¹) :
-    upperSheet m x ^ 2 = (x : ℂ) * (1 - x) * (1 - m * x) := by
+theorem imaginaryBranch_sq {x : ℝ} (hx : x ∈ Icc (1 : ℝ) m⁻¹) :
+    imaginaryBranch m x ^ 2 = (x : ℂ) * (1 - x) * (1 - m * x) := by
   rw [← one_div] at hx
   have hm := one_div_pos.mp (zero_lt_one.trans_le (hx.1.trans hx.2))
   have hmx := (le_div_iff₀' hm).mp hx.2
-  rw [upperSheet_def, mul_pow, neg_sq, Complex.I_sq, ← Complex.ofReal_pow, sq_sqrt
+  rw [imaginaryBranch_def, mul_pow, neg_sq, Complex.I_sq, ← Complex.ofReal_pow, sq_sqrt
     (mul_nonneg (mul_nonneg (zero_le_one.trans hx.1) (sub_nonneg.mpr hx.1))
       (sub_nonneg.mpr hmx))]
   push_cast
@@ -304,6 +293,18 @@ theorem ovalIntegral_eq_two_mul (a b : ℝ) (y : ℝ → ℂ) (w : ℝ → ℝ) 
   rw [ovalIntegral_def, intervalIntegral.integral_symm a b]
   simp only [mul_neg, div_neg, intervalIntegral.integral_neg, neg_neg, two_mul]
 
+/-- Reversing the endpoints reverses the orientation of the oval. -/
+theorem ovalIntegral_symm (a b : ℝ) (y : ℝ → ℂ) (w : ℝ → ℝ) :
+    ovalIntegral b a y w = -ovalIntegral a b y w := by
+  rw [ovalIntegral_eq_two_mul, ovalIntegral_eq_two_mul, intervalIntegral.integral_symm a b,
+    mul_neg]
+
+/-- Starting on the opposite sheet reverses the orientation of the oval. -/
+@[simp]
+theorem ovalIntegral_neg_sheet (a b : ℝ) (y : ℝ → ℂ) (w : ℝ → ℝ) :
+    ovalIntegral a b (fun x ↦ -y x) w = -ovalIntegral a b y w := by
+  simp only [ovalIntegral_eq_two_mul, mul_neg, div_neg, intervalIntegral.integral_neg]
+
 /-- For a sheet of constant phase, remove the phase from the integral. -/
 theorem ovalIntegral_const_mul_ofReal (a b : ℝ) (c : ℂ) (r w : ℝ → ℝ) :
     ovalIntegral a b (fun x ↦ c * (r x : ℂ)) w =
@@ -318,41 +319,41 @@ theorem ovalIntegral_const_mul_ofReal (a b : ℝ) (c : ℂ) (r w : ℝ → ℝ) 
   ring
 
 /-- The real oval contributes twice the real half-integral. -/
-theorem ovalIntegral_lowerSheet (m : ℝ) (w : ℝ → ℝ) :
-    ovalIntegral 0 1 (lowerSheet m) w =
+theorem ovalIntegral_realBranch (m : ℝ) (w : ℝ → ℝ) :
+    ovalIntegral 0 1 (realBranch m) w =
       2 * (↑(∫ x in (0 : ℝ)..1, w x / (2 * √(x * (1 - x) * (1 - m * x)))) : ℂ) := by
-  unfold lowerSheet
+  unfold realBranch
   simpa only [one_mul, inv_one, mul_one] using
     ovalIntegral_const_mul_ofReal 0 1 1 (fun x ↦ √(x * (1 - x) * (1 - m * x))) w
 
 /-- The negative imaginary outgoing sheet gives the factor `2i`. -/
-theorem ovalIntegral_upperSheet (m : ℝ) (w : ℝ → ℝ) :
-    ovalIntegral 1 (1 / m) (upperSheet m) w =
+theorem ovalIntegral_imaginaryBranch (m : ℝ) (w : ℝ → ℝ) :
+    ovalIntegral 1 (1 / m) (imaginaryBranch m) w =
       2 * I * (↑(∫ x in (1 : ℝ)..1 / m, w x / (2 * √(x * (x - 1) * (1 - m * x)))) : ℂ) := by
-  unfold upperSheet
+  unfold imaginaryBranch
   simpa only [inv_neg, Complex.inv_I, neg_neg] using
     ovalIntegral_const_mul_ofReal 1 (1 / m) (-I) (fun x ↦ √(x * (x - 1) * (1 - m * x))) w
 
 /-- Scalar integrals on the two ovals, with columns corresponding to `dx/(2y)` and
 `x dx/(2y)`. The geometric range is `0 < m < 1`. -/
 def ovalMatrix (m : ℝ) : Matrix (Fin 2) (Fin 2) ℂ :=
-  !![ovalIntegral 0 1 (lowerSheet m) (fun _ ↦ 1), ovalIntegral 0 1 (lowerSheet m) (fun x ↦ x);
-     ovalIntegral 1 (1 / m) (upperSheet m) (fun _ ↦ 1),
-     ovalIntegral 1 (1 / m) (upperSheet m) (fun x ↦ x)]
+  !![ovalIntegral 0 1 (realBranch m) (fun _ ↦ 1), ovalIntegral 0 1 (realBranch m) (fun x ↦ x);
+     ovalIntegral 1 (1 / m) (imaginaryBranch m) (fun _ ↦ 1),
+     ovalIntegral 1 (1 / m) (imaginaryBranch m) (fun x ↦ x)]
 
 /-- Rows are indexed by the two oriented paths and columns by the two forms. -/
 theorem ovalMatrix_def (m : ℝ) :
     ovalMatrix m =
-      !![ovalIntegral 0 1 (lowerSheet m) (fun _ ↦ 1), ovalIntegral 0 1 (lowerSheet m) (fun x ↦ x);
-         ovalIntegral 1 (1 / m) (upperSheet m) (fun _ ↦ 1),
-         ovalIntegral 1 (1 / m) (upperSheet m) (fun x ↦ x)] := (rfl)
+      !![ovalIntegral 0 1 (realBranch m) (fun _ ↦ 1), ovalIntegral 0 1 (realBranch m) (fun x ↦ x);
+         ovalIntegral 1 (1 / m) (imaginaryBranch m) (fun _ ↦ 1),
+         ovalIntegral 1 (1 / m) (imaginaryBranch m) (fun x ↦ x)] := (rfl)
 
 /-- The four scalar integrals in terms of the two complementary moduli. -/
 theorem ovalMatrix_eq (hm : 0 < m) (hm' : m < 1) :
     ovalMatrix m =
       !![2 * (legendreK √m : ℂ), 2 * (↑((legendreK √m - legendreEc √m) / m) : ℂ);
          2 * I * (legendreK √(1 - m) : ℂ), 2 * I * (↑(legendreEc √(1 - m) / m) : ℂ)] := by
-  simp only [ovalMatrix_def, ovalIntegral_lowerSheet, ovalIntegral_upperSheet]
+  simp only [ovalMatrix_def, ovalIntegral_realBranch, ovalIntegral_imaginaryBranch]
   rw [integral_lower_eq_legendreK hm.le, integral_lower_mul_coord hm hm',
     integral_upper_eq_legendreK hm hm', integral_upper_mul_coord hm hm']
 
@@ -431,7 +432,8 @@ theorem inv_ovalMatrix_one_half_one_one_div :
   field_simp
   norm_num [Complex.I_sq]
 
-/-- The same-sign ratio cannot be a rational coefficient. -/
+/-- At `m = 1/2`, the ratio of the bottom-right inverse entry to the imaginary first-kind
+oval integral `ovalMatrix (1 / 2) 1 0` is `-1/(4π)`, hence irrational. -/
 theorem inv_ovalMatrix_one_half_one_one_div_ne_rat (q : ℚ) :
     (ovalMatrix (1 / 2))⁻¹ 1 1 / ovalMatrix (1 / 2) 1 0 ≠ (q : ℂ) := by
   rw [inv_ovalMatrix_one_half_one_one_div, ← Complex.ofReal_ratCast, Ne, Complex.ofReal_inj]

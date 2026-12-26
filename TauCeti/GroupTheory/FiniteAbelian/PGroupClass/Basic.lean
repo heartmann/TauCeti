@@ -286,6 +286,15 @@ theorem nonempty_addEquiv_toGroup_columnClass_iff {p : ℕ} (hp : p.Prime) {G : 
     ((Nat.card_congr Multiplicative.toAdd).trans (card_toGroup p _))
   exact ⟨AddEquiv.toMultiplicative.symm (e.trans f.symm)⟩
 
+/-- A subgroup of type `(1^c)` has `p ^ c` elements and is killed by `p`. -/
+theorem card_eq_and_le_torsionBy_of_addEquiv_columnClass {p : ℕ} (hp : p.Prime)
+    {G : Type*} [AddCommGroup G] {H : AddSubgroup G} {c : ℕ}
+    (eH : H ≃+ toGroup p (columnClass c)) :
+    Nat.card H = p ^ c ∧ H ≤ AddSubgroup.torsionBy G (p : ℤ) := by
+  obtain ⟨hcard, hkill⟩ := (nonempty_addEquiv_toGroup_columnClass_iff hp c).1 ⟨eH⟩
+  exact ⟨hcard, fun x hx ↦
+    AddSubgroup.torsionBy.nsmul_iff.2 (congrArg Subtype.val (hkill ⟨x, hx⟩))⟩
+
 /-- The representative of a class has at least one additive automorphism, so the automorphism
 count `|Aut A_λ|` in the Cohen–Lenstra weights is positive. -/
 theorem natCard_addEquiv_pos {p : ℕ} [NeZero p] (A : FinAbPGroupClass) :

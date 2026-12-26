@@ -81,10 +81,8 @@ private theorem card_comap_pow_of_quotient [NeZero p] (e : (A.toGroup p ⧸ R) �
     rw [AddSubgroup.mem_comap, AddSubgroup.mem_comap, AddSubgroup.torsionBy.nsmul_iff,
       ← map_nsmul, QuotientAddGroup.mk'_apply, QuotientAddGroup.eq_zero_iff,
       nsmulAddMonoidHom_apply]
-  rw [heq, AddSubgroup.natCard_comap_of_le_range, QuotientAddGroup.ker_mk',
-    Nat.card_congr (e.torsionByCongr _).toEquiv, card_torsionBy_pow]
-  rw [AddMonoidHom.range_eq_top.mpr (QuotientAddGroup.mk'_surjective R)]
-  exact le_top
+  rw [heq, AddSubgroup.natCard_comap_mk', Nat.card_congr (e.torsionByCongr _).toEquiv,
+    card_torsionBy_pow]
 
 /-- A quotient of type `B` determines the indices of the filtration of `R` by its
 intersections with `p^j G`. The index at step `j` accounts for the difference of the

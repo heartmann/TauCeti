@@ -39,11 +39,9 @@ theorem hallCoeff_columnClass_pos_iff (hp : p.Prime) (A B : FinAbPGroupClass) (m
     have ho := fst_eq_add_of_hallCoeff_ne_zero hp.one_lt h.ne'
     rw [fst_columnClass] at ho
     rw [hallCoeff_def, hallNumber_def] at h
-    obtain ⟨R, ⟨e⟩, hR⟩ := (Nat.card_ne_zero.mp h.ne').1
-    have hk := ((nonempty_addEquiv_toGroup_columnClass_iff hp m).mp hR).2
-    refine ⟨isVerticalStrip_of_quotient hp.one_lt e ?_, ho⟩
-    intro x hx
-    exact AddSubgroup.torsionBy.nsmul_iff.mpr (congrArg Subtype.val (hk ⟨x, hx⟩))
+    obtain ⟨R, ⟨e⟩, ⟨eR⟩⟩ := (Nat.card_ne_zero.mp h.ne').1
+    exact ⟨isVerticalStrip_of_quotient hp.one_lt e
+      (card_eq_and_le_torsionBy_of_addEquiv_columnClass hp eR).2, ho⟩
   · rintro ⟨h, hm⟩
     rw [hallCoeff_def, hallNumber_def, Nat.card_pos_iff, and_iff_left (by infer_instance)]
     obtain ⟨f, hf, hk⟩ := exists_surjective_of_isVerticalStrip p h

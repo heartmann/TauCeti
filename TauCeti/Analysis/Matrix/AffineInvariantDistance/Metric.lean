@@ -7,7 +7,6 @@ module
 
 public import TauCeti.Analysis.Matrix.AffineInvariantDistance
 import Mathlib.Analysis.Calculus.Deriv.Star
-import Mathlib.Analysis.Calculus.LineDeriv.Basic
 import Mathlib.Analysis.Normed.Algebra.MatrixExponential
 import TauCeti.Analysis.Matrix.Exponential.Log
 import TauCeti.Analysis.Matrix.Frobenius
@@ -23,9 +22,9 @@ property gives separation and the triangle inequality for `Matrix.riemDist`. Ind
 congruence moving the first vertex to the identity, the two incident distances are exactly
 the norms of the logarithms of the other vertices.
 
-We apply the infinitesimal exponential metric increasing inequality to the logarithm of
-the curve `Xᴴ exp(tH) X`. The curve has constant affine-invariant speed `‖H‖`, so the mean
-value inequality bounds the difference of the endpoint logarithms.
+For path length estimates, we bound the Frobenius speed of the logarithm by the
+affine-invariant speed. We also prove that congruence by an invertible matrix preserves
+the latter speed, so the curve `Xᴴ exp(tH) X` has constant speed `‖H‖`.
 
 ## References
 
@@ -76,17 +75,14 @@ theorem frobenius_norm_deriv_cfc_log_le (γ : ℝ → Matrix n n 𝕜) {t : ℝ}
     refine Eq.trans ?_ (cfc_comp_const_mul (-(1 / 2)) Real.exp (η t)
       (ha := (hη t).isSelfAdjoint))
     exact cfc_congr fun x _ ↦ congrArg Real.exp (by ring)
-  -- The exponential has the same derivative along η and its tangent line at t.
-  have hD : deriv (fun u : ℝ ↦ cfc Real.exp (η t + u • deriv η t)) 0 = deriv γ t := by
+  have hγ : HasDerivAt (fun s ↦ exp (η s)) (deriv γ t) t := by
     have hexp := (exp_analytic (𝕂 := ℝ) (η t)).differentiableAt.hasFDerivAt
-    have h₁ : HasDerivAt (fun u : ℝ ↦ exp (η t + u • deriv η t)) _ 0 :=
-      hexp.hasLineDerivAt (deriv η t)
-    have h₂ := hexp.comp_hasDerivAt t hd.hasDerivAt
-    refine ((h₁.congr_of_eventuallyEq (.of_forall fun u ↦
-      hexp_eq ((hη t).add (hK.smul (IsSelfAdjoint.all u))))).deriv).trans ?_
-    exact (h₂.congr_of_eventuallyEq (hp.mono fun s hs ↦ hs.exp_cfc_log.symm)).deriv.symm
-  simpa only [he, hD] using
-    (hη t).frobenius_norm_le_frobenius_norm_cfc_mul_deriv_cfc_exp_mul hK
+    have h := hexp.comp_hasDerivAt t hd.hasDerivAt
+    have hdγ := h.congr_of_eventuallyEq (hp.mono fun s hs ↦ hs.exp_cfc_log.symm)
+    exact h.congr_deriv hdγ.deriv.symm
+  rw [← he]
+  exact (hη t).frobenius_norm_le_frobenius_norm_cfc_mul_mul_cfc_of_hasDerivAt_exp hK
+    hd.hasDerivAt hγ
 
 /-- Congruence by an invertible matrix preserves the affine-invariant speed at a positive
 definite matrix, for any velocity matrix `V`. -/
@@ -129,46 +125,6 @@ theorem IsHermitian.frobenius_norm_inv_sqrt_mul_deriv_conjTranspose_mul_exp_smul
   rw [hd.deriv, hP.frobenius_norm_inv_sqrt_mul_conjTranspose_mul_mul_mul_inv_sqrt hX,
     hvel, nonsing_inv_mul_cancel_left _ _ hP.isUnit_det_sqrt,
     mul_nonsing_inv_cancel_right _ _ hP.isUnit_det_sqrt]
-
-/-- **Exponential metric increasing property**. The Frobenius distance of the logarithms of
-two positive definite matrices is at most their affine-invariant distance. -/
-theorem frobenius_norm_cfc_log_sub_cfc_log_le_riemDist (hA : A.PosDef) (hB : B.PosDef) :
-    ‖cfc Real.log A - cfc Real.log B‖ ≤ riemDist A B := by
-  let X := CFC.sqrt A
-  let H := cfc Real.log (X⁻¹ * B * X⁻¹)
-  have hX : IsUnit X := (isUnit_iff_isUnit_det _).mpr hA.isUnit_det_sqrt
-  have hH : H.IsHermitian := isHermitian_iff_isSelfAdjoint.mpr (cfc_predicate _ _)
-  let γ := fun t : ℝ ↦ Xᴴ * exp (t • H) * X
-  have hp : ∀ t, (γ t).PosDef := fun t ↦
-    (hH.smul (IsSelfAdjoint.all t)).posDef_exp.conjTranspose_mul_mul_same
-      (mulVec_injective_of_isUnit hX)
-  have hstar : Xᴴ = X := (Matrix.LE.le.posSemidef (CFC.sqrt_nonneg A)).isHermitian.eq
-  have h₀ : γ 0 = A := by
-    simp only [γ, zero_smul, exp_zero, hstar, Matrix.mul_one]
-    exact CFC.sqrt_mul_sqrt_self A hA.posSemidef.nonneg
-  have h₁ : γ 1 = B := by
-    have he : exp H = X⁻¹ * B * X⁻¹ := (hA.posDef_inv_sqrt_mul_mul_inv_sqrt hB).exp_cfc_log
-    simp only [γ, one_smul, he, hstar]
-    rw [Matrix.mul_assoc X, nonsing_inv_mul_cancel_right X _ hA.isUnit_det_sqrt,
-      mul_nonsing_inv_cancel_left X _ hA.isUnit_det_sqrt]
-  let η := fun s ↦ cfc Real.log (γ s)
-  -- Smoothness of the logarithm is available in operator norm. Differentiability
-  -- uses only the common matrix topology.
-  have hη : Differentiable ℝ η := by
-    open scoped Matrix.Norms.L2Operator in
-      let : NormedAlgebra ℝ (Matrix n n 𝕜) := Matrix.l2OpNormedAlgebraReal
-      have hl := (contDiffOn_cfc_log (n := n) (𝕜 := 𝕜) (k := 1)).restrict_scalars ℝ
-      have hd : Differentiable ℝ γ :=
-        ((differentiable_exp_smul_const ℝ H).const_mul Xᴴ).mul_const X
-      exact differentiableOn_univ.mp ((hl.differentiableOn one_ne_zero).comp
-        hd.differentiableOn fun s _ ↦ hp s)
-  rw [norm_sub_rev]
-  have hbound : ‖η 1 - η 0‖ ≤ ‖H‖ := by
-    refine norm_image_sub_le_of_norm_deriv_le_segment_01' (f' := deriv η)
-      (fun t _ ↦ (hη t).hasDerivAt.hasDerivWithinAt) fun t _ ↦ ?_
-    exact (frobenius_norm_deriv_cfc_log_le γ (.of_forall hp)).trans_eq
-      (hH.frobenius_norm_inv_sqrt_mul_deriv_conjTranspose_mul_exp_smul_mul_mul_inv_sqrt hX t)
-  simpa only [η, h₁, h₀, riemDist_def, H, X] using hbound
 
 /-- **Separation** for the affine-invariant distance on positive definite matrices. -/
 @[simp]

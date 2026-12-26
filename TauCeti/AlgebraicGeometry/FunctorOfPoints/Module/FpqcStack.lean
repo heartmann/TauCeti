@@ -12,7 +12,6 @@ import TauCeti.Algebra.Category.CommAlgCat.ConnectedColimits
 import TauCeti.Algebra.Category.Ring.Pushout
 import TauCeti.AlgebraicGeometry.FunctorOfPoints.Module.FaithfullyFlatDescent
 import TauCeti.AlgebraicGeometry.FunctorOfPoints.Module.ProductDescent
-import TauCeti.AlgebraicGeometry.FunctorOfPoints.Site.Fpqc.Sheaf
 import TauCeti.CategoryTheory.Sites.Descent.IsStack
 import TauCeti.CategoryTheory.Sites.Descent.Precoverage
 import TauCeti.RingTheory.RingHom.FaithfullyFlat

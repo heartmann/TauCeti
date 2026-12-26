@@ -125,6 +125,18 @@ theorem nonnegGradeProj_eq_zero_of_mem_nonnegGradeBy {f : H → ι} {i j : ι} (
   rw [← Subtype.coe_inj, coe_nonnegGradeProj, Subring.coe_zero]
   exact gradeProj_eq_zero_of_mem_gradeBy hij (mem_nonnegGradeBy_iff.mp ha)
 
+/-- Projecting a degree-`j` component to degree `i` preserves it if the degrees agree
+and gives zero otherwise. -/
+@[simp]
+theorem nonnegGradeProj_nonnegGradeProj (f : H → ι) (i j : ι) (a : Λ₀) :
+    nonnegGradeProj R N f i (nonnegGradeProj R N f j a) =
+      if j = i then nonnegGradeProj R N f j a else 0 := by
+  have hj := nonnegGradeProj_mem_nonnegGradeBy f j a
+  split
+  · subst i
+    exact nonnegGradeProj_eq_self_iff.mpr hj
+  · exact nonnegGradeProj_eq_zero_of_mem_nonnegGradeBy ‹j ≠ i› hj
+
 /-- Projection does not decrease the period bound. -/
 theorem nonnegGradeProj_mem_periodIdeal (f : H → ι) (i : ι) {C : ℝ} {a : Λ₀}
     (ha : a ∈ periodIdeal R N C) : nonnegGradeProj R N f i a ∈ periodIdeal R N C := by

@@ -218,12 +218,6 @@ private theorem hasDerivAt_modelMeasureMap_two_apply (x w : simplexTangent (Fin 
       add_zero, ← hr, modelInterfaceArea_comm 2 1 0, harea]
     simpa using h0.const_sub 1
 
-private theorem modelMeasureMap_add_apply (x y : simplexTangent (Fin q)) (i : Fin q) :
-    modelMeasureMap q (x + y) i =
-      (stdGaussian (simplexTangent (Fin q))).real (y +ᵥ translatedModelCell x i) := by
-  rw [modelMeasureMap_apply, translatedModelCell_eq_vadd, translatedModelCell_eq_vadd,
-    vadd_vadd, add_comm x, measureReal_def]
-
 /-- **The directional derivatives of the measure map**:
 `∂_w Ψ_i(x) = Σ_j ⟨w, n_ij⟩ A^m_ij(x)`; the term `j = i` vanishes because `n_ii = 0`. -/
 theorem hasDerivAt_modelMeasureMap_apply (x w : simplexTangent (Fin q)) (i : Fin q) :
@@ -236,7 +230,11 @@ theorem hasDerivAt_modelMeasureMap_apply (x w : simplexTangent (Fin q)) (i : Fin
   · exact hasDerivAt_modelMeasureMap_two_apply x w i
   have hn : 2 ≤ finrank ℝ (simplexTangent (Fin q)) :=
     two_le_finrank_simplexTangent (by rwa [Fintype.card_fin])
-  simp only [modelMeasureMap_add_apply]
+  have h (t : ℝ) : modelMeasureMap q (x + t • w) i =
+      (stdGaussian (simplexTangent (Fin q))).real ((t • w) +ᵥ translatedModelCell x i) := by
+    rw [modelMeasureMap_apply, translatedModelCell_eq_vadd, translatedModelCell_eq_vadd,
+      vadd_vadd, add_comm x, measureReal_def]
+  simp only [h]
   rw [← integral_reducedBoundary_translatedModelCell hq]
   exact hasDerivAt_measureReal_stdGaussian_smul_vadd hn
     (isOpen_translatedModelCell x i).measurableSet.nullMeasurableSet
@@ -252,19 +250,6 @@ theorem fderiv_modelMeasureMap_apply_apply (x w : simplexTangent (Fin q)) (i : F
     (EuclideanSpace.proj i : EuclideanSpace ℝ (Fin q) →L[ℝ] ℝ).hasFDerivAt.comp_hasDerivAt 0
       (hd.hasLineDerivAt w)
   exact h1.unique (hasDerivAt_modelMeasureMap_apply x w i)
-
-/-- The first moment of a model cell in direction `w` is minus the corresponding
-directional derivative of its mass. -/
-theorem integral_inner_mul_exp_neg_gaussianWeight_translatedModelCell
-    (x w : simplexTangent (Fin q)) (i : Fin q) :
-    ∫ z in translatedModelCell x i, ⟪z, w⟫ * Real.exp (-gaussianWeight _ z) =
-      -(fderiv ℝ (modelMeasureMap q) x w i) := by
-  have h := hasDerivAt_modelMeasureMap_apply x w i
-  simp only [modelMeasureMap_add_apply] at h
-  have ht := hasDerivAt_measureReal_stdGaussian_smul_vadd_integral
-    (isOpen_translatedModelCell x i).measurableSet.nullMeasurableSet w
-  rw [fderiv_modelMeasureMap_apply_apply, h.unique ht]
-  simp only [neg_mul, integral_neg, neg_neg]
 
 /-- **The derivative of the measure map.** The derivative of `Ψ` at `x` is `−L_{A^m(x)}/√2`, with
 `L_A` the interface operator and `A^m_ij(x)` the model interface areas. -/

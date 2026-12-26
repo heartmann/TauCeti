@@ -8,6 +8,7 @@ module
 public import TauCeti.GroupTheory.FreeGroup.Abelianization.Representation
 public import TauCeti.GroupTheory.FreeGroup.Rank
 import TauCeti.GroupTheory.FreeGroup.Basis
+import TauCeti.LinearAlgebra.Matrix.GeneralLinearGroup.Basis
 
 /-!
 # The abelianization representation in a free basis
@@ -132,10 +133,5 @@ theorem IsFreeGroup.abelianizationCongr_surjective (G : Type*) [Group G] [IsFree
   have := b.finite_of_fg
   let := Fintype.ofFinite (IsFreeGroup.Generators G)
   intro φ
-  have hu : IsUnit (LinearMap.toMatrix b.abelianizationBasis b.abelianizationBasis
-      φ.toAdditive.toIntLinearEquiv.toLinearMap) :=
-    (LinearMap.isUnit_toMatrix_iff _).mpr
-      ((Module.End.isUnit_iff _).mpr φ.toAdditive.toIntLinearEquiv.bijective)
-  obtain ⟨M, hM⟩ := hu
-  obtain ⟨γ, rfl⟩ := b.autToGL_surjective M
-  exact ⟨γ, (b.abelianizationCongr_eq_iff γ φ).mpr hM⟩
+  obtain ⟨γ, hγ⟩ := b.autToGL_surjective (b.abelianizationBasis.toGL φ.toAdditive.toIntLinearEquiv)
+  exact ⟨γ, (b.abelianizationCongr_eq_iff γ φ).mpr (by rw [hγ, Module.Basis.coe_toGL])⟩

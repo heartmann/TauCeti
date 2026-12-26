@@ -7,7 +7,8 @@ module
 
 public import TauCeti.Analysis.Distribution.TemperedDistribution.Weighted
 public import Mathlib.Analysis.SpecialFunctions.Gamma.Basic
-import Mathlib.Analysis.SpecialFunctions.Gamma.Beta
+public import TauCeti.Analysis.SpecialFunctions.Pow.Norm
+import Mathlib.Analysis.SpecialFunctions.Gamma.Deligne
 import TauCeti.Analysis.Complex.ParametricIntegralHolomorphy
 import TauCeti.Analysis.Complex.RealIdentity
 import TauCeti.Analysis.Distribution.SchwartzSpace.SingularWeight
@@ -89,22 +90,23 @@ theorem rieszDistribution_eq_of_lt_re (hz : -(finrank ℝ V : ℝ) < z.re) :
     rieszDistribution V z = ofIntegrableWeighted (rieszFun V z) (⌈z.re⌉₊ + finrank ℝ V) := by
   rw [rieszDistribution, ite_eq_left hz]
 
-/-- The defining weight of the Riesz distribution gives an absolutely integrable kernel
-throughout the half-plane of local integrability. -/
-theorem integrable_inv_one_add_norm_sq_pow_smul_rieszFun (hz : -(finrank ℝ V : ℝ) < z.re) :
-    Integrable (fun x : V ↦ ((1 + ‖x‖ ^ 2) ^ (⌈z.re⌉₊ + finrank ℝ V))⁻¹ • rieszFun V z x) := by
-  simp_rw [rieszFun_apply, ← mul_smul_comm]
-  have hk : z.re + finrank ℝ V < 2 * ((⌈z.re⌉₊ + finrank ℝ V : ℕ) : ℝ) := by
-    push_cast
-    linarith [Nat.le_ceil z.re]
-  exact (integrable_inv_one_add_norm_sq_pow_smul_norm_cpow hz hk).const_mul _
+/-- The Riesz kernel is integrable against any weight `(1 + ‖x‖²)^(-k)` with
+`-dim V < re z < 2k - dim V`. -/
+theorem integrable_inv_one_add_norm_sq_pow_smul_rieszFun {k : ℕ}
+    (hz : -(finrank ℝ V : ℝ) < z.re) (hk : z.re + finrank ℝ V < 2 * k) :
+    Integrable (fun x : V ↦ ((1 + ‖x‖ ^ 2) ^ k)⁻¹ • rieszFun V z x) := by
+  simp_rw [rieszFun_apply, ← normCpow_def, ← mul_smul_comm]
+  exact (integrable_inv_one_add_norm_sq_pow_smul_normCpow hz hk).const_mul _
 
 /-- In the half-plane `-dim V < re z` the Riesz distribution acts by integration. -/
 @[simp]
 theorem rieszDistribution_apply (hz : -(finrank ℝ V : ℝ) < z.re) (φ : 𝓢(V, ℂ)) :
     rieszDistribution V z φ = ∫ x, φ x * rieszFun V z x := by
+  have hk : z.re + finrank ℝ V < 2 * ((⌈z.re⌉₊ + finrank ℝ V : ℕ) : ℝ) := by
+    push_cast
+    linarith [Nat.le_ceil z.re]
   rw [rieszDistribution_eq_of_lt_re hz,
-    ofIntegrableWeighted_apply (integrable_inv_one_add_norm_sq_pow_smul_rieszFun hz)]
+    ofIntegrableWeighted_apply (integrable_inv_one_add_norm_sq_pow_smul_rieszFun hz hk)]
   simp only [smul_eq_mul]
 
 /-- Separate the normalization from the bare power integral. -/
@@ -148,6 +150,10 @@ theorem rieszDistribution_neg_finrank :
   rw [rieszDistribution_eq_fourier_of_re_le (by simp), sub_self, rieszDistribution_zero,
     FourierTransform.fourier_smul, ← fourierInv_delta_zero, FourierTransform.fourier_fourierInv_eq]
 
+private theorem riesz_normalizer_eq_inv_Gammaℝ (s : ℂ) :
+    (π : ℂ) ^ (s / 2) / Complex.Gamma (s / 2) = (Complex.Gammaℝ s)⁻¹ := by
+  rw [Complex.Gammaℝ_def, neg_div, Complex.cpow_neg, mul_inv, inv_inv, div_eq_mul_inv]
+
 open scoped Classical in
 private theorem differentiableAt_rieszDistribution_apply_of_lt_re
     (hz : -(finrank ℝ V : ℝ) < z.re) (φ : 𝓢(V, ℂ)) :
@@ -169,14 +175,11 @@ private theorem differentiableAt_rieszDistribution_apply_of_lt_re
       (φ.integrable_norm_rpow_mul_norm_of_neg_finrank_lt volume hσ).congr
         (he.mono fun x hx ↦ by simp only [hx, mul_comm])
   have hU := (isOpen_lt continuous_const Complex.continuous_re).mem_nhds hz
-  let b (w : ℂ) := (w + finrank ℝ V) / 2
-  have hb : Differentiable ℂ b := by unfold b; fun_prop
-  have hπ : Differentiable ℂ (fun w ↦ (π : ℂ) ^ b w) :=
-    hb.const_cpow (Or.inl (Complex.ofReal_ne_zero.mpr Real.pi_ne_zero))
-  refine ((hπ.mul (Complex.differentiable_one_div_Gamma.comp hb)).differentiableAt.mul
-    (hint.differentiableAt hU)).congr_of_eventuallyEq ?_
+  have hd := Complex.differentiable_Gammaℝ_inv.comp
+    (differentiable_id.add_const (finrank ℝ V : ℂ))
+  refine (hd.differentiableAt.mul (hint.differentiableAt hU)).congr_of_eventuallyEq ?_
   filter_upwards [hU] with w hw
-  rw [rieszDistribution_apply_eq_mul_integral hw, div_eq_mul_inv]
+  rw [rieszDistribution_apply_eq_mul_integral hw, riesz_normalizer_eq_inv_Gammaℝ]
   exact congrArg (_ * ·) (integral_congr_ae (he.mono fun x hx ↦ by simp only [hx]))
 
 /-! ## Agreement on the strip -/
@@ -300,36 +303,36 @@ theorem rieszDistribution_eq_smul_ofIntegrableWeighted {k : ℕ}
     (hz : -(finrank ℝ V : ℝ) < z.re) (hk : z.re + finrank ℝ V < 2 * k) :
     rieszDistribution V z =
       ((π : ℂ) ^ ((z + finrank ℝ V) / 2) / Complex.Gamma ((z + finrank ℝ V) / 2)) •
-        ofIntegrableWeighted (fun x : V ↦ (‖x‖ : ℂ) ^ z) k := by
+        ofIntegrableWeighted (normCpow z : V → ℂ) k := by
   ext φ
   rw [rieszDistribution_apply_eq_mul_integral hz, _root_.smul_apply,
-    ofIntegrableWeighted_apply (integrable_inv_one_add_norm_sq_pow_smul_norm_cpow hz hk)]
-  simp only [smul_eq_mul]
+    ofIntegrableWeighted_apply (integrable_inv_one_add_norm_sq_pow_smul_normCpow hz hk)]
+  simp only [smul_eq_mul, normCpow_def]
 
 /-- **Fourier transform of a complex power**. On the strip `0 < re α < n`, the transform
-of `‖x‖^(-α)` is `π^(α-n/2) Γ((n-α)/2) / Γ(α/2)` times `‖ξ‖^(α-n)`. Both kernels
-are locally integrable, and the common weight exponent `n` suffices at infinity. -/
-theorem fourier_ofIntegrableWeighted_norm_cpow_neg {α : ℂ} (hα : 0 < α.re)
-    (hn : α.re < finrank ℝ V) :
-    𝓕 (ofIntegrableWeighted (fun x : V ↦ (‖x‖ : ℂ) ^ (-α)) (finrank ℝ V)) =
+of `‖x‖^(-α)` is `π^(α-n/2) Γ((n-α)/2) / Γ(α/2)` times `‖ξ‖^(α-n)`. The two weight
+exponents may be chosen independently, with `2k > n - re α` and `2l > re α`. -/
+theorem fourier_ofIntegrableWeighted_normCpow_neg {α : ℂ} {k l : ℕ}
+    (hα : 0 < α.re) (hn : α.re < finrank ℝ V)
+    (hk : finrank ℝ V - α.re < 2 * k) (hl : α.re < 2 * l) :
+    𝓕 (ofIntegrableWeighted (normCpow (-α) : V → ℂ) k) =
       ((π : ℂ) ^ (α - finrank ℝ V / 2) *
         Complex.Gamma (((finrank ℝ V : ℂ) - α) / 2) / Complex.Gamma (α / 2)) •
-        ofIntegrableWeighted (fun x : V ↦ (‖x‖ : ℂ) ^ (α - finrank ℝ V)) (finrank ℝ V) := by
+        ofIntegrableWeighted (normCpow (α - finrank ℝ V) : V → ℂ) l := by
   have h := fourier_rieszDistribution (V := V) (-α)
   have h₁ : -(finrank ℝ V : ℝ) < (-α).re := by simpa
   have h₂ : -(finrank ℝ V : ℝ) < (α - finrank ℝ V : ℂ).re := by
     simp only [Complex.sub_re, Complex.natCast_re]
     linarith
   rw [sub_neg_eq_add, neg_add_eq_sub] at h
-  rw [rieszDistribution_eq_smul_ofIntegrableWeighted (k := finrank ℝ V) h₁
-      (by simp only [Complex.neg_re]; linarith),
-    rieszDistribution_eq_smul_ofIntegrableWeighted (k := finrank ℝ V) h₂
-      (by simp only [Complex.sub_re, Complex.natCast_re]; linarith)] at h
+  rw [rieszDistribution_eq_smul_ofIntegrableWeighted (k := k) h₁
+      (by simpa only [Complex.neg_re, neg_add_eq_sub] using hk),
+    rieszDistribution_eq_smul_ofIntegrableWeighted (k := l) h₂
+      (by simpa only [Complex.sub_re, Complex.natCast_re, sub_add_cancel] using hl)] at h
   rw [FourierTransform.fourier_smul, neg_add_eq_sub, sub_add_cancel, riesz_normalization hn,
-    mul_smul] at h
-  have hπ := Complex.ofReal_ne_zero.mpr Real.pi_ne_zero
-  have hΓ := Complex.Gamma_ne_zero_of_re_pos (s := ((finrank ℝ V : ℂ) - α) / 2)
+    mul_smul, riesz_normalizer_eq_inv_Gammaℝ] at h
+  have hΓ := Complex.Gammaℝ_ne_zero_of_re_pos (s := (finrank ℝ V : ℂ) - α)
     (by simp [sub_pos.mpr hn])
-  exact (smul_right_inj (div_ne_zero (Complex.cpow_ne_zero_iff.mpr (.inl hπ)) hΓ)).mp h
+  exact (smul_right_inj (inv_ne_zero hΓ)).mp h
 
 end TauCeti

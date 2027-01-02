@@ -199,7 +199,8 @@ theorem mappingPathLiftClassEquiv_refl :
     (Homotopy.refl c₀).mappingPathLiftClassEquiv f k = Equiv.refl _ := by
   ext q
   induction q using Quotient.ind with | _ l
-  exact quotientMk_eq_iff.mpr l.homotopic_transportAlong_refl
+  rw [mappingPathLiftClassEquiv_mk, Equiv.refl_apply, quotientMk_eq_iff]
+  exact l.homotopic_transportAlong_refl
 
 /-- Concatenating classifier homotopies composes the transport equivalences in order. -/
 theorem mappingPathLiftClassEquiv_trans (H : c₀.Homotopy c₁) (G : c₁.Homotopy c₂) :
@@ -207,7 +208,8 @@ theorem mappingPathLiftClassEquiv_trans (H : c₀.Homotopy c₁) (G : c₁.Homot
       (H.mappingPathLiftClassEquiv f k).trans (G.mappingPathLiftClassEquiv f k) := by
   ext q
   induction q using Quotient.ind with | _ l
-  exact quotientMk_eq_iff.mpr (l.homotopic_transportAlong_trans H G)
+  simp only [Equiv.trans_apply, mappingPathLiftClassEquiv_mk, quotientMk_eq_iff]
+  exact l.homotopic_transportAlong_trans H G
 
 end ContinuousMap.Homotopy
 
@@ -245,8 +247,13 @@ theorem exists_homotopy_transportAlong (l : Lift f k c₀) (H : c₀.Homotopy c�
     refine (DFunLike.congr_fun (projLiftingFunction_lift_one_val_snd f k (l.val x)
       (γ.curry x) (hγ x)) t).trans ?_
     rw [← path_apply (l.transportAlong H), path_transportAlong]
-    simp [Path.trans_apply, path_apply, γ]
-    split <;> rfl
+    simp only [Path.coe_toContinuousMap, Path.trans_apply, Path.symm_apply, Path.map_coe,
+      Function.comp_apply, Homotopy.evalAt_apply, path_apply]
+    split
+    · rw [Path.coe_mk', ContinuousMap.comp_apply, ContinuousMap.curry_apply]
+      simp only [γ, ContinuousMap.comp_apply, ContinuousMap.prodSwap_apply,
+        Homotopy.coe_toContinuousMap]
+    · rw [Path.coe_mk']
 
 /-- A lift over `c₁` is in the transported class exactly when it is the end of a
 homotopy from the initial lift lying over `H`. -/

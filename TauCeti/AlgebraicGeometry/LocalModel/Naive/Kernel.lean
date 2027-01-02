@@ -141,8 +141,7 @@ theorem kernelChain_of_comp {A' B' : Type u} [CommRing A'] [CommRing B']
   rw [kernelChain_apply, kernelChain_apply, homEquiv_apply_of_comp f g g' hg]
   exact modification_map _ hsq h hker
 
-variable [Module.Invertible B (RingHom.ker (algebraMap B A))]
-  [Module.Finite A (A ⊗[R] M)] [Module.Projective A (A ⊗[R] M)] (b : β)
+variable [Module.Invertible B (RingHom.ker (algebraMap B A))] (b : β)
   [((D.form b).baseChangePairing A).IsPerfPair] [((D.form b).baseChangePairing B).IsPerfPair]
 
 /-- **Duality of the modified chain.** If the pairing is perfect over `A` and `B` and

@@ -216,11 +216,12 @@ include hNP in
 /-- The orthogonal modulo the divisor ideal of the modified lattice of `N` is exactly
 the modification of its complementary orthogonal point `P`. -/
 theorem mem_modification_iff_forall_pairing_mem
-    [Module.Finite A (A ⊗[R] M)] [Projective A (A ⊗[R] M)] [(ω.baseChangePairing A).IsPerfPair]
+    [(ω.baseChangePairing A).IsPerfPair]
     (h : Function.Surjective (algebraMap B A))
     (hr : ∀ p, rankAtStalk (R := A) (A ⊗[R] M) p = k + l) (y : B ⊗[R] M') :
     y ∈ P.modification B ↔
       ∀ x ∈ N.modification B, ω.baseChangePairing B x y ∈ RingHom.ker (algebraMap B A) := by
+  obtain ⟨hfin, hproj⟩ := N.finite_projective_of_orthogonal P (ω.baseChangePairing A).toPerfPair hNP
   rw [mem_modification_iff, (eq_orthogonal_iff hr _ N P).mpr hNP,
     mem_toSubmodule_orthogonal]
   constructor
@@ -234,8 +235,7 @@ theorem mem_modification_iff_forall_pairing_mem
     rw [LinearMap.baseChangePairing_rTensor_rTensor, IsScalarTower.coe_toAlgHom']
     exact RingHom.mem_ker.mp (H z (N.mem_modification_iff.mpr hx))
 
-variable [Module.Finite A (A ⊗[R] M)] [Projective A (A ⊗[R] M)]
-  [(ω.baseChangePairing A).IsPerfPair] [(ω.baseChangePairing B).IsPerfPair]
+variable [(ω.baseChangePairing A).IsPerfPair] [(ω.baseChangePairing B).IsPerfPair]
   [Module.Invertible B (RingHom.ker (algebraMap B A))]
 
 /-- The ideal-valued pairing of the modifications is perfect in both arguments whenever
@@ -244,11 +244,10 @@ theorem bijective_modificationPairing (h : Function.Surjective (algebraMap B A))
     (hr : ∀ p, rankAtStalk (R := A) (A ⊗[R] M) p = k + l) :
     Function.Bijective (modificationPairing B N P ω hNP) ∧
       Function.Bijective (modificationPairing B N P ω hNP).flip := by
+  obtain ⟨hfin, hproj⟩ := N.finite_projective_of_orthogonal P (ω.baseChangePairing A).toPerfPair hNP
   have : (ω.flip.baseChangePairing A).IsPerfPair := by
     rw [← LinearMap.flip_baseChangePairing]
     exact LinearMap.IsPerfPair.flip inferInstance
-  have : Projective A (A ⊗[R] M') := .of_equiv (ω.baseChangePairing A).flip.toPerfPair.symm
-  have : Module.Finite A (A ⊗[R] M') := .equiv (ω.baseChangePairing A).flip.toPerfPair.symm
   have hr' (p) : rankAtStalk (R := A) (A ⊗[R] M') p = l + k := by
     rw [rankAtStalk_eq_of_equiv (ω.baseChangePairing A).flip.toPerfPair,
       TauCeti.Module.rankAtStalk_dual, hr, Nat.add_comm]

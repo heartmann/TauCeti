@@ -91,6 +91,31 @@ namespace Module.Grassmannian
 variable {A : Type*} [CommRing A] {P : Type*} [AddCommGroup P] [Module A P] {k l : ℕ}
   {P' : Type*} [AddCommGroup P'] [Module A P']
 
+/-- If the first module is identified with the dual of the second, orthogonality of two
+Grassmannian points forces the first module to be finite projective. No rank condition
+on the ambient modules is needed. -/
+theorem finite_projective_of_orthogonal (N : G(k, P; A)) (N' : G(l, P'; A))
+    (e : P ≃ₗ[A] Module.Dual A P')
+    (h : ∀ x ∈ N.toSubmodule, ∀ y ∈ N'.toSubmodule, e x y = 0) :
+    Module.Finite A P ∧ Projective A P := by
+  obtain ⟨T, hT⟩ := N.toSubmodule.isComplemented_of_projective_quotient
+  -- The projection onto N splits its inclusion into the dual of the second quotient.
+  have : Module.Finite A N'.toSubmodule.dualAnnihilator :=
+    .equiv N'.toSubmodule.dualQuotEquivDualAnnihilator
+  have : Projective A N'.toSubmodule.dualAnnihilator :=
+    .of_equiv N'.toSubmodule.dualQuotEquivDualAnnihilator
+  let i := (e.toLinearMap.domRestrict N.toSubmodule).codRestrict
+    N'.toSubmodule.dualAnnihilator fun x ↦ (Submodule.mem_dualAnnihilator _).mpr (h x x.property)
+  let r := N.toSubmodule.projectionOnto T hT ∘ₗ e.symm.toLinearMap ∘ₗ
+    N'.toSubmodule.dualAnnihilator.subtype
+  have hr : r ∘ₗ i = LinearMap.id := by ext x; simp [r, i]
+  have : Module.Finite A N.toSubmodule :=
+    .of_surjective r (LinearMap.surjective_of_comp_eq_id _ _ hr)
+  have : Projective A N.toSubmodule := .of_split i r hr
+  have : Projective A T := .of_equiv (N.toSubmodule.quotientEquivOfIsCompl T hT)
+  exact ⟨.of_submodule_quotient N.toSubmodule,
+    .of_equiv (N.toSubmodule.prodEquivOfIsCompl T hT)⟩
+
 section Dual
 
 variable [Module.Finite A P] [Module.Projective A P]

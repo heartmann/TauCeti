@@ -16,6 +16,7 @@ import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Algebra.Ring.GeomSum
 import Mathlib.Order.SuccPred.Int
 import Mathlib.Tactic.Abel
+import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
@@ -42,7 +43,8 @@ form of Gauss's sum; more generally, the signed partial sums of a sequence index
 discrete primitive vanishing at `0`. Likewise, the signed sums of `k - j`, `j ^ 2`, and
 `j (k - j)` between `0` and `k` equal `k (k + 1) / 2`, `k (k - 1) (2 k - 1) / 6`, and
 `(k ^ 3 - k) / 6`. Grouping `i < n` into blocks of length `H`, the quotients `i / H` sum to
-`H (q choose 2) + ρ q` for `n = H q + ρ` with `ρ < H`.
+`H (q choose 2) + ρ q` for `n = H q + ρ` with `ρ < H`, so that `n (n - H) ≤ 2 H ∑_{i < n} i / H`
+for `0 < H`.
 A sum over `Icc 0 N` of a sequence vanishing at `0` is its sum over `Icc 1 N`.
 A property of the tail sums `∑_{j ≤ i < L} fᵢ` follows by descending induction on `j`
 (`Finset.sum_Ico_decreasingInduction`).
@@ -115,6 +117,8 @@ monoid.
   semiring.
 * `Nat.sum_Icc_two_two_mul_sub_two`: `∑ k ∈ Icc 2 m, (2 * k - 2) = m * (m - 1)`.
 * `Finset.sum_range_div`: `∑ i < n, i / H = H (q choose 2) + ρ q` with `q = n / H`, `ρ = n % H`.
+* `Finset.mul_sub_le_two_mul_mul_sum_range_div`: `L (L - h) ≤ 2 h ∑ i ∈ range L, i / h` for
+  `0 < h`.
 * `Finset.sum_range_sub_mul_two`: twice the sum of `r + 1 - j` over `j < e` is `e (2 r + 3 - e)`.
 * `Finset.sum_range_sub_id`: the sum of `n - j` over `j < n` is `n (n + 1) / 2`.
 * `Finset.sum_Icc_neg_one_pow_add_one`: `∑ k ∈ Icc 1 n, (-1) ^ (k + 1)` is `0` for even `n` and
@@ -167,6 +171,8 @@ monoid.
   factors.
 * `Finset.prod_Icc_neg_natCast_eq_mul_prod_range`: the product over `Icc (-(N : ℤ)) N` is `f 0`
   times the product over `k < N` of the pairs `f (-(k + 1)) * f (k + 1)`.
+* `Finset.sum_Icc_neg_natCast_mul_intCast_pos`: `∑ n ∈ Icc (-(N : ℤ)) N, D n * n` is positive if
+  `D (-n) ≤ D n` for `0 < n ≤ N`, with strict inequality for some `n`.
 * `Finset.prod_Icc_one_sub_natCast_eq_prod_range`: the product over `Icc (1 - (N : ℤ)) N` is the
   product over `k < N` of the pairs `f (-k) * f (k + 1)`.
 * `Finset.prod_Icc_neg_natCast_eq_mul_prod_Icc_one_sub`: the product over `Icc (-(N : ℤ)) N` is
@@ -538,6 +544,28 @@ theorem sum_range_div (n H : ℕ) :
   conv_lhs => rw [← Nat.div_add_mod n H]
   exact sum_range_mul_add_div (Nat.mod_lt n hH).le _
 
+/-- **The filling sum is at least quadratic.** For `0 < h`,
+`L (L - h) ≤ 2 h ∑ i ∈ range L, i / h`; for `h = 1` this is `L (L - 1) ≤ 2 ∑ i ∈ range L, i`. -/
+theorem mul_sub_le_two_mul_mul_sum_range_div {h : ℕ} (hh : 0 < h) (L : ℕ) :
+    L * (L - h) ≤ 2 * h * ∑ i ∈ range L, i / h := by
+  rcases le_or_gt L h with hL | hL
+  · simp [Nat.sub_eq_zero_of_le hL]
+  -- Write `L = h (q + 1) + ρ` with `ρ < h`; the sum is `h (q + 1 choose 2) + ρ (q + 1)` and
+  -- `L - h = h q + ρ`, so the difference of the two sides is `ρ (h - ρ) ≥ 0`.
+  rw [sum_range_div]
+  obtain ⟨q, hq⟩ : ∃ q, L / h = q + 1 :=
+    Nat.exists_eq_add_one.2 ((Nat.le_div_iff_mul_le hh).2 (by omega))
+  have hL' := Nat.div_add_mod L h
+  have hρ : L % h < h := Nat.mod_lt L hh
+  generalize L % h = ρ at hL' hρ ⊢
+  rw [hq, mul_add_one] at hL'
+  subst hL'
+  have hc : (q + 1).choose 2 * 2 = (q + 1) * q := by
+    rw [Nat.choose_two_right, Nat.div_two_mul_two_of_even (Nat.even_mul_pred_self _),
+      Nat.add_sub_cancel]
+  rw [hq, show h * q + h + ρ - h = h * q + ρ by omega]
+  linarith [Nat.mul_le_mul_right ρ hρ.le, congrArg (· * (h * h)) hc]
+
 /-- The sum of the squares of the natural numbers below `n`, cast into a ring, is
 `n (n - 1) (2 n - 1)` after multiplying by `6`. -/
 theorem sum_range_natCast_sq_mul_six {R : Type*} [Ring R] (n : ℕ) :
@@ -891,6 +919,28 @@ theorem prod_Icc_neg_natCast_eq_mul_prod_range {M : Type*} [CommMonoid M] (f : �
   induction N with
   | zero => simp
   | succ N ih => rw [Nat.cast_succ, prod_Icc_neg_natCast_succ, ih, prod_range_succ, mul_assoc]
+
+/-- Let `D` be a function on the integers with `D (-n) ≤ D n` for `0 < n ≤ N`, and with strict
+inequality for some natural number `n = j ≤ N`. Then the sum of `D n * n` over `Icc (-N) N` is
+positive. -/
+theorem sum_Icc_neg_natCast_mul_intCast_pos {R : Type*} [Ring R] [PartialOrder R]
+    [IsStrictOrderedRing R] {D : ℤ → R} {N j : ℕ}
+    (hD : ∀ n : ℕ, 0 < n → n ≤ N → D (-n) ≤ D n) (hjN : j ≤ N) (hlt : D (-j) < D j) :
+    0 < ∑ n ∈ Icc (-(N : ℤ)) N, D n * n := by
+  -- The terms of the sum at `n` and `-n` add up to `(D n - D (-n)) * n`.
+  have hterm (k : ℕ) : D (-((k : ℤ) + 1)) * (-((k : ℤ) + 1) : ℤ) + D ((k : ℤ) + 1) *
+      ((k : ℤ) + 1 : ℤ) = (D (k + 1 : ℕ) - D (-(k + 1 : ℕ))) * (k + 1 : ℕ) := by
+    push_cast
+    rw [mul_neg, sub_mul, neg_add_eq_sub]
+  rw [sum_Icc_neg_natCast_eq_add_sum_range, Int.cast_zero, mul_zero, zero_add]
+  simp only [hterm]
+  have hj : j ≠ 0 := by
+    rintro rfl
+    simp at hlt
+  obtain ⟨i, rfl⟩ := Nat.exists_eq_add_one_of_ne_zero hj
+  exact sum_pos' (fun k hk ↦ mul_nonneg (sub_nonneg.mpr (hD _ k.succ_pos (mem_range.mp hk)))
+    (Nat.cast_nonneg _)) ⟨i, mem_range.mpr hjN, mul_pos (sub_pos.mpr hlt)
+      (Nat.cast_pos.mpr i.succ_pos)⟩
 
 /-- The product over the interval `Icc (1 - N) N` is the product of the pairs `f (-k) * f (k + 1)`
 over `k < N`. -/

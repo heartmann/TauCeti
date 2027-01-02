@@ -5,11 +5,15 @@ Authors: The Tau Ceti contributors
 -/
 module
 
+public import Mathlib.GroupTheory.Divisible
+public import Mathlib.GroupTheory.OrderOfElement
 public import TauCeti.Algebra.AlgebraicGroup.DiagonalizableGroup.Weight.TensorProduct
 public import TauCeti.Algebra.AlgebraicGroup.Tangent.Representation.Equivariance
 public import TauCeti.Algebra.AlgebraicGroup.Tangent.RootSpace
+import TauCeti.Algebra.AlgebraicGroup.DiagonalizableGroup.Cotangent
 import TauCeti.Algebra.AlgebraicGroup.DiagonalizableGroup.Differential
 import TauCeti.Algebra.AlgebraicGroup.Tangent.Lie.Adjoint.Differential
+import TauCeti.GroupTheory.Divisible.Basic
 
 /-!
 # Adjoint weight vectors shift the weights of a representation
@@ -36,6 +40,10 @@ commutative group, and `V` any comodule, of any rank.
 * `Derivation.lie_cotangentDualLieEquiv_symm_derivationComp_of_mem_adjointWeightSpace` and
   `Derivation.lie_derivationComp_cotangentLinearEquiv_of_mem_adjointWeightSpace`: a tangent vector
   of a diagonalizable group acts on an adjoint weight space through the differential of its weight.
+* `Derivation.exists_forall_lie_eq_apply_smul`: for every additive function `c` on the characters,
+  some vector of `𝔤` acts on the weight space of each character `χ` by the scalar `c χ`.
+* `Derivation.exists_apply_eq_and_forall_lie_eq_apply_smul`: if the additive group of `R` is
+  divisible, then `c` can be chosen with any given value at a character of infinite order.
 
 ## References
 
@@ -97,9 +105,7 @@ theorem differential_mem_weightSpace_of_mem_adjointWeightSpace_one
 
 section Bracket
 
-universe u
-
-variable {R H : Type u} [CommRing R] [CommRing H] [HopfAlgebra R H]
+variable {R H : Type*} [CommRing R] [CommRing H] [HopfAlgebra R H]
 variable [Module.Finite R (Bialgebra.CotangentSpace R H)]
 variable [Module.Projective R (Bialgebra.CotangentSpace R H)]
 variable {M : Type*} [CommGroup M]
@@ -133,6 +139,40 @@ theorem lie_derivationComp_cotangentLinearEquiv_of_mem_adjointWeightSpace
   rw [LieEquiv.map_lie, LieEquiv.apply_symm_apply, cotangentDualLieEquiv_apply,
     cotangentDualLieEquiv_apply] at h
   exact h.trans ((cotangentLinearEquiv (R := R) (A := H) (B := R)).map_smul _ x)
+
+/-- **Every additive function on the character group of a diagonalizable group is the action of a
+vector of the Lie algebra.** Let `π` be the coordinate morphism of a homomorphism `D(A) → G`, with
+the character group `A` written additively, and let `c` be a homomorphism from `A` to the additive
+group of `R`. Some vector of the Lie algebra of `G` acts on the adjoint weight space of each
+character `χ` by the scalar `c χ`. -/
+theorem exists_forall_lie_eq_apply_smul {A : Type*} [AddCommGroup A]
+    (π : H →ₐc[R] MonoidAlgebra R (Multiplicative A)) (c : A →+ R) :
+    ∃ h : Module.Dual R (Bialgebra.CotangentSpace R H),
+      ∀ χ, ∀ x ∈ adjointWeightSpace π (Multiplicative.ofAdd χ), ⁅h, x⁆ = c χ • x := by
+  -- The cotangent space of `D(A)` is `R ⊗[ℤ] A`, so `c` extends to a linear functional on it.
+  let f : Module.Dual R (Bialgebra.CotangentSpace R (MonoidAlgebra R (Multiplicative A))) :=
+    c.toMultiplicative.toAdditiveLeft.toIntLinearMap.liftBaseChange R ∘ₗ
+      (DiagonalizableGroup.cotangentSpaceEquiv R (Multiplicative A)).symm.toLinearMap
+  refine ⟨cotangentDualLieEquiv.symm (derivationComp (B := R) π (cotangentLinearEquiv f)),
+    fun χ x hx ↦ ?_⟩
+  rw [lie_cotangentDualLieEquiv_symm_derivationComp_of_mem_adjointWeightSpace _ hx,
+    algEquivSelf_cotangentLinearEquiv_apply]
+  simp [f]
+
+/-- **A character of infinite order is detected by a vector of the Lie algebra**, if the additive
+group of `R` is divisible, for instance over a field of characteristic zero. For such a character
+`χ` and `r` in `R`, some vector of the Lie algebra of `G` acts on each adjoint weight space by a
+scalar that is additive in the character and equal to `r` at `χ`. -/
+theorem exists_apply_eq_and_forall_lie_eq_apply_smul [IsDivisibleBy R ℤ] {A : Type*}
+    [AddCommGroup A] (π : H →ₐc[R] MonoidAlgebra R (Multiplicative A)) {χ : A}
+    (hχ : ¬IsOfFinAddOrder χ) (r : R) :
+    ∃ (c : A →+ R) (h : Module.Dual R (Bialgebra.CotangentSpace R H)), c χ = r ∧
+      ∀ ψ, ∀ x ∈ adjointWeightSpace π (Multiplicative.ofAdd ψ), ⁅h, x⁆ = c ψ • x := by
+  have hχ' (n : ℤ) (hn : n ≠ 0) : n • χ ∉ (⊥ : AddSubgroup A) := fun h ↦
+    hχ (isOfFinAddOrder_iff_zsmul_eq_zero.mpr ⟨n, hn, AddSubgroup.mem_bot.mp h⟩)
+  obtain ⟨c, -, hc⟩ := AddSubgroup.exists_addMonoidHom_eq_zero_and_apply_eq ⊥ hχ' r
+  obtain ⟨h, hh⟩ := exists_forall_lie_eq_apply_smul π c
+  exact ⟨c, h, hc, hh⟩
 
 end Bracket
 

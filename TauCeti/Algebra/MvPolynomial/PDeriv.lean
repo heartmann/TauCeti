@@ -98,6 +98,8 @@ its iterated partial derivatives in `Xᵢ` vanishing there too.
   large natural-valued level of the variables.
 * `MvPolynomial.derivation_apply_eq_sum_vars`: every derivation `D` on `MvPolynomial σ R` satisfies
   `D p = ∑ i ∈ p.vars, pderiv i p • D (X i)`.
+* `MvPolynomial.derivation_eq_sum_smul_pderiv`: for finitely many variables, a derivation `D` of
+  `MvPolynomial σ R` is the combination `∑ i, D (X i) • pderiv i` of the partial derivatives.
 * `MvPolynomial.X_mul_pderiv_prod_X_pow`: the Euler operator `Xⱼ ∂/∂Xⱼ` multiplies the monomial
   `∏ₖ Xₖ ^ βₖ` by `βⱼ`.
 * `MvPolynomial.X_pow_succ_mul_pderiv_monomial`: `Xᵢ ^ (k + 1) ∂/∂Xᵢ (r X^m) = mᵢ r X^(m + k eᵢ)`.
@@ -327,6 +329,13 @@ theorem derivation_apply_eq_sum [Fintype σ] {M : Type*} [AddCommMonoid M] [Modu
     D p = ∑ i, pderiv i p • D (X i) := by
   simpa [aeval_X_left_apply] using D.map_aeval_eq_sum X p
 
+/-- For finitely many variables, every derivation of a polynomial ring is the combination
+`∑ i, D (X i) • pderiv i` of the partial derivatives. -/
+theorem derivation_eq_sum_smul_pderiv [Fintype σ]
+    (D : Derivation R (MvPolynomial σ R) (MvPolynomial σ R)) : D = ∑ i, D (X i) • pderiv i :=
+  Derivation.ext fun p ↦ by
+    simp [derivation_apply_eq_sum D p, ← Derivation.coeFn_coe, mul_comm]
+
 /-- The Euler operator `Xⱼ ∂/∂Xⱼ` multiplies the monomial `∏ₖ Xₖ ^ βₖ` by its degree `βⱼ` in
 `Xⱼ`. -/
 theorem X_mul_pderiv_prod_X_pow [Fintype σ] (β : σ → ℕ) (j : σ) :
@@ -528,6 +537,27 @@ theorem iterate_pderiv_monomial (i : σ) (k : ℕ) (m : σ →₀ ℕ) (a : R) :
     congr 1
     simp [Nat.descFactorial_succ]
     ring
+
+/-- Over a commutative semiring, for distinct indices `a` and `i`, the `d`-fold iterated
+partial derivative with respect to `Xᵢ` of `c X_a^l X_i^r` is `c (r)₍d₎ X_a^l X_i^(r - d)`.
+Here `(r)₍d₎` is the natural descending factorial, which vanishes when `d > r`. -/
+theorem iterate_pderiv_C_mul_X_pow_mul_X_pow {a i : σ} (hai : a ≠ i) (c : R) (l r d : ℕ) :
+    (pderiv i)^[d] (C c * X a ^ l * X i ^ r : MvPolynomial σ R) =
+      C (c * (r.descFactorial d : R)) * X a ^ l * X i ^ (r - d) := by
+  classical
+  have hmon (c : R) (r : ℕ) : (C c * X a ^ l * X i ^ r : MvPolynomial σ R) =
+      monomial (Finsupp.single a l + Finsupp.single i r) c := by
+    rw [X_pow_eq_monomial, X_pow_eq_monomial, C_mul_monomial,
+      monomial_mul_monomial, mul_one, mul_one]
+  have hsub : (Finsupp.single a l + Finsupp.single i r) - Finsupp.single i d =
+      Finsupp.single a l + Finsupp.single i (r - d) := by
+    ext b
+    by_cases hb : b = i
+    · subst hb
+      simp [hai]
+    · simp [hb]
+  rw [hmon, hmon, iterate_pderiv_monomial, hsub]
+  simp [hai]
 
 /-- At a point where `Xᵢ` vanishes, `∂ⁿ/∂Xᵢⁿ (Xᵢⁿ q)` takes the value `n! q`. -/
 theorem eval_iterate_pderiv_X_pow_mul {i : σ} {a : σ → R} (ha : a i = 0) (n : ℕ)

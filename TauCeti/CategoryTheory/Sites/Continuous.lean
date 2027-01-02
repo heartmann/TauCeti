@@ -22,10 +22,10 @@ public import TauCeti.CategoryTheory.Sites.Linear
 # Exactness properties of the pushforward along a continuous functor
 
 Let `u : C ⥤ D` be a continuous functor from a site `(C, J)` to a site `(D, K)`. The pushforward
-`u.sheafPushforwardContinuous A J K`, sending a sheaf `F` on `D` to `F ∘ u` on `C`, is additive
-when `A` is preadditive, linear when `A` is linear, and preserves limits of any shape `I` that `A`
-has (in particular finite limits and sequential limits), since limits of sheaves are computed on the
-underlying presheaves.
+`u.sheafPushforwardContinuous A J K`, sending a sheaf `F` on `D` to `F ∘ u` on `C`, preserves zero
+morphisms when `A` has them, is additive when `A` is preadditive, linear when `A` is linear, and
+preserves limits of any shape `I` that `A` has (in particular finite limits and sequential limits),
+since limits of sheaves are computed on the underlying presheaves.
 
 When `u` is moreover cocontinuous (`u.IsCocontinuous J K`), precomposition with `u.op` preserves
 locally surjective morphisms (`CategoryTheory.Presheaf.isLocallySurjective_whisker`), so
@@ -41,7 +41,11 @@ Pushforward along natural transformations of continuous functors is contravarian
 functors, the mate of a transformation of sheaf pushforwards can be computed by taking the mate on
 the underlying sites and then precomposing
 (`CategoryTheory.Adjunction.mateEquiv_sheafPushforwardContinuousNatTrans`); precomposition
-reverses the order of the two adjunctions.
+reverses the order of the two adjunctions. Likewise, for adjunctions `F ⊣ G` of continuous functors,
+conjugate isomorphisms `F ≅ 𝟭` and `G ≅ 𝟭`, or `F₁ ⋙ F₂ ≅ F₁₂` and `G₂ ⋙ G₁ ≅ G₁₂`, induce conjugate
+comparisons of sheaf pushforwards
+(`CategoryTheory.Adjunction.conjugateEquiv_sheafPushforwardContinuousId'_hom`,
+`CategoryTheory.Adjunction.conjugateEquiv_sheafPushforwardContinuousComp'_hom`).
 -/
 
 public section
@@ -59,6 +63,15 @@ variable {C : Type*} [Category* C] {D : Type*} [Category* D] (u : C ⥤ D)
 /-- The pushforward of sheaves along a continuous functor is additive. -/
 instance [Preadditive A] : (u.sheafPushforwardContinuous A J K).Additive where
   map_add := rfl
+
+/-- The pushforward of sheaves along a continuous functor preserves zero morphisms. -/
+instance preservesZeroMorphisms_sheafPushforwardContinuous [HasZeroMorphisms A] :
+    (u.sheafPushforwardContinuous A J K).PreservesZeroMorphisms where
+  map_zero F G := by
+    ext X
+    rw [sheafPushforwardContinuous_map_hom_app, ObjectProperty.zero_hom, ObjectProperty.zero_hom]
+    -- The sections of the pushforward at `X` are the sections at `u.obj X`.
+    exact (zero_app _ _ _).trans (zero_app _ _ _).symm
 
 /-- The pushforward of sheaves along a continuous functor is linear. -/
 instance sheafPushforwardContinuous_linear (R : Type*) [Semiring R] [Preadditive A]
@@ -197,5 +210,45 @@ theorem mateEquiv_sheafPushforwardContinuousNatTrans (adj₁ : L₁ ⊣ R₁) (a
   -- which is definitionally `P.obj.map (R₂.map (α.app _)).op`.
   simp [mateEquiv]
   rfl
+
+/-- Let `F ⊣ G` be an adjunction of continuous endofunctors. If `e : F ≅ 𝟭 C` and `e' : G ≅ 𝟭 C` are
+conjugate, then so are the induced comparisons of sheaf pushforwards with the identity. -/
+theorem conjugateEquiv_sheafPushforwardContinuousId'_hom {F G : C ⥤ C} (adj : F ⊣ G)
+    (A : Type*) [Category* A] (J : GrothendieckTopology C)
+    [F.IsContinuous J J] [G.IsContinuous J J] (e : F ≅ 𝟭 C) (e' : G ≅ 𝟭 C)
+    (h : conjugateEquiv adj .id e.inv = e'.hom) :
+    conjugateEquiv .id (adj.sheafPushforwardContinuous J J)
+        (Functor.sheafPushforwardContinuousId' e A J).hom =
+      (Functor.sheafPushforwardContinuousId' e' A J).inv := by
+  ext P V
+  have h' : e.inv.app (G.obj V.unop) ≫ adj.counit.app V.unop = e'.hom.app V.unop := by
+    rw [← h, conjugateEquiv_adjunction_id]
+  have hP := congrArg (fun f ↦ P.obj.map f.op) h'
+  simp only [op_comp, Functor.map_comp] at hP
+  -- `using!`: the goal is about sections over `V` of the pushforward of `P` along `G`, and `hP`
+  -- about sections of `P` over `G.obj V`. These objects agree by unfolding the pushforward.
+  simpa using! hP
+
+/-- Let `F₁ ⊣ G₁`, `F₂ ⊣ G₂` and `F₁₂ ⊣ G₁₂` be adjunctions of continuous functors. If
+`e : F₁ ⋙ F₂ ≅ F₁₂` and `e' : G₂ ⋙ G₁ ≅ G₁₂` are conjugate, then so are the induced comparisons of
+composites of sheaf pushforwards. -/
+theorem conjugateEquiv_sheafPushforwardContinuousComp'_hom {F₁ : C ⥤ D} {G₁ : D ⥤ C}
+    {F₂ : D ⥤ E} {G₂ : E ⥤ D} {F₁₂ : C ⥤ E} {G₁₂ : E ⥤ C}
+    (adj₁ : F₁ ⊣ G₁) (adj₂ : F₂ ⊣ G₂) (adj₁₂ : F₁₂ ⊣ G₁₂) (A : Type*) [Category* A]
+    (J : GrothendieckTopology C) (K : GrothendieckTopology D) (L : GrothendieckTopology E)
+    [F₁.IsContinuous J K] [G₁.IsContinuous K J] [F₂.IsContinuous K L] [G₂.IsContinuous L K]
+    [F₁₂.IsContinuous J L] [G₁₂.IsContinuous L J]
+    (e : F₁ ⋙ F₂ ≅ F₁₂) (e' : G₂ ⋙ G₁ ≅ G₁₂)
+    (h : conjugateEquiv (adj₁.comp adj₂) adj₁₂ e.inv = e'.hom) :
+    conjugateEquiv (adj₁₂.sheafPushforwardContinuous J L)
+        ((adj₂.sheafPushforwardContinuous K L).comp (adj₁.sheafPushforwardContinuous J K))
+        (Functor.sheafPushforwardContinuousComp' e A J K L).hom =
+      (Functor.sheafPushforwardContinuousComp' e' A L K J).inv := by
+  ext P V
+  have hP := congrArg (fun f ↦ P.obj.map f.op) (congr_app h V.unop)
+  rw [Functor.sheafPushforwardContinuousComp'_inv_app_hom_app]
+  -- `using!`: as above, sections over `V` of the pushforwards of `P` are sections of `P` only after
+  -- unfolding the pushforwards.
+  simpa using! hP
 
 end CategoryTheory.Adjunction

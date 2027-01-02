@@ -8,7 +8,6 @@ module
 public import TauCeti.Geometry.Manifold.Surgery.Obstruction.Basic
 public import TauCeti.LinearAlgebra.BilinearForm.Orthogonal
 import TauCeti.LinearAlgebra.BilinearForm.Modular
-import TauCeti.LinearAlgebra.BilinearForm.LinearIndependent
 import TauCeti.LinearAlgebra.QuadraticForm.Basic
 import Mathlib.LinearAlgebra.QuadraticForm.Prod
 import Mathlib.LinearAlgebra.FreeModule.PID
@@ -105,17 +104,12 @@ theorem exists_sumIsometry_of_hyperbolicPair {u v : WallLattice F.rank}
   have huu := F.pairing_self_eq_zero_of_quadratic_eq_zero hu
   have hvv := F.pairing_self_eq_zero_of_quadratic_eq_zero hv
   have hvu : F.pairing v u = (-1 : ℤ) ^ q := by rw [F.pairing_symmetry, huv, mul_one]
-  let A := !![(0 : ℤ), 1; (-1) ^ q, 0]
-  have hA : ∀ i j, F.pairing (![u, v] i) (![u, v] j) = 1 * A i j := by
-    intro i j
-    fin_cases i <;> fin_cases j <;> simp [A, huu, hvv, huv, hvu]
-  have hd : IsUnit A.det := by
-    simpa [A, Matrix.det_fin_two] using (isUnit_neg_one.pow q : IsUnit ((-1 : ℤ) ^ q))
-  have li := LinearMap.BilinForm.linearIndependent_of_isUnit_det (one_mem _) hA hd
+  obtain ⟨li, hp⟩ :=
+    LinearMap.BilinForm.linearIndependent_and_isPerfPair_restrict_span_pair huu
+      (by rw [huv]; exact isUnit_one) (by rw [hvu]; exact isUnit_neg_one.pow q)
   let S := Submodule.span ℤ (Set.range ![u, v])
   have hc : IsCompl S (F.pairing.orthogonal S) :=
-    (LinearMap.BilinForm.isModular_restrict_span_range (one_mem _) hA hd).isCompl_orthogonal
-      (one_mem _) (fun _ _ ↦ one_dvd _)
+    F.pairing.isCompl_orthogonal_of_flip_restrict_bijective S hp.bijective_right
   obtain ⟨H, K, e, he, he', s, hs⟩ := F.exists_sumIsometry_of_isCompl S hc
   let b := (Module.Basis.span li).equivFun.symm
   have hb (x : WallLattice 2) : (b x : WallLattice F.rank) = x 0 • u + x 1 • v := by

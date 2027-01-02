@@ -7,6 +7,7 @@ module
 
 public import TauCeti.Algebra.Category.ModuleCat.Sheaf.TensorProduct.Restriction.Adjunction
 public import TauCeti.AlgebraicGeometry.Modules.Pullback.Basic
+import TauCeti.CategoryTheory.Adjunction.Unique
 
 /-!
 # Tensor products under restriction along open immersions
@@ -74,8 +75,8 @@ lemma restrictAdjunction_counit_app_tensor (A B : U.Modules) :
 /-- Restriction of modules along an open immersion commutes with tensor products: its tensor
 map `M|_U ⊗ N|_U ⟶ (M ⊗ N)|_U` is an isomorphism. -/
 instance isIso_restrictFunctor_μ (M N : Y.Modules) : IsIso (μ (restrictFunctor j) M N) :=
-  (restrictAdjunction j).isIso_μ_of_unit_of_counit (restrictAdjunction_unit_app_tensor j)
-    (restrictAdjunction_counit_app_tensor j) M N
+  (restrictAdjunction j).isIso_μ_of_unit_of_counit (restrictAdjunction_unit_app_tensor j M N)
+    (restrictAdjunction_counit_app_tensor j _ _)
 
 /-- Restriction of modules along an open immersion commutes with tensoring with `N`: the
 isomorphism `(M ⊗ N)|_U ≅ M|_U ⊗ N|_U`, natural in `M`. -/
@@ -105,12 +106,13 @@ lemma restrictFunctorIsoPullback_inv_app_tensor (M N : Y.Modules) :
   let := (restrictAdjunction j).leftAdjointOplaxMonoidal
   let σ := (restrictFunctorIsoPullback j).inv
   have hσ : conjugateEquiv (restrictAdjunction j) (pullbackPushforwardAdjunction j) σ = 𝟙 _ := by
-    simp [σ, restrictFunctorIsoPullback, Adjunction.leftAdjointUniq]
+    simp [σ, restrictFunctorIsoPullback]
   have h := Adjunction.app_tensor_comp_δ_of_conjugateEquiv _ _ hσ M N
+    (NatTrans.IsMonoidal.tensor _ _)
   have hd : δ (restrictFunctor j) M N = inv (μ (restrictFunctor j) M N) := by
     rw [Adjunction.leftAdjointOplaxMonoidal_δ]
     exact ((restrictAdjunction j).inv_μ_eq_homEquiv_symm
-      (restrictAdjunction_counit_app_tensor j) M N).symm
+      (restrictAdjunction_counit_app_tensor j _ _)).symm
   rw [hd] at h
   exact h
 

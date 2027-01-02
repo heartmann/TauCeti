@@ -40,8 +40,12 @@ For lattices in a vector space, chains of modifications along ideals are the sub
 * `TauCeti.AlgebraicGeometry.ModificationChain.const`: the constant chain of a bundle, and
   `TauCeti.AlgebraicGeometry.ModificationChain.exists_const_iso_of_modification_eq_map`: chains
   whose modifications are restrictions of isomorphisms of bundles are constant;
+* `TauCeti.AlgebraicGeometry.ModificationChain.isEquivalence_bundleFunctor_of_eq_top`: if the
+  modifications are defined on all of `X`, a chain is determined by any one of its bundles;
 * `TauCeti.AlgebraicGeometry.ModificationChain.restrict`: restriction to smaller opens;
-* `TauCeti.AlgebraicGeometry.ModificationChain.pullback`: pullback along a morphism of schemes;
+* `TauCeti.AlgebraicGeometry.ModificationChain.pullback`: pullback along a morphism of schemes,
+  which takes constant chains to constant chains
+  (`TauCeti.AlgebraicGeometry.ModificationChain.constPullbackOfCommSq`);
 * `TauCeti.AlgebraicGeometry.ModificationChain.pullbackId`,
   `TauCeti.AlgebraicGeometry.ModificationChain.pullbackComp`,
   `TauCeti.AlgebraicGeometry.ModificationChain.pullbackCongr`: compatibility with identities,
@@ -309,6 +313,53 @@ theorem exists_const_iso_of_eq_top (hU : ∀ j, U j = ⊤) (C : ModificationChai
     ∃ e : (const n U).obj (C.bundle (Fin.last k)) ≅ C, e.hom.app (Fin.last k) = 𝟙 _ :=
   C.exists_const_iso_of_modification_eq_map (fun j ↦ C.globalModification j (hU j)) (by simp)
 
+section EqTop
+
+variable (hU : ∀ j, U j = ⊤)
+
+include hU
+
+/-- If the modifications are defined on all of `X`, a chain is the same as a vector bundle: the
+functor sending a bundle to its constant chain is an equivalence. -/
+theorem isEquivalence_const_of_eq_top : (const n U).IsEquivalence where
+  -- All bundles of the constant chain of `E` are `E`, by definition.
+  faithful := ⟨fun h ↦ ObjectProperty.hom_ext _ congr(($h).app 0)⟩
+  full := full_const fun j ↦
+    have := isEquivalence_pullback_ι_of_eq_top (hU j)
+    inferInstance
+  essSurj := ⟨fun C ↦ ⟨_, ⟨(C.exists_const_iso_of_eq_top hU).choose⟩⟩⟩
+
+/-- If the modifications are defined on all of `X`, the functor sending a chain to its `i`-th bundle
+is an equivalence. -/
+theorem isEquivalence_bundleFunctor_of_eq_top (i : Fin (k + 1)) :
+    (bundleFunctor n U i).IsEquivalence :=
+  have := isEquivalence_const_of_eq_top (n := n) hU
+  -- The `i`-th bundle of the constant chain of `E` is `E`, by definition.
+  have : (const n U ⋙ bundleFunctor n U i).IsEquivalence :=
+    inferInstanceAs (𝟭 (FixedRank X n)).IsEquivalence
+  Functor.isEquivalence_of_comp_left (const n U) _
+
+/-- If the modifications are defined on all of `X`, every morphism of the `i`-th bundles extends to
+a morphism of chains. It is unique by `hom_ext_of_app`. -/
+theorem exists_hom_app_eq_of_eq_top {C D : ModificationChain n U} (i : Fin (k + 1))
+    (g : (C.bundle i).obj ⟶ (D.bundle i).obj) : ∃ u : C ⟶ D, u.app i = g :=
+  have := isEquivalence_bundleFunctor_of_eq_top (n := n) hU i
+  have ⟨u, hu⟩ := (bundleFunctor n U i).map_surjective (ObjectProperty.homMk g)
+  -- The morphism underlying `(bundleFunctor n U i).map u` is `u.app i`, by definition.
+  ⟨u, congr(($hu).hom)⟩
+
+/-- If the modifications are defined on all of `X`, every isomorphism of the `i`-th bundles extends
+to an isomorphism of chains. It is unique by `hom_ext_of_app`. -/
+theorem exists_iso_hom_app_eq_of_eq_top {C D : ModificationChain n U} (i : Fin (k + 1))
+    (g : (C.bundle i).obj ≅ (D.bundle i).obj) : ∃ u : C ≅ D, u.hom.app i = g.hom := by
+  have := isEquivalence_bundleFunctor_of_eq_top (n := n) hU i
+  let g' : (bundleFunctor n U i).obj C ≅ (bundleFunctor n U i).obj D := ObjectProperty.isoMk _ g
+  -- The morphism underlying `(bundleFunctor n U i).map u` is `u.app i`, by definition.
+  exact ⟨(bundleFunctor n U i).preimageIso g',
+    congr(($((bundleFunctor n U i).map_preimage g'.hom)).hom)⟩
+
+end EqTop
+
 variable (n U) in
 /-- The trivial chain: every bundle is `𝒪_X^n` and every modification is the identity. -/
 @[expose, simps]
@@ -443,13 +494,49 @@ def pullback (h : ∀ j, W j ≤ g ⁻¹ᵁ U j) : ModificationChain n U ⥤ Mod
   -- The modification is built from its morphism by `asIso`, by definition.
   rfl
 
+/-- The modifications of the pullback of a constant chain are identities. -/
+lemma pullback_obj_const_modification_hom (h : ∀ j, W j ≤ g ⁻¹ᵁ U j) (E : FixedRank X n)
+    (j : Fin k) : (((pullback g h).obj ((const n U).obj E)).modification j).hom =
+      𝟙 ((FiniteLocallyFreeSheaf.pullback (ι (W j))).obj
+        ((FiniteLocallyFreeSheaf.pullback g).obj E.obj)) := by
+  rw [pullback_obj_modification_hom, const_obj_modification, Iso.refl_hom]
+  exact pullbackOpenHom_id g (h j) _
+
+/-- In a commutative square with sides `g ≫ q = q' ≫ g'`, the pullback along `g` of the constant
+chain of `q^* E` is the constant chain of `q'^* g'^* E`. On every bundle this is the comparison
+`FiniteLocallyFreeSheaf.pullbackCompIsoOfCommSq`. -/
+def constPullbackOfCommSq {X' Y' : Scheme.{u}} {q : X ⟶ X'} {q' : Y ⟶ Y'} {g' : Y' ⟶ X'}
+    (h : ∀ j, W j ≤ g ⁻¹ᵁ U j) (sq : CommSq g q' q g') :
+    (FixedRank.pullback q ⋙ const n U) ⋙ pullback g h ≅
+      FixedRank.pullback g' ⋙ FixedRank.pullback q' ⋙ const n W :=
+  NatIso.ofComponents (fun E ↦ isoMk (fun _ ↦ (pullbackCompIsoOfCommSq sq).app E.obj) fun j ↦ by
+      dsimp only [Functor.comp_obj]
+      rw [pullback_obj_const_modification_hom, const_obj_modification, Iso.refl_hom]
+      -- The bundles of a constant chain are all equal to the given one, by definition.
+      exact (Category.id_comp _).trans (Category.comp_id _).symm)
+    fun φ ↦ hom_ext fun j ↦ by
+      rw [comp_app, comp_app]
+      -- All components of the image of `φ` are the pullback of `φ`, by definition, so the square is
+      -- this naturality.
+      exact (pullbackCompIsoOfCommSq sq).hom.naturality φ.hom
+
+@[simp] lemma constPullbackOfCommSq_hom_app_app {X' Y' : Scheme.{u}} {q : X ⟶ X'} {q' : Y ⟶ Y'}
+    {g' : Y' ⟶ X'} (h : ∀ j, W j ≤ g ⁻¹ᵁ U j) (sq : CommSq g q' q g') (E : FixedRank X' n)
+    (j : Fin (k + 1)) : ((constPullbackOfCommSq g h sq).hom.app E).app j =
+      (pullbackCompIsoOfCommSq sq).hom.app E.obj := (rfl)
+
+@[simp] lemma constPullbackOfCommSq_inv_app_app {X' Y' : Scheme.{u}} {q : X ⟶ X'} {q' : Y ⟶ Y'}
+    {g' : Y' ⟶ X'} (h : ∀ j, W j ≤ g ⁻¹ᵁ U j) (sq : CommSq g q' q g') (E : FixedRank X' n)
+    (j : Fin (k + 1)) : ((constPullbackOfCommSq g h sq).inv.app E).app j =
+      (pullbackCompIsoOfCommSq sq).inv.app E.obj := (rfl)
+
 /-- The modifications of the pullback of the trivial chain are identities. -/
 lemma pullback_obj_trivial_modification_hom (h : ∀ j, W j ≤ g ⁻¹ᵁ U j) (j : Fin k) :
     (((pullback g h).obj (trivial n U)).modification j).hom =
       𝟙 ((FiniteLocallyFreeSheaf.pullback (ι (W j))).obj
-        ((FiniteLocallyFreeSheaf.pullback g).obj (FixedRank.free X n).obj)) := by
-  rw [pullback_obj_modification_hom, trivial_modification_hom]
-  exact pullbackOpenHom_id g (h j) _
+        ((FiniteLocallyFreeSheaf.pullback g).obj (FixedRank.free X n).obj)) :=
+  -- The trivial chain is the constant chain of `𝒪_X^n`, by definition.
+  pullback_obj_const_modification_hom g h (FixedRank.free X n) j
 
 /-- The pullback of the trivial chain is the trivial chain. On bundles this is the identification
 `FiniteLocallyFreeSheaf.pullbackFreeIso` of `g^* 𝒪_X^n` with `𝒪_Y^n`. -/

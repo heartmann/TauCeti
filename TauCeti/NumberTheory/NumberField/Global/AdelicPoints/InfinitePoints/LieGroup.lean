@@ -5,6 +5,7 @@ Authors: The Tau Ceti contributors
 -/
 module
 
+public import TauCeti.Geometry.Manifold.Algebra.Monoid
 public import TauCeti.Geometry.Manifold.Algebra.Pi
 public import TauCeti.Geometry.Manifold.PullbackGroupoid
 public import TauCeti.NumberTheory.NumberField.Global.AdelicPoints.InfinitePoints.Basic
@@ -12,6 +13,7 @@ public import TauCeti.NumberTheory.NumberField.InfinitePlace.Completion.NormedAl
 public import TauCeti.Topology.Algebra.PointTopology.Smooth.Group.Manifold
 import TauCeti.Geometry.Lie.RestrictScalars
 import TauCeti.Geometry.Manifold.Algebra.LieGroup
+import TauCeti.Geometry.Manifold.ContMDiff.Pi
 import TauCeti.Geometry.Manifold.ContMDiff.Pullback
 
 /-!
@@ -36,10 +38,14 @@ functions `TauCeti.AdelicTestFunction` on `G(K_∞) × G(𝔸_{K,f})`.
 
 * `TauCeti.AdelicPoints.infinitePointsModel`: the real model with corners of `G(K_∞)`.
 * `TauCeti.AdelicPoints.instChartedSpaceInfinitePoints`: the charts on `G(K_∞)`.
+* `BialgHom.mapInfinitePoints`: the smooth homomorphism `∏_w G'(K_w) → ∏_w G(K_w)` given by a
+  homomorphism `G' → G` of smooth affine groups.
 
 ## Main results
 
 * `TauCeti.AdelicPoints.instLieGroupInfiniteLocalPoints`: `G(K_w)` is a real Lie group.
+* `TauCeti.AdelicPoints.instLieGroupPiInfiniteLocalPoints`: `∏_w G(K_w)` is a real Lie group of
+  every order of smoothness.
 * `TauCeti.AdelicPoints.instLieGroupInfinitePoints`: `G(K_∞)` is a real Lie group.
 * `TauCeti.AdelicPoints.infinitePointsDiffeomorph`: `G(K_∞)` is diffeomorphic to the product of
   the groups `G(K_w)`.
@@ -89,6 +95,18 @@ noncomputable abbrev infinitePointsModel :
     ModelWithCorners ℝ (∀ w : InfinitePlace K, ModelSpace K H w.Completion)
       (ModelPi fun w : InfinitePlace K ↦ ModelSpace K H w.Completion) :=
   .pi fun w : InfinitePlace K ↦ 𝓘(ℝ, ModelSpace K H w.Completion)
+
+/-! The product `∏_w G(K_w)` is an analytic Lie group by instance search. For functions on it and
+for its Lie algebra lower orders of smoothness are needed: search does not find these consequences
+within the default limits, because it unfolds the normed structures on the completions `K_w`. -/
+
+instance instLieGroupPiInfiniteLocalPoints (n : ℕ∞ω) :
+    LieGroup (infinitePointsModel K H) n (∀ w, InfiniteLocalPoints K H w) :=
+  .of_le (n := ω) le_top
+
+instance instContMDiffMulPiInfiniteLocalPoints (n : ℕ∞ω) :
+    ContMDiffMul (infinitePointsModel K H) n (∀ w, InfiniteLocalPoints K H w) :=
+  (instLieGroupPiInfiniteLocalPoints K H n).toContMDiffMul
 
 /-- The charts on `G(K_∞)` are the products of analytic charts on the groups `G(K_w)`. -/
 noncomputable instance instChartedSpaceInfinitePoints :
@@ -181,5 +199,37 @@ theorem _root_.BialgHom.contMDiff_mapDomain_infinitePoints {H' : Type*} [CommRin
       (BialgHom.mapDomain (A := InfiniteAdeleRing K) φ) :=
   contMDiff_infinitePoints_iff_apply.2 fun w h ↦ by
     simpa only [BialgHom.mapDomain_apply_apply] using contMDiff_infinitePoints_apply w (φ h)
+
+section Map
+
+variable {H' : Type*} [CommRing H'] [HopfAlgebra K H'] [Algebra.Smooth K H']
+
+/-- The smooth homomorphism `∏_w G'(K_w) → ∏_w G(K_w)` given by a homomorphism `G' → G` of smooth
+affine groups, that is, by a homomorphism `φ` of Hopf algebras in the other direction. -/
+noncomputable def _root_.BialgHom.mapInfinitePoints (φ : H →ₐc[K] H') :
+    ContMDiffMonoidMorphism (infinitePointsModel K H') (infinitePointsModel K H) ∞
+      (∀ w, InfiniteLocalPoints K H' w) (∀ w, InfiniteLocalPoints K H w) where
+  toMonoidHom := MonoidHom.piMap fun w ↦ BialgHom.mapDomain (A := w.Completion) φ
+  contMDiff_toFun := ContMDiff.piMap fun _ ↦ BialgHom.contMDiff_mapDomain ℝ φ
+
+@[simp]
+theorem _root_.BialgHom.mapInfinitePoints_apply (φ : H →ₐc[K] H')
+    (x : ∀ w, InfiniteLocalPoints K H' w) (w : InfinitePlace K) :
+    φ.mapInfinitePoints x w = BialgHom.mapDomain (A := w.Completion) φ (x w) :=
+  (rfl)
+
+@[simp]
+theorem _root_.BialgHom.mapInfinitePoints_id :
+    (BialgHom.id K H).mapInfinitePoints = ContMDiffMonoidMorphism.id :=
+  DFunLike.ext _ _ fun x ↦ funext fun w ↦ by simp
+
+/-- The map given by `G'' → G' → G` is the composite of the maps given by `G'' → G'` and
+`G' → G`. -/
+theorem _root_.BialgHom.mapInfinitePoints_comp {H'' : Type*} [CommRing H''] [HopfAlgebra K H'']
+    [Algebra.Smooth K H''] (ψ : H' →ₐc[K] H'') (φ : H →ₐc[K] H') :
+    (ψ.comp φ).mapInfinitePoints = φ.mapInfinitePoints.comp ψ.mapInfinitePoints :=
+  DFunLike.ext _ _ fun x ↦ funext fun w ↦ by simp [BialgHom.mapDomain_comp]
+
+end Map
 
 end TauCeti.AdelicPoints

@@ -9,6 +9,7 @@ public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Basic.Finite.Prod
 public import Mathlib.Data.Finsupp.Basic
 public import Mathlib.Data.Matrix.Block
+public import Mathlib.Data.Matrix.ColumnRowPartitioned
 public import Mathlib.Data.Matrix.PEquiv
 public import Mathlib.LinearAlgebra.Matrix.Symmetric
 import Mathlib.Algebra.BigOperators.Ring.Finset
@@ -21,7 +22,11 @@ import TauCeti.Data.Matrix.DiagonalBlocks
 
 `Matrix.HasMarginals` records the row and column sums used in matrix scaling and transportation.
 `Matrix.transportPolytope` consists of the nonnegative matrices with those sums.
-The two families of sums have the same total (`Matrix.HasMarginals.sum_eq`).
+The two families of sums have the same total (`Matrix.HasMarginals.sum_eq`). They are constant with
+the same value exactly when every row sum is equal to every column sum
+(`Matrix.exists_hasMarginals_const_iff`). For given row and column sums with the same total, the
+entries outside one row and one column can be prescribed (`Matrix.exists_hasMarginals_forall_eq`),
+and they determine the matrix (`Matrix.HasMarginals.eq_of_forall_ne`).
 These sums bound the entries of a nonnegative matrix and determine its cost whenever each
 entry's unit cost splits into a row price and a column price.
 
@@ -40,6 +45,10 @@ function on `α × β`, for arbitrary types `α` and `β`, vanishes outside the 
 sum is nonzero. So counting the finitely supported matrices with prescribed row and column sums
 reduces to finite matrices (`Finsupp.marginsEquivMatrix`).
 
+Read as a vector indexed by the cells `ι × κ`, a table is sent to its row sums and its column sums
+by one matrix, `TauCeti.tableMarginMatrix ι κ R`, so having marginals `r` and `s` is the linear
+system `TauCeti.tableMarginMatrix_mulVec_eq_sumElim_iff`.
+
 ## References
 
 * `Finsupp.marginsEquivMatrix` plays the role of `ncard_supportedNatMatrices_of_subset` in
@@ -53,6 +62,10 @@ reduces to finite matrices (`Finsupp.marginsEquivMatrix`).
   any row and column sums.
 * `Matrix.hasMarginals_add_const_iff` generalizes the step with the all-ones matrix in
   `posMagicCount_eq` of `EnumerativeCombinatorics/Polyhedral/MagicSquare.lean` there.
+* `Matrix.HasMarginals.eq_of_forall_ne` generalizes
+  `eq_zero_of_mem_zeroLineSumSubmodule_of_castSucc` of
+  `EnumerativeCombinatorics/Polyhedral/BirkhoffPolytope.lean` there, which treats real square
+  matrices with zero line sums and their last row and column.
 -/
 
 public section
@@ -78,6 +91,50 @@ theorem HasMarginals.sum_eq [AddCommMonoid R] {P : Matrix ι κ R} {a : ι → R
   simp only [← hP.1, ← hP.2]
   exact Finset.sum_comm
 
+/-- The row and column sums of a matrix are all equal to one value exactly when every row sum is
+equal to every column sum. -/
+theorem exists_hasMarginals_const_iff [AddCommMonoid R] {P : Matrix ι κ R} :
+    (∃ r, P.HasMarginals (fun _ => r) fun _ => r) ↔ ∀ i j, ∑ l, P i l = ∑ k, P k j := by
+  refine ⟨fun ⟨r, hr, hc⟩ i j => (hr i).trans (hc j).symm, fun h => ?_⟩
+  cases isEmpty_or_nonempty ι
+  · exact ⟨0, by simp⟩
+  cases isEmpty_or_nonempty κ
+  · exact ⟨0, by simp⟩
+  let i₀ := Classical.arbitrary ι
+  let j₀ := Classical.arbitrary κ
+  exact ⟨∑ l, P i₀ l, fun i => (h i j₀).trans (h i₀ j₀).symm, fun j => (h i₀ j).symm⟩
+
+/-- Two matrices with the same row and column sums are equal if they agree outside one row and one
+column. -/
+theorem HasMarginals.eq_of_forall_ne [AddCancelCommMonoid R] {P Q : Matrix ι κ R} {a : ι → R}
+    {b : κ → R} (hP : P.HasMarginals a b) (hQ : Q.HasMarginals a b) {i₀ : ι} {j₀ : κ}
+    (h : ∀ i ≠ i₀, ∀ j ≠ j₀, P i j = Q i j) : P = Q := by
+  have hrow (i : ι) (hi : i ≠ i₀) (j : κ) : P i j = Q i j := by
+    obtain rfl | hj := eq_or_ne j j₀
+    · exact (Finset.sum_eq_sum_iff_single (Finset.mem_univ j) fun l _ hl => h i hi l hl).1
+        ((hP.1 i).trans (hQ.1 i).symm)
+    · exact h i hi j hj
+  ext i j
+  obtain rfl | hi := eq_or_ne i i₀
+  · exact (Finset.sum_eq_sum_iff_single (Finset.mem_univ i) fun k _ hk => hrow k hk j).1
+      ((hP.2 j).trans (hQ.2 j).symm)
+  · exact hrow i hi j
+
+/-- The entries outside one row and one column of a matrix with given row sums `a` and column sums
+`b` can be prescribed, provided that `a` and `b` have the same total. By
+`Matrix.HasMarginals.sum_eq` this condition is necessary. -/
+theorem exists_hasMarginals_forall_eq [AddCommGroup R] (P : Matrix ι κ R) {a : ι → R} {b : κ → R}
+    (hab : ∑ i, a i = ∑ j, b j) (i₀ : ι) (j₀ : κ) :
+    ∃ Q : Matrix ι κ R, Q.HasMarginals a b ∧ ∀ i ≠ i₀, ∀ j ≠ j₀, Q i j = P i j := by
+  classical
+  -- Correct the row sums of `P` in the column `j₀`, and then the column sums in the row `i₀`.
+  refine ⟨of fun i j => P i j + (if j = j₀ then a i - ∑ l, P i l else 0) +
+    if i = i₀ then b j - ∑ k, P k j - (if j = j₀ then ∑ k, a k - ∑ k, ∑ l, P k l else 0) else 0,
+    (hasMarginals_def _ _ _).2 ⟨fun i => ?_, fun j => ?_⟩, fun i hi j hj => by simp [hi, hj]⟩
+  · by_cases hi : i = i₀ <;>
+      simp [hi, hab, Finset.sum_add_distrib, Finset.sum_comm (f := fun j k => P k j)]
+  · by_cases hj : j = j₀ <;> simp [hj, Finset.sum_add_distrib]
+
 /-- If all row and column sums of a matrix are nonzero, then every row and every column has a
 nonzero entry. -/
 theorem HasMarginals.biTotal_ne_zero [AddCommMonoid R] {P : Matrix ι κ R} {a : ι → R} {b : κ → R}
@@ -90,6 +147,18 @@ theorem HasMarginals.biTotal_ne_zero [AddCommMonoid R] {P : Matrix ι κ R} {a :
 theorem hasMarginals_transpose [AddCommMonoid R] {P : Matrix ι κ R} {a : ι → R} {b : κ → R} :
     Pᵀ.HasMarginals b a ↔ P.HasMarginals a b := by
   simp [and_comm]
+
+/-- An entry of a matrix is its row sum minus the sum of the other entries in its row. -/
+theorem HasMarginals.apply_eq_sub_sum_row [AddCommGroup R] [DecidableEq κ] {P : Matrix ι κ R}
+    {a : ι → R} {b : κ → R} (hP : P.HasMarginals a b) (i : ι) (j₀ : κ) :
+    P i j₀ = a i - ∑ j : {j // j ≠ j₀}, P i j := by
+  rw [← hP.1 i, Fintype.sum_eq_add_sum_subtype_ne _ j₀, add_sub_cancel_right]
+
+/-- An entry of a matrix is its column sum minus the sum of the other entries in its column. -/
+theorem HasMarginals.apply_eq_sub_sum_col [AddCommGroup R] [DecidableEq ι] {P : Matrix ι κ R}
+    {a : ι → R} {b : κ → R} (hP : P.HasMarginals a b) (i₀ : ι) (j : κ) :
+    P i₀ j = b j - ∑ i : {i // i ≠ i₀}, P i j :=
+  (hasMarginals_transpose.2 hP).apply_eq_sub_sum_row j i₀
 
 /-- Relabelling the rows and the columns of a matrix relabels its row and column sums. -/
 theorem hasMarginals_submatrix_equiv [AddCommMonoid R] {ι' κ' : Type*} [Fintype ι'] [Fintype κ']
@@ -203,6 +272,77 @@ theorem HasMarginals.sum_sum_add_mul [NonUnitalNonAssocSemiring R] {Q : Matrix �
   simp only [← Finset.mul_sum, hQ.2]
 
 end Matrix
+
+namespace TauCeti
+
+open Function Matrix
+
+variable {ι κ R : Type*} [DecidableEq ι] [DecidableEq κ]
+
+section Entries
+
+variable [Zero R] [One R]
+
+variable (ι κ R) in
+/-- The matrix of the margins of `ι × κ` tables with entries in `R`: its rows are indexed by the
+rows and the columns of the table, its columns by the cells, and it sends a table to its row sums
+and its column sums. -/
+def tableMarginMatrix : Matrix (ι ⊕ κ) (ι × κ) R :=
+  fromRows (of fun a p => if p.1 = a then 1 else 0) (of fun b p => if p.2 = b then 1 else 0)
+
+variable (ι κ R) in
+/-- The margin matrix consists of a block for the row sums above a block for the column sums. -/
+theorem tableMarginMatrix_def :
+    tableMarginMatrix ι κ R =
+      fromRows (of fun a p => if p.1 = a then 1 else 0) (of fun b p => if p.2 = b then 1 else 0) :=
+  (rfl)
+
+/-- The row of the margin matrix for the row `a` of the table. -/
+@[simp]
+theorem tableMarginMatrix_inl (a : ι) (p : ι × κ) :
+    tableMarginMatrix ι κ R (.inl a) p = if p.1 = a then 1 else 0 :=
+  (rfl)
+
+/-- The row of the margin matrix for the column `b` of the table. -/
+@[simp]
+theorem tableMarginMatrix_inr (b : κ) (p : ι × κ) :
+    tableMarginMatrix ι κ R (.inr b) p = if p.2 = b then 1 else 0 :=
+  (rfl)
+
+end Entries
+
+section MulVec
+
+variable [Fintype ι] [Fintype κ] [NonAssocSemiring R]
+
+/-- The margin matrix sends a table to its row sums. -/
+@[simp]
+theorem tableMarginMatrix_mulVec_inl (x : ι × κ → R) (a : ι) :
+    (tableMarginMatrix ι κ R *ᵥ x) (.inl a) = ∑ b, x (a, b) := by
+  simp [mulVec, dotProduct, Fintype.sum_prod_type_right]
+
+/-- The margin matrix sends a table to its column sums. -/
+@[simp]
+theorem tableMarginMatrix_mulVec_inr (x : ι × κ → R) (b : κ) :
+    (tableMarginMatrix ι κ R *ᵥ x) (.inr b) = ∑ a, x (a, b) := by
+  simp [mulVec, dotProduct, Fintype.sum_prod_type]
+
+/-- The margin matrix sends a table to `(r, s)` exactly when the table has row sums `r` and column
+sums `s`. -/
+theorem tableMarginMatrix_mulVec_eq_sumElim_iff {x : ι × κ → R} {r : ι → R} {s : κ → R} :
+    tableMarginMatrix ι κ R *ᵥ x = Sum.elim r s ↔ (of (curry x)).HasMarginals r s := by
+  simp [funext_iff, curry]
+
+/-- The margin matrix sends a table to zero exactly when the rows and the columns of the table sum
+to zero. -/
+theorem tableMarginMatrix_mulVec_eq_zero_iff {x : ι × κ → R} :
+    tableMarginMatrix ι κ R *ᵥ x = 0 ↔
+      (∀ a, ∑ b, x (a, b) = 0) ∧ ∀ b, ∑ a, x (a, b) = 0 := by
+  simp [funext_iff]
+
+end MulVec
+
+end TauCeti
 
 namespace Finsupp
 

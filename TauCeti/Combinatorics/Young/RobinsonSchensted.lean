@@ -5,6 +5,7 @@ Authors: The Tau Ceti contributors
 -/
 module
 
+public import Mathlib.Data.List.Infix
 public import TauCeti.Combinatorics.Young.Schensted.Basic
 
 /-!
@@ -75,6 +76,20 @@ theorem isLatticeWord_iff {r : List ℕ} :
     r.IsLatticeWord ↔ ∀ p, p <+: r → ∀ i, p.count (i + 1) ≤ p.count i :=
   Iff.rfl
 
+/-- Being a lattice word is decidable: in each of the finitely many prefixes only the letters that
+occur have to be compared with the letters before them. -/
+instance : DecidablePred IsLatticeWord := fun r =>
+  decidable_of_iff (∀ p ∈ r.inits, ∀ k ∈ p, p.count k ≤ p.count (k - 1)) <| by
+    simp only [isLatticeWord_iff, mem_inits]
+    refine forall₂_congr fun p _ => ⟨fun h i => ?_, fun h k _ => ?_⟩
+    · -- a letter `i + 1` that does not occur occurs at most as often as `i`
+      by_cases hi : i + 1 ∈ p
+      · exact h _ hi
+      · simp [count_eq_zero_of_not_mem hi]
+    · cases k with
+      | zero => exact le_rfl
+      | succ i => exact h i
+
 /-- The empty word is a lattice word. -/
 @[simp]
 theorem isLatticeWord_nil : IsLatticeWord [] := by
@@ -132,6 +147,24 @@ theorem isLatticeWord_append_singleton {r : List ℕ} {k : ℕ} :
         split_ifs <;> omega
       · split_ifs <;> omega
     · exact h p hp i
+
+/-- Whether a word is a lattice word depends on a prefix `p` only through the letters of `p`, with
+multiplicity, and through whether `p` is a lattice word. -/
+theorem Perm.isLatticeWord_append_congr_left {p q : List ℕ} (hpq : p.Perm q)
+    (h : p.IsLatticeWord ↔ q.IsLatticeWord) (r : List ℕ) :
+    (p ++ r).IsLatticeWord ↔ (q ++ r).IsLatticeWord := by
+  induction r using reverseRecOn with
+  | nil => simpa using h
+  | append_singleton r k ih =>
+    simp only [← append_assoc, isLatticeWord_append_singleton, ih, count_append, hpq.count_eq]
+
+/-- The reverse of a word starting with the letter `x` is a lattice word exactly when the reverse of
+the rest of it is a lattice word which, if `x = i + 1`, contains `x` strictly fewer times than
+`i`. -/
+theorem isLatticeWord_reverse_cons {x : ℕ} {s : List ℕ} :
+    (x :: s).reverse.IsLatticeWord ↔
+      s.reverse.IsLatticeWord ∧ ∀ i, x = i + 1 → s.count (i + 1) < s.count i := by
+  simp only [reverse_cons, isLatticeWord_append_singleton, count_reverse]
 
 end List
 
@@ -226,7 +259,11 @@ theorem exists_robinsonSchensted_filter_le_fst_eq_appendToRow {w : List α} {k :
         simp only [filter_append, hxk, hxk.le, decide_true, filter_cons_of_pos, filter_nil,
           robinsonSchensted_append_singleton]
       · exact le_length_rowInsert x hs
-      · rw [heq, rowInsert_appendToRow hxk fun _ => lt_of_mem_flatten_robinsonSchensted_filter_lt]
+      · rw [heq, rowInsert_appendToRow hxk
+          (fun _ _ _ hz =>
+            lt_of_mem_flatten_robinsonSchensted_filter_lt (mem_flatten_of_mem_getD hz))
+          fun _ hz =>
+            (lt_of_mem_flatten_robinsonSchensted_filter_lt (mem_flatten_of_mem_getD hz)).le]
     · have hx : x ∉ w := by simpa [count_append, count_eq_zero] using hk
       have hfilter : w.filter (· ≤ x) = w.filter (· < x) := filter_congr fun a ha => by grind
       refine ⟨0, Nat.zero_le _, ?_⟩

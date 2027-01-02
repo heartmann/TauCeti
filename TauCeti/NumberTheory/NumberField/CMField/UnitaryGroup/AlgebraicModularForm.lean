@@ -11,6 +11,7 @@ public import TauCeti.NumberTheory.NumberField.CMField.UnitaryGroup.AutomorphicF
 public import TauCeti.RepresentationTheory.Coinduced.Level
 public import TauCeti.RepresentationTheory.Intertwining
 public import TauCeti.RepresentationTheory.Smooth.Basic
+import TauCeti.Topology.Algebra.Group.OpenSubgroup.Basic
 import TauCeti.Topology.Algebra.Group.OpenSubgroup.FiniteIndex
 
 /-!
@@ -362,9 +363,8 @@ theorem algebraicModularFormsOfLevel_eq_weightSpace {K : Subgroup (finiteAdelicU
     (hχ : IsOpen (χ.ker : Set K)) :
     V.algebraicModularFormsOfLevel ρ K χ =
       weightSpace ((coind V.finiteRationalEmbedding (V.coefficientRep ρ)).comp K.subtype) χ := by
-  have hopen : IsOpen (χ.ker.map K.subtype : Set (finiteAdelicUnitaryGroup E ι)) := by
-    rw [Subgroup.coe_map, Subgroup.coe_subtype]
-    exact hK.isOpenMap_subtypeVal _ hχ
+  have hopen : IsOpen (χ.ker.map K.subtype : Set (finiteAdelicUnitaryGroup E ι)) :=
+    Subgroup.isOpen_map_subtype hK hχ
   rw [algebraicModularFormsOfLevel_def]
   refine inf_eq_right.2 fun φ hφ ↦ (V.mem_algebraicModularForms_iff ρ).2
     ⟨⟨χ.ker.map K.subtype, hopen⟩, fun u hu g ↦ ?_⟩
@@ -382,6 +382,16 @@ theorem algebraicModularFormsOfLevel_one_of_isOpen {K : Subgroup (finiteAdelicUn
   V.algebraicModularFormsOfLevel_eq_weightSpace ρ hK (by
     rw [MonoidHom.ker_one, Subgroup.coe_top]
     exact isOpen_univ)
+
+/-- A coinduced function lies in the algebraic modular forms of trivial character at an open
+level `K` exactly when it is invariant under right translation by `K`. -/
+theorem mem_algebraicModularFormsOfLevel_one_iff_of_isOpen
+    {K : Subgroup (finiteAdelicUnitaryGroup E ι)}
+    (hK : IsOpen (K : Set (finiteAdelicUnitaryGroup E ι)))
+    {φ : coindV V.finiteRationalEmbedding (V.coefficientRep ρ)} :
+    φ ∈ V.algebraicModularFormsOfLevel ρ K 1 ↔ ∀ (u : K) g, φ.val (g * u) = φ.val g := by
+  rw [V.algebraicModularFormsOfLevel_one_of_isOpen ρ hK, mem_weightSpace_coind_comp_subtype_iff]
+  simp only [one_apply, one_smul]
 
 /-- Forms of level `(K, χ)` are forms of level `(K', χ|_{K'})` for every `K' ≤ K`. -/
 theorem algebraicModularFormsOfLevel_mono {K K' : Subgroup (finiteAdelicUnitaryGroup E ι)}

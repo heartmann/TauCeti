@@ -17,6 +17,7 @@ import TauCeti.Analysis.SpecialFunctions.SmoothTransition
 import TauCeti.Geometry.Symplectic.Floer.PairOfPants.End.Affine
 import TauCeti.Geometry.Symplectic.Floer.PairOfPants.End.Chart.Integral
 import TauCeti.Topology.Separation.Basic
+import TauCeti.Topology.Separation.Hausdorff
 
 /-!
 # The end charts of a sphere with moving input ends
@@ -40,8 +41,13 @@ the other ends and the bubbling points of a limit of Floer solutions.
 In the namespace `TauCeti.Floer`:
 
 * `movingEndsDomain c` is the plane minus the centers, in real coordinates; it is open
-  (`isOpen_movingEndsDomain`). With input ends at `0` and `1` it is the pair of pants
-  (`movingEndsDomain_zero_one`).
+  (`isOpen_movingEndsDomain`), and so are the pairs of a parameter and a point off centers which
+  move continuously with the parameter (`isOpen_setOf_mem_movingEndsDomain`). With input ends at
+  `0` and `1` it is the pair of pants (`movingEndsDomain_zero_one`). With one input end at `0` it
+  is the capped plane `ℂ ∖ {0}`, which contains the pair of pants
+  (`thricePuncturedSphereReal_subset_movingEndsDomain_zero`) and the puncture `1`
+  (`equivRealProdCLM_endCenter_one_mem_movingEndsDomain_zero`), and is the pair of pants up to a
+  null set (`movingEndsDomain_zero_ae_eq_thricePuncturedSphereReal`).
 * `movingEndCoord` and `movingEndChart` give the longitudinal coordinate and chart for each
   input end (`some i`) and the output end (`none`). The coordinate recovers the height of a
   chart point, and `exists_movingEndChart_eq` recovers a point of positive height in its chart.
@@ -118,11 +124,42 @@ theorem mem_movingEndsDomain {z : ℝ × ℝ} :
 theorem isOpen_movingEndsDomain [Finite ι] (c : ι → ℂ) : IsOpen (movingEndsDomain c) :=
   isOpen_forall_ne Complex.equivRealProdCLM.symm.continuous
 
+/-- For centers `c p` which are continuous on an open set `O` of parameters, the pairs of a
+parameter `p ∈ O` and a point off the centers `c p i` form an open set. -/
+theorem isOpen_setOf_mem_movingEndsDomain [Finite ι] {P : Type*} [TopologicalSpace P] {O : Set P}
+    {c : P → ι → ℂ} (hO : IsOpen O) (hc : ContinuousOn c O) :
+    IsOpen {q : P × (ℝ × ℝ) | q.1 ∈ O ∧ q.2 ∈ movingEndsDomain (c q.1)} := by
+  have hg : ContinuousOn (fun q : P × (ℝ × ℝ) ↦ (c q.1, Complex.equivRealProdCLM.symm q.2))
+      (O ×ˢ univ) :=
+    (hc.comp continuousOn_fst mapsTo_fst_prod).prodMk
+      (Complex.equivRealProdCLM.symm.continuous.comp continuous_snd).continuousOn
+  have h := hg.isOpen_inter_preimage (hO.prod isOpen_univ)
+    (isOpen_forall_ne_fun continuous_snd continuous_fst)
+  convert h using 1
+  ext q
+  simp
+
 /-- The sphere with input ends centered at `0` and `1` is the pair of pants `ℂ ∖ {0, 1}`. -/
 @[simp]
 theorem movingEndsDomain_zero_one : movingEndsDomain ![0, 1] = thricePuncturedSphereReal := by
   ext z
   simp [mem_thricePuncturedSphereReal_iff]
+
+/-- The pair of pants lies in the capped plane `ℂ ∖ {0}`. -/
+theorem thricePuncturedSphereReal_subset_movingEndsDomain_zero :
+    thricePuncturedSphereReal ⊆ movingEndsDomain fun _ : Unit ↦ 0 :=
+  fun _ hz _ ↦ hz.1
+
+/-- The puncture `1` of the pair of pants lies in the capped plane `ℂ ∖ {0}`. -/
+theorem equivRealProdCLM_endCenter_one_mem_movingEndsDomain_zero :
+    Complex.equivRealProdCLM Puncture.one.endCenter ∈ movingEndsDomain fun _ : Unit ↦ 0 := by
+  simp
+
+/-- Up to the null set `{1}`, the capped plane `ℂ ∖ {0}` is the pair of pants. -/
+theorem movingEndsDomain_zero_ae_eq_thricePuncturedSphereReal :
+    (movingEndsDomain fun _ : Unit ↦ 0) =ᵐ[volume] thricePuncturedSphereReal :=
+  Filter.eventuallyEqSet_iff.2 <| ae_mem_thricePuncturedSphereReal.mono fun _ hz ↦
+    iff_of_true (thricePuncturedSphereReal_subset_movingEndsDomain_zero hz) hz
 
 /-! ### The ends of a sphere with moving input ends -/
 

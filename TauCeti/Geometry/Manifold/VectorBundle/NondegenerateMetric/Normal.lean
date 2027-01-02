@@ -6,6 +6,7 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.Geometry.Manifold.Immersion
+public import TauCeti.Geometry.Manifold.Boundary.Interior
 public import TauCeti.Geometry.Manifold.VectorBundle.NondegenerateMetric.Gradient
 import TauCeti.Geometry.Manifold.Immersion.Basic
 import TauCeti.Geometry.Manifold.Immersion.DefiningFunction
@@ -20,7 +21,8 @@ Let `g` be a nondegenerate metric of any signature and any class `C^k`, continuo
 included, on a manifold `M`, and let `F : S → M` be a map from a manifold `S`. A *normal* of `F` on
 a set `s ⊆ S` is a section `L` of the ambient tangent bundle along `F` that is continuous on `s`,
 vanishes nowhere on `s`, and is orthogonal there to the tangent image `dF_y(T_y S)`. Normals
-restrict to subsets and can be rescaled by continuous nowhere vanishing functions. The metric
+restrict to subsets and to the interior of a manifold `S` with boundary or corners, and can be
+rescaled by continuous nowhere vanishing functions. The metric
 gradient of a `C¹` function with nonzero differential that is locally constant along a continuous
 `F` is a normal of `F`. A codimension-one immersion has normals locally, and two of them differ by a
 continuous nowhere vanishing factor. The results on gradients and on codimension one assume that `M`
@@ -39,8 +41,13 @@ For a null hypersurface the normals are its null normals; see
 * `TauCeti.Manifold.ContMDiffNondegenerateMetric.IsNormalOn.mem_orthogonal`: a normal lies in the
   orthogonal complement of the tangent image.
 * `TauCeti.Manifold.ContMDiffNondegenerateMetric.IsNormalOn.smul`: rescaling a normal.
+* `TauCeti.Manifold.ContMDiffNondegenerateMetric.IsNormalOn.comp_subtypeVal_interior`: a normal of a
+  map restricts to a normal of its restriction to the interior.
 * `TauCeti.Manifold.ContMDiffNondegenerateMetric.isNormalOn_gradient`: the gradient of a `C¹`
   function with nonzero differential that is locally constant along a continuous map is a normal.
+* `TauCeti.Manifold.ContMDiffNondegenerateMetric.apply_gradient_self_eq_of_normal`: the square of a
+  gradient along a hypersurface with non-null normal, in terms of the normal derivative and the
+  gradient for the induced metric.
 * `Manifold.IsImmersion.exists_isNormalOn`: local existence of normals of a codimension-one
   immersion.
 * `TauCeti.Manifold.ContMDiffNondegenerateMetric.IsNormalOn.orthogonal_eq_span` and
@@ -92,6 +99,11 @@ theorem mono {t : Set S} (hL : g.IsNormalOn J F L s) (hts : t ⊆ s) : g.IsNorma
   ⟨hL.continuousOn.mono hts, fun y hy ↦ hL.ne_zero y (hts hy),
     fun y hy ↦ hL.apply_mfderiv y (hts hy)⟩
 
+/-- A tangent vector whose image is the value of a normal is not zero. -/
+theorem ne_zero_of_mfderiv_eq (hL : g.IsNormalOn J F L s) {y : S} (hy : y ∈ s)
+    {x : TangentSpace J y} (hx : mfderiv J I F y x = L y) : x ≠ 0 := fun h ↦
+  hL.ne_zero y hy (by rw [← hx, h, map_zero])
+
 /-- A normal lies in the orthogonal complement of the tangent image. -/
 theorem mem_orthogonal (hL : g.IsNormalOn J F L s) {y : S} (hy : y ∈ s) :
     L y ∈ (g (F y)).toBilinForm.orthogonal (mfderiv J I F y).range := by
@@ -107,6 +119,17 @@ theorem smul {c : S → ℝ} (hL : g.IsNormalOn J F L s) (hc : ContinuousOn c s)
       (hc.prodMk hL.continuousOn),
     fun y hy ↦ smul_ne_zero (hc0 y hy) (hL.ne_zero y hy), fun y hy v ↦ by
       rw [map_smul, smul_apply, hL.apply_mfderiv y hy v, smul_zero]⟩
+
+/-- A normal of a map restricts to a normal of its restriction to the interior. -/
+theorem comp_subtypeVal_interior [FiniteDimensional ℝ E'] (hL : g.IsNormalOn J F L s) :
+    g.IsNormalOn 𝓘(ℝ, E') (F ∘ (Subtype.val : J.interior S → S)) (fun y ↦ L y)
+      (Subtype.val ⁻¹' s) where
+  continuousOn := hL.continuousOn.comp continuous_subtypeVal.continuousOn fun _ hy ↦ hy
+  ne_zero y hy := hL.ne_zero y hy
+  apply_mfderiv y hy v := by
+    rw [J.mfderiv_comp_subtypeVal_interior]
+    -- The tangent spaces of the interior and of `S` at `y` are both `E'` by definition.
+    exact hL.apply_mfderiv y hy v
 
 end IsNormalOn
 
@@ -126,6 +149,46 @@ theorem isNormalOn_gradient {u : M → ℝ} {s : Set S} (hF : ContinuousOn F s)
       exact range_mfderiv_le_ker_mfderiv_of_eventually_eq (hconst y hy) ⟨v, rfl⟩
     rw [apply_gradient_left]
     exact LinearMap.mem_ker.mp h
+
+/-- The square of the gradient of `φ` along a hypersurface `F : S → M` with non-null normal `ν` and
+induced metric `γ` is `g⁻¹(dφ, dφ) = dφ(ν)² / g(ν, ν) + γ⁻¹(dΨ, dΨ)`, where `Ψ = φ ∘ F`. -/
+theorem apply_gradient_self_eq_of_normal [FiniteDimensional ℝ E'] [IsManifold J ∞ S] {l : ℕ∞ω}
+    {γ : ContMDiffNondegenerateMetric (I := J) (M := S) l} {φ : M → ℝ} {y : S}
+    {ν : TangentSpace I (F y)} (hφ : MDiffAt φ (F y))
+    (hγ : ∀ v w : TangentSpace J y, γ y v w = g (F y) (mfderiv J I F y v) (mfderiv J I F y w))
+    (hν : g (F y) ν ν ≠ 0)
+    (horth : (g (F y)).toBilinForm.orthogonal (Submodule.span ℝ {ν}) = (mfderiv J I F y).range) :
+    g (F y) (g.gradient φ (F y)) (g.gradient φ (F y)) =
+      mvfderiv I φ (F y) ν ^ 2 / g (F y) ν ν +
+        γ y (γ.gradient (φ ∘ F) y) (γ.gradient (φ ∘ F) y) := by
+  -- The tangential part `grad φ - (dφ(ν) / g(ν, ν)) ν` of the gradient is the image of `grad Ψ`.
+  have hmem : g.gradient φ (F y) - (mvfderiv I φ (F y) ν / g (F y) ν ν) • ν ∈
+      (mfderiv J I F y).range := by
+    rw [← horth, LinearMap.BilinForm.mem_orthogonal_iff]
+    intro n hn
+    obtain ⟨c, rfl⟩ := Submodule.mem_span_singleton.mp hn
+    simp [hν]
+  obtain ⟨v, hv⟩ := hmem
+  have hv' : mfderiv J I F y v =
+      g.gradient φ (F y) - (mvfderiv I φ (F y) ν / g (F y) ν ν) • ν := hv
+  have hνF (w : TangentSpace J y) : g (F y) ν (mfderiv J I F y w) = 0 := by
+    have hw : mfderiv J I F y w ∈
+        (g (F y)).toBilinForm.orthogonal (Submodule.span ℝ {ν}) := horth ▸ ⟨w, rfl⟩
+    exact hw ν (Submodule.mem_span_singleton_self ν)
+  have hvΨ : v = γ.gradient (φ ∘ F) y := γ.eq_gradient_iff.mpr fun w ↦ by
+    by_cases hF : MDiffAt F y
+    · rw [hγ, hv', mvfderiv_comp_apply y hφ hF]
+      simp [hνF]
+    · -- Then `dF = 0`, so the tangent space of `S` is trivial since `γ` is nondegenerate.
+      have hw : w = 0 := (γ.nondegenerate y).2 w fun z ↦ by
+        rw [ContinuousLinearMap.toBilinForm_apply, hγ, mfderiv_zero_of_not_mdifferentiableAt hF]
+        simp
+      simp [hw]
+  rw [← hvΨ, hγ, hv']
+  simp only [map_sub, map_smul, sub_apply, smul_apply, smul_eq_mul, apply_gradient_left,
+    apply_gradient_right]
+  field_simp
+  ring
 
 namespace IsNormalOn
 

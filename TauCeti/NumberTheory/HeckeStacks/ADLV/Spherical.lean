@@ -10,6 +10,7 @@ public import TauCeti.AlgebraicGeometry.AffineGrassmannian.Witt.Perfect
 public import TauCeti.AlgebraicGeometry.AffineGrassmannian.Witt.RelativePosition.Basic
 public import TauCeti.AlgebraicGeometry.AffineGrassmannian.Witt.RelativePosition.Locus
 public import TauCeti.AlgebraicGeometry.AffineGrassmannian.Witt.Translate
+public import TauCeti.LinearAlgebra.Matrix.SemilinearMap
 public import TauCeti.NumberTheory.HeckeStacks.ADLV.Basic
 import TauCeti.Algebra.CharP.Lemmas
 import TauCeti.RingTheory.WittVector.FractionRing
@@ -36,6 +37,7 @@ to the category of perfect `k`-algebras of characteristic `p`.
 * `TauCeti.ADLV.wittFrobeniusGL`: the Frobenius power `σ` acting entrywise on
   `GL_ι(W(A)[1/p])`, for a finite type `ι`.
 * `TauCeti.ADLV.wittFrobeniusTwist`: the lattice `bσ(Λ)`.
+* `TauCeti.ADLV.wittFrobeniusMulVec`: the semilinear map `x ↦ b σ(x)` on vectors.
 * `TauCeti.ADLV.wittFrobeniusTwistHom`: the endomorphism `Λ ↦ bσ(Λ)` of the affine Grassmannian.
 * `TauCeti.ADLV.wittBoundedSphericalLocus`: the bounded locus `X_{≤μ}(b)`.
 * `TauCeti.ADLV.wittSphericalLocus`: the exact locus `X_μ(b)`.
@@ -69,6 +71,11 @@ to the category of perfect `k`-algebras of characteristic `p`.
 * `TauCeti.ADLV.wittSphericalLocus_scalar_mul` and
   `TauCeti.ADLV.wittBoundedSphericalLocus_scalar_mul`: replacing `b` by `p ^ c b` and `μ` by
   `μ + (c, …, c)` does not change the loci.
+* `TauCeti.ADLV.twistedConjugate_wittMapGL`: base change commutes with `σ`-conjugation.
+* `TauCeti.ADLV.wittFrobeniusMulVec_wittMapGL`: the map `x ↦ b σ(x)` over an algebra only depends
+  on the image of `b` over an intermediate algebra.
+* `TauCeti.ADLV.compLeft_wittFrobeniusMulVec`: base change commutes with `x ↦ b σ(x)`.
+* `TauCeti.ADLV.wittFrobeniusTwist_le_iff`: `bσ(Λ) ≤ Λ'` means that `b σ(x) ∈ Λ'` for `x ∈ Λ`.
 * `TauCeti.ADLV.wittFrobeniusTwist_wittFrobeniusTwist`: the composition of two Frobenius twists.
 * `TauCeti.ADLV.wittFrobeniusTwist_bijective`: over a perfect ring with `p = 0`, the Frobenius
   twist is a bijection on lattices, so `TauCeti.ADLV.wittFrobeniusTwistHom` is an isomorphism.
@@ -340,6 +347,91 @@ theorem wittMapGL_wittFrobeniusGL (S : Type*) [CommRing S] [Algebra k S] (r : �
     ← GeneralLinearGroup.map_comp, ← Localization.awayNatCastMap_comp,
     WittVector.map_comp_frobenius_pow]
 
+/-- **Base change commutes with `σ`-conjugation.** The image of `g⁻¹ b σ(g)` under base change along
+`k → S` is the `σ`-conjugate of the image of `b` by the image of `g`. -/
+theorem twistedConjugate_wittMapGL (S : Type*) [CommRing S] [Algebra k S] (r : ℕ)
+    (b g : GL ι (Localization.Away (p : 𝕎 k))) :
+    (wittFrobeniusGL p ι r S).twistedConjugate (wittMapGL S b) (wittMapGL S g) =
+      wittMapGL S ((wittFrobeniusGL p ι r k).twistedConjugate b g) :=
+  (MonoidHom.map_twistedConjugate _ (MonoidHom.ext (wittMapGL_wittFrobeniusGL S r)) b g).symm
+
+/-- The semilinear map `x ↦ b σ(x)` on the vectors over `W(S)[1/p]`, for a `k`-algebra `S`, a
+matrix `b ∈ GL_ι(W(k)[1/p])` and `σ = φ ^ r`. -/
+noncomputable def wittFrobeniusMulVec (r : ℕ) (b : GL ι (Localization.Away (p : 𝕎 k)))
+    (S : Type*) [CommRing S] [Algebra k S] : (ι → Localization.Away (p : 𝕎 S))
+      →ₛₗ[Localization.awayNatCastMap p ((WittVector.frobenius : 𝕎 S →+* 𝕎 S) ^ r)]
+        (ι → Localization.Away (p : 𝕎 S)) :=
+  (wittMapGL S b).val.mulVecSemilinear _
+
+/-- The values of `x ↦ b σ(x)`. -/
+theorem wittFrobeniusMulVec_apply (r : ℕ) (b : GL ι (Localization.Away (p : 𝕎 k)))
+    (S : Type*) [CommRing S] [Algebra k S] (x : ι → Localization.Away (p : 𝕎 S)) :
+    wittFrobeniusMulVec r b S x = (wittMapGL S b).val *ᵥ
+      (Localization.awayNatCastMap p ((WittVector.frobenius : 𝕎 S →+* 𝕎 S) ^ r) ∘ x) :=
+  mulVecSemilinear_apply _ _ _
+
+/-- Over an algebra `S`, the map `x ↦ b σ(x)` is the semilinear map of the image of `b`. -/
+theorem wittFrobeniusMulVec_def (r : ℕ) (b : GL ι (Localization.Away (p : 𝕎 k)))
+    (S : Type*) [CommRing S] [Algebra k S] :
+    wittFrobeniusMulVec r b S = (wittMapGL S b).val.mulVecSemilinear
+      (Localization.awayNatCastMap p ((WittVector.frobenius : 𝕎 S →+* 𝕎 S) ^ r)) :=
+  (rfl)
+
+/-- Over `k` itself, the map `x ↦ b σ(x)` is the semilinear map of the matrix `b`. -/
+theorem wittFrobeniusMulVec_self (r : ℕ) (b : GL ι (Localization.Away (p : 𝕎 k))) :
+    wittFrobeniusMulVec r b k = b.val.mulVecSemilinear
+      (Localization.awayNatCastMap p ((WittVector.frobenius : 𝕎 k →+* 𝕎 k) ^ r)) := by
+  rw [wittFrobeniusMulVec, wittMapGL_self]
+
+/-- The map `x ↦ b σ(x)` over `T` only depends on the image of `b` over an intermediate algebra
+`S`. -/
+@[simp]
+theorem wittFrobeniusMulVec_wittMapGL {S : Type*} [CommRing S] [Algebra k S] (r : ℕ)
+    (b : GL ι (Localization.Away (p : 𝕎 k))) (T : Type*) [CommRing T] [Algebra k T] [Algebra S T]
+    [IsScalarTower k S T] :
+    wittFrobeniusMulVec r (wittMapGL S b) T = wittFrobeniusMulVec r b T := by
+  rw [wittFrobeniusMulVec_def, wittMapGL_wittMapGL, ← wittFrobeniusMulVec_def]
+
+/-- The map `x ↦ b σ(x)` is natural in the `k`-algebra. -/
+theorem compLeft_wittFrobeniusMulVec {S T : Type*} [CommRing S] [CommRing T] [Algebra k S]
+    [Algebra k T] (f : S →ₐ[k] T) (r : ℕ) (b : GL ι (Localization.Away (p : 𝕎 k)))
+    (x : ι → Localization.Away (p : 𝕎 S)) :
+    (Localization.awayNatCastMap p (WittVector.map (f : S →+* T))).compLeft ι
+        (wittFrobeniusMulVec r b S x) =
+      wittFrobeniusMulVec r b T
+        ((Localization.awayNatCastMap p (WittVector.map (f : S →+* T))).compLeft ι x) := by
+  rw [wittFrobeniusMulVec_apply, wittFrobeniusMulVec_apply, compLeft_wittMapGL_mulVec]
+  exact congrArg _ (funext fun i ↦ WittVector.awayNatCastMap_map_frobenius_pow _ r (x i))
+
+/-- The lattice `bσ(Λ')` is contained in `Λ` exactly when `x ↦ b σ(x)` maps `Λ'` to `Λ`. -/
+theorem wittFrobeniusTwist_le_iff [FaithfulSMul (𝕎 k) (Localization.Away (p : 𝕎 k))] {r : ℕ}
+    {b : GL ι (Localization.Away (p : 𝕎 k))}
+    {Λ Λ' : ProjectiveLattice (𝕎 k) (Localization.Away (p : 𝕎 k))
+      (ι → Localization.Away (p : 𝕎 k))} :
+    wittFrobeniusTwist r b Λ' ≤ Λ ↔ ∀ x ∈ Λ', wittFrobeniusMulVec r b k x ∈ Λ := by
+  rw [← toSubmodule_le_toSubmodule, wittFrobeniusTwist, toSubmodule_GL_smul,
+    Submodule.map_le_iff_le_comap, toSubmodule_awayNatCastBaseChange_le_iff]
+  have h (x : ι → Localization.Away (p : 𝕎 k)) :
+      (Localization.awayNatCastMap p ((WittVector.frobenius : 𝕎 k →+* 𝕎 k) ^ r)).compLeft ι x =
+        Localization.awayNatCastMap p ((WittVector.frobenius : 𝕎 k →+* 𝕎 k) ^ r) ∘ x :=
+    funext fun _ ↦ RingHom.compLeft_apply ..
+  simp only [wittFrobeniusMulVec_self, mulVecSemilinear_apply, Submodule.mem_comap, mem_toSubmodule,
+    LinearMap.restrictScalars_apply, mulVecLin_apply, h]
+
+/-- If `b σ(Λ') ≤ Λ` over `k`, then `x ↦ b σ(x)` maps the base change of `Λ'` to that of `Λ`. -/
+theorem wittFrobeniusMulVec_mem [FaithfulSMul (𝕎 k) (Localization.Away (p : 𝕎 k))] {r : ℕ}
+    {b : GL ι (Localization.Away (p : 𝕎 k))}
+    {Λ Λ' : ProjectiveLattice (𝕎 k) (Localization.Away (p : 𝕎 k))
+      (ι → Localization.Away (p : 𝕎 k))} (hb : wittFrobeniusTwist r b Λ' ≤ Λ)
+    {S : Type*} [CommRing S] [Algebra k S] [FaithfulSMul (𝕎 S) (Localization.Away (p : 𝕎 S))]
+    {x : ι → Localization.Away (p : 𝕎 S)}
+    (hx : x ∈ Λ'.awayNatCastBaseChange (WittVector.map (algebraMap k S))) :
+    wittFrobeniusMulVec r b S x ∈ Λ.awayNatCastBaseChange (WittVector.map (algebraMap k S)) := by
+  have h := awayNatCastBaseChange_mono (WittVector.map (algebraMap k S)) hb
+  rw [awayNatCastBaseChange_wittFrobeniusTwist, wittFrobeniusTwist_le_iff, ← wittMapGL_def] at h
+  rw [← wittFrobeniusMulVec_wittMapGL (S := S)]
+  exact h x hx
+
 variable {n r : ℕ} {b : GL (Fin n) (Localization.Away (p : WittVector p k))} {μ : Fin n → ℤ}
   {S T : (CommAlgCat.isPerfectFpAlgebra.{w} (R := k) p).FullSubcategory}
 
@@ -576,9 +668,7 @@ lattice over a perfect field lies in `X_{≤μ}(b)` can be tested over any perfe
 theorem isFieldwiseEmbedding_wittBoundedSphericalLocus_ι
     (b : GL (Fin n) (Localization.Away (p : 𝕎 k))) (μ : Fin n → ℤ) :
     IsFieldwiseEmbedding (wittBoundedSphericalLocus.{w, u} r b μ).ι :=
-  isFieldwiseEmbedding_ι_of_exists_ideal fun Λ ↦ by
-    obtain ⟨I, hI⟩ := exists_ideal_map_mem_wittBoundedSphericalLocus_iff r b μ Λ
-    exact ⟨I, ⊤, fun φ ↦ by rw [hI φ, Ideal.map_top, and_iff_left rfl]⟩
+  isFieldwiseEmbedding_wittRelativePositionLELocus_ι _ _ _
 
 /-- The inclusion of `X_μ(b)` into the lattice functor is a fieldwise embedding: whether a lattice
 over a perfect field lies in `X_μ(b)` can be tested over any perfect extension field. -/

@@ -7,12 +7,16 @@ module
 
 public import Mathlib.LinearAlgebra.Projectivization.Basic
 public import Mathlib.RingTheory.LocalRing.ResidueField.Basic
+public import Mathlib.RingTheory.Length
+import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 import Mathlib.RingTheory.SimpleModule.Rank
 import TauCeti.Algebra.Module.Submodule.Quotient.Ioo
 import TauCeti.LinearAlgebra.Dimension.ProperSubspace
 import TauCeti.LinearAlgebra.TensorProduct.Quotient
+import TauCeti.Order.Height
 import TauCeti.Order.Hom.Set
 import TauCeti.Order.Interval.Set.OrdConnected
+import TauCeti.RingTheory.Length
 
 /-!
 # Submodules between `𝔪 L` and `L` over a local ring
@@ -40,6 +44,9 @@ neighbours of the class of `L` in the tree of lattice classes.
 
 ## Main results
 
+* `IsChain.finite_and_ncard_inter_Ioc_maximalIdeal_smul_le_finrank_residueField`:
+  a chain of submodules meets `(𝔪 L, L]` in a finite set of size at most the dimension of
+  `κ ⊗[R] L`, if that dimension is finite.
 * `LinearEquiv.iccOrderIsoResidueSubmodule_map`: a linear equivalence taking `L` to `L'` transports
   the subspaces of the residue space by its induced equivalence on reductions.
 * `Submodule.maximalIdeal_smul_le_of_covBy`: if `N ⋖ L`, then `𝔪 L ≤ N`.
@@ -47,6 +54,12 @@ neighbours of the class of `L` in the tree of lattice classes.
   `𝔪 L`, then `N = M + 𝔪 L`.
 * `Submodule.maximalIdeal_smul_covBy_iff_finrank_eq_one`: a submodule `N` between `𝔪 L` and `L`
   covers `𝔪 L` exactly when its subspace is a line.
+* `Submodule.length_quotient_eq_length_residue_quotient`: for `𝔪 L ≤ N ≤ L`, the length of
+  `L ⧸ N` is the colength of the corresponding residue subspace.
+* `Submodule.length_quotient_maximalIdeal_smul_eq_length_residue`: for `𝔪 L ≤ N ≤ L`, the length
+  of `N ⧸ 𝔪 L` is the length of the corresponding residue subspace.
+* `Submodule.range_baseChange_le_iccOrderIsoResidueSubmodule_iff`: a linear map to `L` has image in
+  `N` exactly when the residue subspace of `N` contains the range of its reduction.
 * `Submodule.maximalIdeal_smul_covBy_and_covBy_iff`: if `κ ⊗[R] L` is a plane, then
   `𝔪 L ⋖ N ⋖ L` means `𝔪 L < N < L`.
 -/
@@ -132,6 +145,107 @@ theorem iccOrderIsoResidueSubmodule_left (L : Submodule R V)
 theorem iccOrderIsoResidueSubmodule_right (L : Submodule R V)
     (h : L ∈ Set.Icc (maximalIdeal R • L) L) : iccOrderIsoResidueSubmodule L ⟨L, h⟩ = ⊤ :=
   (iccOrderIsoResidueSubmodule L).map_top' (fun N ↦ N.property.2) fun _ ↦ le_top
+
+/-- For `𝔪 L ≤ N ≤ L`, the submodule `N` of `L` is the preimage of its residue subspace under
+`x ↦ 1 ⊗ x`. -/
+private theorem comap_subtype_eq_comap_mk {L : Submodule R V}
+    (N : Set.Icc (maximalIdeal R • L) L) :
+    N.val.comap L.subtype = ((iccOrderIsoResidueSubmodule L N).restrictScalars R).comap
+      (TensorProduct.mk R (ResidueField R) L 1) := by
+  ext x
+  simp only [mem_comap, subtype_apply, restrictScalars_mem, TensorProduct.mk_apply,
+    one_tmul_mem_iccOrderIsoResidueSubmodule_iff]
+
+/-- For `𝔪 L ≤ N ≤ L`, the length of `L ⧸ N` over the local ring is the length of the
+quotient of the reduction of `L` by the subspace corresponding to `N` over the residue field. -/
+theorem length_quotient_eq_length_residue_quotient {L : Submodule R V}
+    (N : Set.Icc (maximalIdeal R • L) L) :
+    Module.length R (L ⧸ N.val.comap L.subtype) =
+      Module.length (ResidueField R)
+        ((ResidueField R ⊗[R] L) ⧸ iccOrderIsoResidueSubmodule L N) := by
+  rw [comap_subtype_eq_comap_mk, LinearMap.length_quotient_comap_of_surjective _
+      (TensorProduct.mk_surjective R L (ResidueField R) residue_surjective),
+    (Submodule.Quotient.restrictScalarsEquiv R _).length_eq]
+  exact Module.length_eq_of_surjective residue_surjective
+
+/-- For `𝔪 L ≤ N ≤ L`, a linear map to `L` has image in `N` exactly when its reduction has image
+in the residue subspace of `N`. -/
+theorem range_baseChange_le_iccOrderIsoResidueSubmodule_iff {M : Type*} [AddCommGroup M]
+    [Module R M] {L : Submodule R V} (f : M →ₗ[R] L)
+    (N : Set.Icc (maximalIdeal R • L) L) :
+    LinearMap.range (f.baseChange (ResidueField R)) ≤ iccOrderIsoResidueSubmodule L N ↔
+      LinearMap.range (L.subtype ∘ₗ f) ≤ N.val := by
+  rw [LinearMap.range_baseChange, baseChange_le_iff_le_comap, ← comap_subtype_eq_comap_mk,
+    LinearMap.range_comp, map_le_iff_le_comap]
+
+/-- For `𝔪 L ≤ N ≤ L`, the length of `N ⧸ 𝔪 L` over the local ring is the length of the residue
+subspace of `N` over the residue field. -/
+theorem length_quotient_maximalIdeal_smul_eq_length_residue {L : Submodule R V}
+    (N : Set.Icc (maximalIdeal R • L) L) :
+    Module.length R (N.val ⧸ (maximalIdeal R • L).comap N.val.subtype) =
+      Module.length (ResidueField R) (iccOrderIsoResidueSubmodule L N) := by
+  let π := TensorProduct.mk R (ResidueField R) L 1
+  have hrange : LinearMap.range (π ∘ₗ inclusion N.property.2) =
+      (iccOrderIsoResidueSubmodule L N).restrictScalars R := by
+    rw [LinearMap.range_comp, range_inclusion, comap_subtype_eq_comap_mk]
+    exact map_comap_eq_of_surjective
+      (TensorProduct.mk_surjective R L (ResidueField R) residue_surjective) _
+  have hker : (maximalIdeal R • L).comap L.subtype = LinearMap.ker π := by
+    have h := comap_subtype_eq_comap_mk (L := L) ⟨maximalIdeal R • L, le_rfl, smul_le_right⟩
+    rwa [iccOrderIsoResidueSubmodule_left, restrictScalars_bot, comap_bot] at h
+  have hlen : Module.length R (N.val ⧸ LinearMap.ker (π ∘ₗ inclusion N.property.2)) =
+      Module.length R (LinearMap.range (π ∘ₗ inclusion N.property.2)) :=
+    (LinearMap.quotKerEquivRange _).length_eq
+  rw [hrange, LinearMap.ker_comp, ← hker, ← comap_comp, subtype_comp_inclusion] at hlen
+  rw [hlen, ← Module.length_eq_of_surjective (S := R) (R := ResidueField R)
+    (M := iccOrderIsoResidueSubmodule L N) residue_surjective]
+  exact LinearEquiv.length_eq
+    (((iccOrderIsoResidueSubmodule L N).restrictScalarsEquiv R (ResidueField R) _).restrictScalars
+      R)
+
+/-- For a chain `C` of submodules over a local ring and a submodule `L` with finite-dimensional
+reduction, the members in `(maximalIdeal R • L, L]` form a finite set of size at most the
+residue dimension. The size is positive if the dimension is positive and `L` belongs to `C`. -/
+theorem _root_.IsChain.finite_and_ncard_inter_Ioc_maximalIdeal_smul_le_finrank_residueField
+    {C : Set (Submodule R V)} (hC : IsChain (· ≤ ·) C) (L : Submodule R V)
+    [FiniteDimensional (ResidueField R) (ResidueField R ⊗[R] L)] :
+    (C ∩ Set.Ioc (maximalIdeal R • L) L).Finite ∧
+      (C ∩ Set.Ioc (maximalIdeal R • L) L).ncard ≤
+        finrank (ResidueField R) (ResidueField R ⊗[R] L) ∧
+      (L ∈ C → 0 < finrank (ResidueField R) (ResidueField R ⊗[R] L) →
+        0 < (C ∩ Set.Ioc (maximalIdeal R • L) L).ncard) := by
+  -- One dimension map gives both counting assertions and the endpoint comparison.
+  let S := C ∩ Set.Ioc (maximalIdeal R • L) L
+  let e := iccOrderIsoResidueSubmodule L
+  let j : S ↪o Set.Icc (maximalIdeal R • L) L :=
+    Subtype.orderEmbedding fun _ h ↦ Set.Ioc_subset_Icc_self h.2
+  let f (N : S) := finrank (ResidueField R) (e (j N))
+  have hle : maximalIdeal R • L ≤ L := smul_le_right
+  have hleft : e ⟨maximalIdeal R • L, le_rfl, hle⟩ = ⊥ := iccOrderIsoResidueSubmodule_left L _
+  have hmaps : Set.MapsTo f Set.univ
+      (Set.Ioc 0 (finrank (ResidueField R) (ResidueField R ⊗[R] L))) := by
+    intro N _
+    refine ⟨?_, Submodule.finrank_le _⟩
+    rw [← finrank_bot (ResidueField R) (ResidueField R ⊗[R] L), ← hleft]
+    have hlt : (⟨maximalIdeal R • L, le_rfl, hle⟩ : Set.Icc (maximalIdeal R • L) L) < j N :=
+      N.property.2.1
+    exact Submodule.finrank_strictMono (e.strictMono hlt)
+  have hmono : StrictMono f := Submodule.finrank_strictMono.comp (e.strictMono.comp j.strictMono)
+  have hs : IsChain (· ≤ ·) S := hC.mono Set.inter_subset_left
+  have hcard : S.encard ≤ finrank (ResidueField R) (ResidueField R ⊗[R] L) := by
+    have h := (Set.encard_le_chainHeight_of_isChain Set.univ Set.univ subset_rfl
+      (isChain_coe_univ_iff.mpr hs)).trans <|
+      Set.chainHeight_le_card_of_strictMonoOn
+        (s := Finset.Ioc 0 (finrank (ResidueField R) (ResidueField R ⊗[R] L))) Set.univ f
+        (hmono.strictMonoOn _) (by simpa only [Finset.coe_Ioc] using hmaps)
+    rwa [Set.encard_univ, Nat.card_Ioc, Nat.sub_zero] at h
+  obtain ⟨hfinite, hncard⟩ := Set.encard_le_coe_iff_finite_ncard_le.mp hcard
+  refine ⟨hfinite, hncard, fun hL hn ↦ (Set.ncard_pos hfinite).mpr ⟨L, hL, ?_, le_rfl⟩⟩
+  have := Module.nontrivial_of_finrank_pos hn
+  have h : e ⟨maximalIdeal R • L, le_rfl, hle⟩ < e ⟨L, hle, le_rfl⟩ := by
+    rw [hleft, iccOrderIsoResidueSubmodule_right]
+    exact bot_lt_top
+  exact e.lt_iff_lt.mp h
 
 /-- The submodules strictly between `𝔪 L` and `L` are the proper nonzero subspaces of the residue
 space `κ ⊗[R] L ≅ L ⧸ 𝔪 L`. -/

@@ -8,7 +8,7 @@ module
 public import TauCeti.Algebra.AlgebraicGroup.Reductive.Over
 public import TauCeti.Algebra.AlgebraicGroup.Reductive.RootSpace
 public import Mathlib.Algebra.Lie.Sl2
-import TauCeti.Algebra.AlgebraicGroup.SplitTorus.Tangent
+import TauCeti.Algebra.AlgebraicGroup.Reductive.Lie.KillingForm
 import TauCeti.Algebra.AlgebraicGroup.Tangent.RootSpace.BaseChange
 import TauCeti.Algebra.AlgebraicGroup.Tangent.RootSpace.Differential
 import TauCeti.Algebra.Lie.AdjointAction.Basic
@@ -44,6 +44,8 @@ as `α + β` is a weight.
   is the raising element of an `sl₂`-triple of weight vectors.
 * `TauCeti.SplitMaximalTorus.lie_ne_zero_of_mem_adjointWeightSpace`: `⁅x, z⁆ ≠ 0` for nonzero root
   vectors `x` and `z` of roots `α` and `β` such that `α + β` is a weight.
+* `TauCeti.SplitMaximalTorus.adjointWeightSpace_add_le`: a Lie subalgebra which contains the
+  weight spaces of two weights `α` and `β` with `α + β ≠ 0` contains the weight space of `α + β`.
 
 ## References
 
@@ -73,49 +75,19 @@ theorem exists_mem_adjointWeightSpace_neg_lie_ne_zero
     (hx₀ : x ≠ 0) :
     ∃ y ∈ Derivation.adjointWeightSpace T.coordinateMap.hom (Multiplicative.ofAdd (-α)),
       ⁅x, y⁆ ≠ 0 := by
-  have := hH.hasCentralRadical_dual_cotangentSpace
   let κ := killingForm k (Dual k (Bialgebra.CotangentSpace k H))
-  -- The tangent vector `t i` of `T` acts on the weight space of `χ` by the `i`-th exponent of `χ`.
-  let t (i : ULift.{u} (Fin r)) : Dual k (Bialgebra.CotangentSpace k H) :=
-    Derivation.cotangentDualLieEquiv.symm (derivationComp (B := k) T.coordinateMap.hom
-      (SplitTorus.tangentBasis (R := k) (B := k) i))
-  have ht (i) {χ : ULift.{u} (Fin r) →₀ ℤ} {z : Dual k (Bialgebra.CotangentSpace k H)}
-      (hz : z ∈ Derivation.adjointWeightSpace T.coordinateMap.hom (Multiplicative.ofAdd χ)) :
-      ⁅t i, z⁆ = (χ i : k) • z := by
-    rw [Derivation.lie_cotangentDualLieEquiv_symm_derivationComp_of_mem_adjointWeightSpace _ hz]
-    exact congrArg (· • z) (SplitTorus.algEquivSelf_tangentBasis_single i (Multiplicative.ofAdd χ))
-  obtain ⟨i, hi⟩ := DFunLike.ne_iff.mp hα
-  have hi' : (α i : k) ≠ 0 := Int.cast_ne_zero.mpr hi
-  -- A root vector is not central, so it is not in the radical of the Killing form.
-  have hxκ : x ∉ LieIdeal.killingCompl k (Dual k (Bialgebra.CotangentSpace k H)) ⊤ := by
-    rw [killingCompl_top_eq_center]
-    exact fun h ↦ smul_ne_zero hi' hx₀
-      ((ht i hx).symm.trans ((LieModule.mem_maxTrivSubmodule _ _ _ x).mp h _))
-  obtain ⟨β, y, hy, hyx⟩ : ∃ β : ULift.{u} (Fin r) →₀ ℤ, ∃ y ∈
-      Derivation.adjointWeightSpace T.coordinateMap.hom (Multiplicative.ofAdd β), κ y x ≠ 0 := by
+  have hα' : ¬IsOfFinAddOrder α := not_isOfFinAddOrder_of_isAddTorsionFree hα
+  obtain ⟨⟨y, hy⟩, hxy⟩ : ∃ y : Derivation.adjointWeightSpace T.coordinateMap.hom
+      (Multiplicative.ofAdd (-α)), κ x y ≠ 0 := by
     by_contra! h
-    refine hxκ ((LieIdeal.mem_killingCompl _ _ _).mpr fun z _ ↦ ?_)
-    have hz : z ∈ ⨆ β, Derivation.adjointWeightSpace T.coordinateMap.hom β := by
-      -- `isInternal_adjointWeightSpace` is stated with classical decidable equality of characters.
-      let _ := Classical.decEq (SplitTorus.characterGroup (ULift.{u} (Fin r)))
-      rw [(Derivation.isInternal_adjointWeightSpace T.coordinateMap.hom).submodule_iSup_eq_top]
-      exact Submodule.mem_top
-    exact (iSup_le fun β y hy ↦ h (Multiplicative.toAdd β) y hy :
-      (⨆ β, Derivation.adjointWeightSpace T.coordinateMap.hom β) ≤ LinearMap.ker (κ.flip x)) hz
-  -- By invariance under `T`, the two weights are opposite.
-  obtain rfl : β = -α := by
-    refine eq_neg_of_add_eq_zero_left (Finsupp.ext fun j ↦ ?_)
-    have h : κ ⁅y, t j⁆ x = κ y ⁅t j, x⁆ := LieModule.traceForm_apply_lie_apply _ _ _ y (t j) x
-    rw [← lie_skew, ht j hy, ht j hx] at h
-    simp only [map_neg, map_smul, LinearMap.neg_apply, LinearMap.smul_apply, smul_eq_mul] at h
-    have hmul : ((β j + α j : ℤ) : k) * κ y x = 0 := by
-      push_cast
-      linear_combination -h
-    have h' := (mul_eq_zero.mp hmul).resolve_right hyx
-    exact_mod_cast h'
-  refine ⟨y, hy, fun h ↦ smul_ne_zero hi' hyx ?_⟩
-  have h' : κ ⁅t i, x⁆ y = κ (t i) ⁅x, y⁆ := LieModule.traceForm_apply_lie_apply _ _ _ (t i) x y
-  rwa [ht i hx, h, map_zero, map_smul, LinearMap.smul_apply, LieModule.traceForm_comm] at h'
+    exact hx₀ (congrArg Subtype.val (hH.separatingLeft_domRestrict₁₂_killingForm
+      (A := ULift.{u} (Fin r) →₀ ℤ) T.coordinateMap.hom hα' ⟨x, hx⟩ h))
+  -- Some vector `t` of `Lie G` acts on the weight space of `α` as the identity.
+  obtain ⟨c, t, hc, ht⟩ := Derivation.exists_apply_eq_and_forall_lie_eq_apply_smul
+    (A := ULift.{u} (Fin r) →₀ ℤ) T.coordinateMap.hom hα' 1
+  refine ⟨y, hy, fun h ↦ hxy ?_⟩
+  have h' : κ ⁅t, x⁆ y = κ t ⁅x, y⁆ := LieModule.traceForm_apply_lie_apply _ _ _ t x y
+  rwa [ht α x hx, hc, one_smul, h, map_zero] at h'
 
 /-- **The negative of a root of a reductive group is a root**, for a split maximal torus over a
 field of characteristic zero. -/
@@ -247,5 +219,36 @@ theorem lie_ne_zero_of_mem_adjointWeightSpace
   refine hv₀ (Submodule.disjoint_def.mp
     (t.symm.isCompl_range_ad_e_ker_ad_f (K := k)).disjoint _ ⟨w, LieAlgebra.ad_apply ..⟩ ?_)
   rw [LinearMap.mem_ker, LieAlgebra.ad_apply, ← ha, lie_smul, hxz, smul_zero]
+
+/-- **The weight space of a nonzero sum of two weights is generated by the two weight spaces.** Let
+`α` and `β` be weights of a split maximal torus on the Lie algebra of a reductive group over a field
+of characteristic zero, with `α + β ≠ 0`. A Lie subalgebra which contains the weight spaces of `α`
+and `β` contains the weight space of `α + β`. -/
+theorem adjointWeightSpace_add_le
+    (hH : reductiveCommHopfAlgProperty k (FiniteTypeCommHopfAlgCat.of k H))
+    (T : SplitMaximalTorus k H r) {α β : ULift.{u} (Fin r) →₀ ℤ} (hαβ : α + β ≠ 0)
+    (hα : Derivation.adjointWeightSpace T.coordinateMap.hom (Multiplicative.ofAdd α) ≠ ⊥)
+    (hβ : Derivation.adjointWeightSpace T.coordinateMap.hom (Multiplicative.ofAdd β) ≠ ⊥)
+    {S : LieSubalgebra k (Dual k (Bialgebra.CotangentSpace k H))}
+    (hαS : Derivation.adjointWeightSpace T.coordinateMap.hom (Multiplicative.ofAdd α) ≤
+      S.toSubmodule)
+    (hβS : Derivation.adjointWeightSpace T.coordinateMap.hom (Multiplicative.ofAdd β) ≤
+      S.toSubmodule) :
+    Derivation.adjointWeightSpace T.coordinateMap.hom (Multiplicative.ofAdd (α + β)) ≤
+      S.toSubmodule := by
+  rcases eq_or_ne α 0 with rfl | hα₀
+  · rwa [zero_add]
+  rcases eq_or_ne β 0 with rfl | hβ₀
+  · rwa [add_zero]
+  intro z hz
+  rcases eq_or_ne z 0 with rfl | hz₀
+  · exact zero_mem _
+  obtain ⟨u, hu, hu₀⟩ := Submodule.exists_mem_ne_zero_of_ne_bot hα
+  obtain ⟨v, hv, hv₀⟩ := Submodule.exists_mem_ne_zero_of_ne_bot hβ
+  obtain ⟨c, rfl⟩ := T.exists_smul_eq_of_mem_adjointWeightSpace hH hαβ
+    (Derivation.lie_mem_adjointWeightSpace_ofAdd (A := ULift.{u} (Fin r) →₀ ℤ) rfl hu hv)
+    (T.lie_ne_zero_of_mem_adjointWeightSpace hH hα₀ hβ₀
+      ((Submodule.ne_bot_iff _).mpr ⟨z, hz, hz₀⟩) hu hu₀ hv hv₀) hz
+  exact S.smul_mem c (S.lie_mem (hαS hu) (hβS hv))
 
 end TauCeti.SplitMaximalTorus

@@ -46,6 +46,10 @@ is Kähler (`TauCeti.isKahlerMetric_iff_of_finrank_le_one`).
   the Kähler two-form `TauCeti.SmoothAlmostComplexStructure.kahlerTwoForm` for the metric `g`.
 * `Bundle.ContMDiffRiemannianMetric.val_fundamentalForm_eq_iff`: a rough two-form `ψ` is the
   fundamental form exactly when `ψ_x(v) = g(i v₀, v₁)`.
+* `Bundle.ContMDiffRiemannianMetric.fundamentalForm_eq_smul_of_inner_eq_smul`: the fundamental form
+  of a constant multiple of a metric is that multiple of its fundamental form.
+* `Bundle.ContMDiffRiemannianMetric.fundamentalForm_eq_of_inner_eq`: if `g(v, w) = σ(v, i w)` for
+  a smooth two-form `σ`, then `σ` is the fundamental form.
 * `Bundle.ContMDiffRiemannianMetric.mpullback_fundamentalForm`: the fundamental form is natural
   under holomorphic maps preserving the metrics.
 * `Bundle.ContMDiffRiemannianMetric.compatible_fundamentalForm`: the fundamental form of a
@@ -161,6 +165,18 @@ theorem eval₂_fundamentalForm (x : M) (v w : TangentSpace 𝓘(ℝ, E) x) :
     (g.fundamentalForm hg).eval₂ x v w = g.inner x (ofComplexManifold E M x v) w := by
   rw [SmoothBundleForm.eval₂_apply, fundamentalForm_apply_two]
 
+variable {g} in
+/-- Multiplying a Hermitian metric by a constant multiplies its fundamental form by the same
+constant. -/
+theorem fundamentalForm_eq_smul_of_inner_eq_smul
+    {g' : ContMDiffRiemannianMetric 𝓘(ℝ, E) ∞ E (fun x : M ↦ TangentSpace 𝓘(ℝ, E) x)}
+    (hg' : ∀ x (v w : E), g'.inner x (Complex.I • v) (Complex.I • w) = g'.inner x v w)
+    {c : ℝ} (h : ∀ x, g'.inner x = c • g.inner x) :
+    g'.fundamentalForm hg' = c • g.fundamentalForm hg := by
+  refine SmoothBundleForm.ext_eval₂ fun x v w ↦ ?_
+  rw [SmoothForm.eval₂_smul, eval₂_fundamentalForm, eval₂_fundamentalForm, h, _root_.smul_apply,
+    _root_.smul_apply]
+
 section Pullback
 
 variable {F : Type*} [NormedAddCommGroup F] [NormedSpace ℂ F] [FiniteDimensional ℂ F]
@@ -191,6 +207,16 @@ theorem inner_eq_eval₂_fundamentalForm (x : M) (v w : TangentSpace 𝓘(ℝ, E
   have hJ := g.inner_ofComplexManifold_apply hg
   rw [g.fundamentalForm_eq_kahlerTwoForm hg hJ]
   exact inner_eq_eval₂_kahlerTwoForm hJ x v w
+
+/-- A Hermitian metric with `g(v, w) = σ(v, J w)` for a smooth two-form `σ` has fundamental form
+`σ`. -/
+theorem fundamentalForm_eq_of_inner_eq {σ : SmoothTwoForm 𝓘(ℝ, E) M}
+    (hσ : ∀ x (v w : TangentSpace 𝓘(ℝ, E) x),
+      g.inner x v w = σ.eval₂ x v (ofComplexManifold E M x w)) :
+    g.fundamentalForm hg = σ :=
+  let : RiemannianBundle (fun x : M ↦ TangentSpace 𝓘(ℝ, E) x) := ⟨g.toRiemannianMetric⟩
+  (g.fundamentalForm_eq_kahlerTwoForm hg (g.inner_ofComplexManifold_apply hg)).trans
+    (kahlerTwoForm_eq_of_inner_eq hσ)
 
 /-- The fundamental form of a Hermitian metric is **compatible** with the complex structure: it is
 invariant under multiplication by `i`, and `ω(v, i v) = g(v, v)` is positive for `v ≠ 0`. -/
@@ -255,9 +281,7 @@ theorem isKahlerMetric_iff_exists_isKahler :
   have hg (x : M) : ∀ v w : E, g.inner x (Complex.I • v) (Complex.I • w) = g.inner x v w :=
     (g.forall_inner_ofComplexManifold_iff_forall_inner_I_smul x).1 (hJ x)
   -- The fundamental form of `g` is `σ`, hence closed.
-  have hσ' : g.fundamentalForm hg = σ :=
-    (g.fundamentalForm_eq_kahlerTwoForm hg hJ).trans (kahlerTwoForm_eq_of_inner_eq hgσ)
-  exact ⟨hg, hσ' ▸ hσ.isClosed⟩
+  exact ⟨hg, g.fundamentalForm_eq_of_inner_eq hg hgσ ▸ hσ.isClosed⟩
 
 /-- **Hermitian metrics on complex curves are Kähler.** On a complex manifold of complex dimension
 at most one, a metric is Kähler exactly when it is Hermitian: the fundamental form is a two-form

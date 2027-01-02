@@ -11,6 +11,8 @@ public import TauCeti.RepresentationTheory.Character.Twist
 public import TauCeti.RepresentationTheory.Continuous.ContinuousRep.Hom
 public import TauCeti.RepresentationTheory.LinHom.Basic
 public import TauCeti.Topology.Algebra.ContinuousMonoidHom.Basic
+import TauCeti.RepresentationTheory.Character.Twist.Equality
+import TauCeti.Topology.Algebra.Module.ModuleTopology.LinearMap
 
 /-!
 # Operations on jointly continuous representations
@@ -25,10 +27,10 @@ on Galois representations used throughout the arithmetic theory.
 Each operation is jointly continuous for the module topology on its carrier. For the tensor
 product, the pure tensors of finite generating families span `M ⊗[A] N`, and their orbits are
 continuous because every bilinear map out of a product of modules with their module topologies is
-continuous once one factor is finite. For the Hom representation, a finite dual basis of the
-finite projective module `M` writes every `f : M →ₗ[A] N` as `∑ j, φ j ⬝ f (b j)`, and the
-coefficients of `σ g ∘ f ∘ ρ g⁻¹` are continuous in `(g, f)`. For the twist, the scalar `χ g`
-depends continuously on `g`.
+continuous once one factor is finite. For the Hom representation with `M` finite projective,
+continuity into `M →ₗ[A] N` may be tested on each vector
+(`IsModuleTopology.continuous_linearMap_iff_forall_apply`), and `σ g (f (ρ g⁻¹ x))` is continuous
+in `(g, f)`. For the twist, the scalar `χ g` depends continuously on `g`.
 
 The comparisons between the operations hold for finite projective carriers: the evaluation
 isomorphism `M ≅ M^∨∨`, the isomorphism `M^∨ ⊗ N ≅ Hom_A(M, N)` (Mathlib's
@@ -392,6 +394,16 @@ theorem twist_apply_eq_smul (ρ : ContinuousRep Γ A M) (χ : Γ →ₜ* Aˣ) (g
     ρ.twist χ g = (χ g : A) • ρ g :=
   LinearMap.ext (twist_apply ρ χ g)
 
+/-- A twist of a continuous group representation on a faithful module determines the
+continuous character. -/
+theorem twist_injective {G : Type*} [Group G] [TopologicalSpace G] [FaithfulSMul A M]
+    (ρ : ContinuousRep G A M) : Function.Injective ρ.twist := by
+  intro χ ψ h
+  apply ContinuousMonoidHom.toMonoidHom_injective
+  apply ρ.toRepresentation.charTwist_left_injective
+  simpa only [toRepresentation_twist, ContinuousMonoidHom.coe_toMonoidHom] using
+    congrArg toRepresentation h
+
 /-- **Twisting by the trivial character changes nothing**: `M(1) = M`. -/
 @[simp]
 theorem twist_one (ρ : ContinuousRep Γ A M) : ρ.twist 1 = ρ :=
@@ -468,28 +480,11 @@ the module topology on `M →ₗ[A] N`. -/
 private theorem continuous_linHom_action (ρ : ContinuousRep Γ A M) (σ : ContinuousRep Γ A N) :
     Continuous fun p : Γ × (M →ₗ[A] N) =>
       ρ.toRepresentation.linHom σ.toRepresentation p.1 p.2 := by
-  -- A finite dual basis `x = ∑ j, φ j x • b j` writes `σ g ∘ f ∘ ρ g⁻¹` as
-  -- `∑ j, (φ j ∘ ρ g⁻¹) ⬝ σ g (f (b j))`.
-  obtain ⟨n, b, φ, hb⟩ := exists_sum_dual_smul_eq (R := A) (M := M)
-  have := IsModuleTopology.toContinuousAdd A (M →ₗ[A] N)
-  have := IsModuleTopology.toContinuousAdd A N
-  let : TopologicalSpace (Module.Dual A M) := moduleTopology A _
-  have : IsModuleTopology A (Module.Dual A M) := ⟨rfl⟩
-  -- The bilinear map `(ψ, y) ↦ ψ ⬝ y` is continuous since `Module.Dual A M` is finite.
-  have hsr : Continuous fun p : Module.Dual A M × N => LinearMap.smulRightₗ p.1 p.2 :=
-    IsModuleTopology.continuous_bilinear_of_finite_left _
-  have hev (j : Fin n) : Continuous fun f : M →ₗ[A] N => f (b j) :=
-    IsModuleTopology.continuous_of_linearMap (LinearMap.applyₗ (b j))
-  have h : Continuous fun p : Γ × (M →ₗ[A] N) =>
-      ∑ j, LinearMap.smulRightₗ (ρ.dual p.1 (φ j)) (σ p.1 (p.2 (b j))) := by
-    refine continuous_finsetSum _ fun j _ => ?_
-    have h1 : Continuous fun p : Γ × (M →ₗ[A] N) => ρ.dual p.1 (φ j) :=
-      (ρ.dual.continuous_orbit (φ j)).comp continuous_fst
-    have h2 : Continuous fun p : Γ × (M →ₗ[A] N) => σ p.1 (p.2 (b j)) :=
-      σ.continuous_action.comp (continuous_fst.prodMk ((hev j).comp continuous_snd))
-    exact hsr.comp (h1.prodMk h2)
-  refine h.congr fun p => LinearMap.ext fun x => ?_
-  simpa [map_sum] using congr(σ p.1 (p.2 $(hb (ρ p.1⁻¹ x))))
+  have hev : Continuous fun p : (M →ₗ[A] N) × M => p.1 p.2 :=
+    IsModuleTopology.continuous_bilinear_of_finite_right (LinearMap.id : (M →ₗ[A] N) →ₗ[A] _)
+  refine (IsModuleTopology.continuous_linearMap_iff_forall_apply _).2 fun x ↦ ?_
+  simpa [Function.comp_def] using σ.continuous_action.comp (continuous_fst.prodMk
+    (hev.comp (continuous_snd.prodMk ((ρ.continuous_orbit x).comp continuous_fst.inv))))
 
 /-- **The Hom representation** of two continuous representations, for a finite projective
 source: `Γ` acts on `Hom_A(M, N)` by `g • f = σ g ∘ f ∘ ρ g⁻¹` (Mathlib's

@@ -28,7 +28,8 @@ discrete topology on `G(L)` this is the coefficient group of the Galois cohomolo
 This file defines `TauCeti.GaloisPoints k A L`, a copy of `G(L)` with the discrete topology and the
 Galois action. It is a separate type because `L` may carry a topology of its own, for instance as
 an algebraic extension of a local field, and `G(L)` then has another topology. The action is
-continuous when `G` is of finite type and `L/k` is algebraic, and over a Galois extension its
+continuous when `G` is of finite type and `L/k` is algebraic. For algebraic `L/k` and arbitrary `G`
+the automorphisms carrying one given point to another form a closed set. Over a Galois extension its
 fixed points are the rational points `G(k)`.
 
 ## Main definitions
@@ -42,8 +43,12 @@ fixed points are the rational points `G(k)`.
 
 ## Main results
 
+* `TauCeti.GaloisPoints.isEmbedding_map_of_surjective`: the inclusion of a closed subgroup is a
+  topological embedding on points.
 * `TauCeti.GaloisPoints.mapValue_toAlgHom_mapValue_restrictNormalHom`: extension of scalars
   `G(L) → G(M)` is equivariant along the restriction `Gal(M/K) → Gal(L/K)`.
+* `TauCeti.GaloisPoints.isOpen_stabilizer_of_map`: for `L/k` algebraic, a point has open stabilizer
+  if its image under a homomorphism of finite type has one, for instance if the image is rational.
 * `TauCeti.GaloisPoints.mem_range_mapValue_iff`: Galois descent for points of `G(M)` along an
   embedding `L → M`.
 * `TauCeti.GaloisPoints.exists_eq_inv_mul_mapValue_of_tower`: a `1`-cocycle in `G(L)` is a
@@ -139,6 +144,15 @@ theorem smul_eq_self_iff {σ : L ≃ₐ[k] L} {x : GaloisPoints k A L} :
   rw [← ofConv_equiv_symm_smul]
   exact (WithConv.ofConv_injective.comp (equiv k A L).symm.injective).eq_iff.symm
 
+/-- The relation `b = g a σ(g)⁻¹` between points, in terms of the convolution group of points. -/
+theorem equiv_symm_mul_mul_mapValue_inv_eq_iff {σ : L ≃ₐ[k] L} {a b g : GaloisPoints k A L} :
+    (equiv k A L).symm g * (equiv k A L).symm a *
+        (AlgHom.mapValue (σ : L →ₐ[k] L) ((equiv k A L).symm g))⁻¹ = (equiv k A L).symm b ↔
+      b = g * a * (σ • g)⁻¹ := by
+  have h : AlgHom.mapValue (σ : L →ₐ[k] L) ((equiv k A L).symm g) =
+      (equiv k A L).symm (σ • g) := (equiv_symm_smul σ g).symm
+  rw [h, ← map_inv, ← map_mul, ← map_mul, EmbeddingLike.apply_eq_iff_eq, eq_comm]
+
 section Map
 
 variable {B : Type*} [Semiring B] [_root_.HopfAlgebra k B]
@@ -165,6 +179,13 @@ theorem equiv_symm_map_apply (φ : A →ₐc[k] B) (x : GaloisPoints k B L) (a :
   rw [map_equiv, MulEquiv.symm_apply_apply, MulEquiv.symm_apply_apply,
     BialgHom.mapDomain_apply_apply]
 
+/-- The map on points with the discrete topology is injective exactly when the map on the
+convolution groups of points is. -/
+theorem map_injective_iff {φ : A →ₐc[k] B} :
+    Function.Injective (map L φ) ↔ Function.Injective (BialgHom.mapDomain (A := L) φ) := by
+  rw [← EquivLike.injective_comp (equiv k B L), ← EquivLike.comp_injective _ (equiv k A L)]
+  exact iff_of_eq (congrArg _ (funext (map_equiv φ)))
+
 variable (k A L) in
 /-- The identity of an affine group is the identity on points. -/
 @[simp]
@@ -184,6 +205,30 @@ theorem map_smul (φ : A →ₐc[k] B) (σ : L ≃ₐ[k] L) (x : GaloisPoints k 
     map L φ (σ • x) = σ • map L φ x := by
   obtain ⟨x, rfl⟩ := (equiv k B L).surjective x
   rw [smul_equiv, map_equiv, map_equiv, smul_equiv, BialgHom.mapDomain_mapValue_apply]
+
+/-- A closed immersion of affine groups is injective on points. -/
+theorem map_injective_of_surjective {φ : A →ₐc[k] B} (hφ : Function.Surjective φ) :
+    Function.Injective (map L φ) :=
+  map_injective_iff.2 (φ.mapDomain_injective_of_surjective hφ)
+
+/-- An isomorphism of affine groups is bijective on points. -/
+theorem map_bijective_of_bijective {φ : A →ₐc[k] B} (hφ : Function.Bijective φ) :
+    Function.Bijective (map L φ) := by
+  have he : (BialgEquiv.ofBijective φ hφ).toBialgHom = φ :=
+    BialgHom.ext fun x ↦ congrFun (BialgEquiv.coe_ofBijective φ hφ) x
+  have hmap : Function.Bijective (BialgHom.mapDomain (A := L) φ) := by
+    rw [← he, ← funext (BialgEquiv.mapDomainMulEquiv_apply (A := L) _)]
+    exact MulEquiv.bijective _
+  have hcomp : map L φ ∘ equiv k B L = equiv k A L ∘ BialgHom.mapDomain φ := funext (map_equiv φ)
+  rw [← EquivLike.bijective_comp (equiv k B L), hcomp]
+  exact (equiv k A L).bijective.comp hmap
+
+/-- A closed immersion of affine groups is a topological embedding of the discrete groups of
+points. -/
+theorem isEmbedding_map_of_surjective {φ : A →ₐc[k] B} (hφ : Function.Surjective φ) :
+    Topology.IsEmbedding (map L φ) :=
+  (Topology.IsClosedEmbedding.of_continuous_injective_isClosedMap continuous_of_discreteTopology
+    (map_injective_of_surjective hφ) fun _ _ ↦ isClosed_discrete _).isEmbedding
 
 end Map
 
@@ -207,13 +252,18 @@ theorem mapValue_equiv (τ : L →ₐ[k] M) (x : WithConv (A →ₐ[k] L)) :
 
 variable {A}
 
+/-- The homomorphism `A → M` underlying the image of a point under extension of scalars is the
+composite of the one underlying the point with `L → M`. -/
+theorem equiv_symm_mapValue (τ : L →ₐ[k] M) (x : GaloisPoints k A L) :
+    (equiv k A M).symm (mapValue A τ x) = AlgHom.mapValue τ ((equiv k A L).symm x) := by
+  obtain ⟨x, rfl⟩ := (equiv k A L).surjective x
+  rw [mapValue_equiv, MulEquiv.symm_apply_apply, MulEquiv.symm_apply_apply]
+
 /-- The values of the image of a point under extension of scalars. -/
 @[simp]
 theorem equiv_symm_mapValue_apply (τ : L →ₐ[k] M) (x : GaloisPoints k A L) (a : A) :
     ((equiv k A M).symm (mapValue A τ x)).ofConv a = τ (((equiv k A L).symm x).ofConv a) := by
-  obtain ⟨x, rfl⟩ := (equiv k A L).surjective x
-  rw [mapValue_equiv, MulEquiv.symm_apply_apply, MulEquiv.symm_apply_apply, AlgHom.mapValue_apply,
-    ofConv_toConv, AlgHom.comp_apply]
+  rw [equiv_symm_mapValue, AlgHom.mapValue_apply, ofConv_toConv, AlgHom.comp_apply]
 
 variable (k A L) in
 /-- Extension of scalars along the identity is the identity. -/
@@ -248,6 +298,14 @@ theorem mapValue_smul {τ : L →ₐ[k] M} {σ : L ≃ₐ[k] L} {g : M ≃ₐ[k]
     mapValue A τ (σ • x) = g • mapValue A τ x := by
   ext a
   simp [h]
+
+/-- If `τ` intertwines the automorphisms `σ` of `L` and `g` of `M`, extension of scalars along `τ`
+carries the `σ`-twisted conjugate `y x σ(y)⁻¹` to the `g`-twisted conjugate. -/
+theorem mapValue_mul_mul_smul_inv {τ : L →ₐ[k] M} {σ : L ≃ₐ[k] L} {g : M ≃ₐ[k] M}
+    (h : ∀ x, τ (σ x) = g (τ x)) (y x : GaloisPoints k A L) :
+    mapValue A τ (y * x * (σ • y)⁻¹) =
+      mapValue A τ y * mapValue A τ x * (g • mapValue A τ y)⁻¹ := by
+  rw [map_mul, map_mul, map_inv, mapValue_smul h]
 
 /-- Extension of scalars along an automorphism is the Galois action. -/
 @[simp]
@@ -368,6 +426,47 @@ instance [Algebra.FiniteType k A] [Algebra.IsIntegral k L] :
   convert AlgHom.stabilizer_isOpen_of_finiteType ((equiv k A L).symm x).ofConv
     fun a ↦ Algebra.IsIntegral.isIntegral _ using 1
   exact Set.ext fun _ ↦ smul_eq_self_iff
+
+/-- For an algebraic extension `L/k`, the automorphisms carrying a point `x` of `G(L)` to a point
+`y` form a closed set. In contrast to the continuity of the action, this does not need `G` to be of
+finite type. -/
+theorem isClosed_setOfPred_smul_eq [Algebra.IsIntegral k L] (x y : GaloisPoints k A L) :
+    IsClosed {σ : L ≃ₐ[k] L | σ • x = y} := by
+  have h : {σ : L ≃ₐ[k] L | σ • x = y} = ⋂ a : A,
+      {σ | σ (((equiv k A L).symm x).ofConv a) = ((equiv k A L).symm y).ofConv a} := by
+    ext σ
+    simp [GaloisPoints.ext_iff]
+  rw [h]
+  exact isClosed_iInter fun a ↦
+    (Algebra.IsIntegral.isIntegral (R := k) _).isLocallyConstant_apply.isClosed_fiber _
+
+/-- Let `G → G'` be a homomorphism of finite type of affine groups and `L/k` an algebraic extension.
+A point of `G(L)` has open stabilizer if its image in `G'(L)` has one, for instance if the image is
+rational: its coordinates are generated over those of the image by finitely many elements of `L`.
+The groups themselves need not be of finite type. -/
+theorem isOpen_stabilizer_of_map {A B : Type*} [CommRing A] [_root_.HopfAlgebra k A]
+    [CommRing B] [_root_.HopfAlgebra k B] [Algebra.IsIntegral k L] {φ : A →ₐc[k] B}
+    (hφ : (φ : A →ₐ[k] B).FiniteType) {g : GaloisPoints k B L}
+    (hg : IsOpen (MulAction.stabilizer (L ≃ₐ[k] L) (map L φ g) : Set (L ≃ₐ[k] L))) :
+    IsOpen (MulAction.stabilizer (L ≃ₐ[k] L) g : Set (L ≃ₐ[k] L)) := by
+  let _ := (φ : A →ₐ[k] B).toAlgebra
+  obtain ⟨s, hs⟩ := (show Algebra.FiniteType A B from hφ).out
+  let y := ((equiv k B L).symm g).ofConv
+  refine Subgroup.isOpen_mono (H₁ := MulAction.stabilizer (L ≃ₐ[k] L) (map L φ g) ⊓
+    ⨅ b : s, MulAction.stabilizer (L ≃ₐ[k] L) (y b)) (fun σ ⟨hσg, hσ⟩ ↦ ?_) ?_
+  · refine MulAction.mem_stabilizer_iff.2 (ext fun b ↦ (equiv_symm_smul_apply σ g b).trans ?_)
+    have hb : b ∈ Algebra.adjoin A (s : Set B) := hs ▸ Algebra.mem_top
+    change σ (y b) = y b
+    induction hb using Algebra.adjoin_induction with
+    | mem b hb => exact MulAction.mem_stabilizer_iff.1 (Subgroup.mem_iInf.1 hσ ⟨b, hb⟩)
+    | algebraMap a =>
+      have ha := equiv_symm_smul_apply σ (map L φ g) a
+      rw [MulAction.mem_stabilizer_iff.1 hσg, equiv_symm_map_apply] at ha
+      exact ha.symm
+    | add b c _ _ hb hc => rw [map_add, map_add, hb, hc]
+    | mul b c _ _ hb hc => rw [map_mul, map_mul, hb, hc]
+  · rw [Subgroup.coe_inf, Subgroup.coe_iInf]
+    exact hg.inter (isOpen_iInter_of_finite fun b ↦ stabilizer_isOpen_of_isIntegral (y b))
 
 /-- **Galois descent for points.** Let `τ : L → M` be an embedding of extensions of `k` such that
 only the elements of the image of `L` are fixed by all automorphisms of `M` over this image, for

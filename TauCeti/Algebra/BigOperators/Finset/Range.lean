@@ -111,6 +111,8 @@ products of the coefficients, as for Catalan numbers and hypergeometric terms.
 * `Finset.prod_range_eq_prod_mul_prod_sub`, `Finset.sum_range_eq_sum_add_sum_sub`: split a
   product or sum over `range n` at `k ≤ n` into a prefix over `range k` and a shifted tail over
   `range (n - k)`.
+* `Finset.prod_range_add_div_ite_eq`, `Finset.sum_range_add_sub_ite_eq`: telescoping with step
+  `d`, `∑_{i < m + d} (y_i - y_{i - d}) = ∑_{m ≤ i < m + d} y_i` with `y_{i - d} = 0` for `i < d`.
 * `Finset.four_dvd_sum_range_two_mul_add_one`: a sum over `range (2 * k + 1)` of even terms,
   symmetric under `i ↦ 2 * k - i` and vanishing at the middle index `k`, is divisible by `4`.
 * `Finset.prod_card_filter_lt_card_filter_gt`, `Finset.sum_card_filter_lt_card_filter_gt`: reindex
@@ -132,9 +134,10 @@ products of the coefficients, as for Catalan numbers and hypergeometric terms.
   triangular double sum over `j < i ≤ n` changes it only by terms with `j = 0` or `i = n + 1`.
 * `Finset.sum_range_succ_sum_range`: split a double sum over `i ≤ p` and `k < p` by the position
   of `k` relative to `i`, collecting the terms with `k < i` at `i - 1` and the others at `i`.
-* `Finset.sum_range_sum_range_split_gap`: split a double sum over `range n × range n` by the gap
-  `N` between the indices into the pairs with `k < l - N`, those with `l < k - N` and those with
-  `|k - l| ≤ N`, as in Bony's decomposition of a product of two Littlewood–Paley partial sums.
+* `Finset.sum_range_sum_range_split_gap`: split a double sum over a rectangle
+  `range m × range n` with `|m - n| ≤ N + 1` by the gap `N` between the indices into the pairs with
+  `k < l - N`, those with `l < k - N` and those with `|k - l| ≤ N`, as in Bony's decomposition of a
+  product of two Littlewood–Paley partial sums.
 -/
 
 public section
@@ -325,6 +328,20 @@ theorem prod_range_eq_prod_mul_prod_sub {M : Type*} [CommMonoid M] (f : ℕ → 
     ∏ p ∈ range n, f p = (∏ p ∈ range k, f p) * ∏ t ∈ range (n - k), f (k + t) := by
   have h := prod_range_add f k (n - k)
   rwa [Nat.add_sub_of_le hk] at h
+
+/-- **Telescoping with step `d`.** `∏_{i < m + d} y_i / y_{i - d} = ∏_{m ≤ i < m + d} y_i`, with
+`y_{i - d}` read as `1` for `i < d`. -/
+@[to_additive /-- **Telescoping with step `d`.**
+`∑_{i < m + d} (y_i - y_{i - d}) = ∑_{m ≤ i < m + d} y_i`, with `y_{i - d}` read as `0` for
+`i < d`. -/]
+theorem prod_range_add_div_ite_eq {G : Type*} [CommGroup G] (y : ℕ → G) (m d : ℕ) :
+    ∏ i ∈ range (m + d), (y i / if d ≤ i then y (i - d) else 1) =
+      ∏ i ∈ range d, y (m + i) := by
+  have hshift : ∏ i ∈ range (m + d), (if d ≤ i then y (i - d) else 1) = ∏ i ∈ range m, y i := by
+    rw [add_comm m d, prod_range_add,
+      prod_eq_one fun i hi ↦ ite_eq_right (by simpa using hi), one_mul]
+    exact prod_congr rfl fun i _ ↦ by rw [ite_eq_left (by omega), Nat.add_sub_cancel_left]
+  rw [prod_div_distrib, hshift, prod_range_add, mul_div_cancel_left]
 
 /-- A sum over `range (2 * k + 1)` of a family that is symmetric under `i ↦ 2 * k - i`, vanishes
 at the middle index `k` and takes even values on `0, …, 2 * k`, is divisible by `4`: it is twice
@@ -895,14 +912,14 @@ theorem sum_range_sum_range_tsub_eq_sum_ite {M : Type*} [AddCommMonoid M] (F : �
   rw [ite_eq_left (by omega), Nat.add_sub_cancel' (by omega)]
 
 /-- **Splitting a double sum by the gap between the indices.** For every gap `N`, the double sum
-`∑_{k, l < n} c k l` is the sum of the terms with `k + N < l`, those with `l + N < k`, and those
-with `|k - l| ≤ N`. -/
-theorem sum_range_sum_range_split_gap {M : Type*} [AddCommMonoid M] (N n : ℕ)
-    (c : ℕ → ℕ → M) :
-    ∑ k ∈ range n, ∑ l ∈ range n, c k l =
-      ∑ l ∈ range n, ∑ k ∈ range (l - N), c k l + ∑ k ∈ range n, ∑ l ∈ range (k - N), c k l +
-        ∑ k ∈ range n, ∑ l ∈ (range n).filter (fun l ↦ l ≤ k + N ∧ k ≤ l + N), c k l := by
-  have hsplit : ∀ k ∈ range n, ∑ l ∈ range n, c k l =
+`∑_{k < m, l < n} c k l` is the sum of the terms with `k + N < l`, those with `l + N < k`, and those
+with `|k - l| ≤ N`, provided the sides of the rectangle differ by at most `N + 1`. -/
+theorem sum_range_sum_range_split_gap {M : Type*} [AddCommMonoid M] (N : ℕ) {m n : ℕ}
+    (hm : m ≤ n + N + 1) (hn : n ≤ m + N + 1) (c : ℕ → ℕ → M) :
+    ∑ k ∈ range m, ∑ l ∈ range n, c k l =
+      ∑ l ∈ range n, ∑ k ∈ range (l - N), c k l + ∑ k ∈ range m, ∑ l ∈ range (k - N), c k l +
+        ∑ k ∈ range m, ∑ l ∈ (range n).filter (fun l ↦ l ≤ k + N ∧ k ≤ l + N), c k l := by
+  have hsplit : ∀ k ∈ range m, ∑ l ∈ range n, c k l =
       ∑ l ∈ (range n).filter (fun l ↦ k + N < l), c k l + ∑ l ∈ range (k - N), c k l +
         ∑ l ∈ (range n).filter (fun l ↦ l ≤ k + N ∧ k ≤ l + N), c k l := fun k hk ↦ by
     rw [mem_range] at hk

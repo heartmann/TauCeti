@@ -111,11 +111,18 @@ For an `ℕ∞`-valued random time `τ`, a sequence `g` stopped at `min τ n` is
 the increments `g (m + 1) - g m` over the times `m < n` with `m < τ`
 (`MeasureTheory.apply_toNat_min_eq_add_sum_indicator`).
 
+The value of a progressive process with almost surely nondecreasing paths at a stopping time which
+is almost surely between `r` and `T` lies between its values at `r` and at `T`, so it is integrable
+as soon as these two are
+(`MeasureTheory.IsStronglyProgressive.integrable_stoppedValue_of_ae_monotone`).
+
 A random time may be infinite, and then `X_τ 1_{τ < ∞}` is the meaningful value of a process `X` at
 `τ`. For a measurable `τ`, a bounded strongly measurable process and a finite measure this variable
 is integrable (`MeasureTheory.integrable_indicator_stoppedValue_of_norm_le`). Restricting `τ` to an
 event `A` multiplies it by the indicator of `A`
-(`MeasureTheory.indicator_stoppedValue_piecewise_top`). For the product of a scalar process and a
+(`MeasureTheory.indicator_stoppedValue_piecewise_top`). Setting the process to zero outside
+`Set.Iic t`, the times `s` satisfying `s ≤ t`, restricts this variable to the event `{τ ≤ t}`
+(`MeasureTheory.indicator_stoppedValue_indicator_Iic`). For the product of a scalar process and a
 process, it is the product of the two values (`MeasureTheory.indicator_stoppedValue_smul`).
 
 Let the measure be σ-finite on every σ-algebra of a filtration `𝓕`, and let `τ` be a stopping time
@@ -969,6 +976,23 @@ theorem apply_toNat_min_eq_add_sum_indicator {G : Type*} [AddCommGroup G] (τ : 
 
 end NatTime
 
+/-- A progressive process with almost surely nondecreasing paths is integrable at every stopping
+time which is almost surely between `r` and `T`, as soon as its values at `r` and at `T` are
+integrable. -/
+theorem IsStronglyProgressive.integrable_stoppedValue_of_ae_monotone {ι Ω : Type*} [LinearOrder ι]
+    [Nonempty ι] [TopologicalSpace ι] [OrderTopology ι] [SecondCountableTopology ι]
+    [MeasurableSpace ι] [BorelSpace ι] {m : MeasurableSpace Ω} {P : Measure Ω} {ℱ : Filtration ι m}
+    {X : ι → Ω → ℝ} (hX : IsStronglyProgressive ℱ X) (hmono : ∀ᵐ ω ∂P, Monotone (X · ω))
+    {τ : Ω → WithTop ι} (hτ : IsStoppingTime ℱ τ) {r T : ι} (hrτ : ∀ᵐ ω ∂P, r ≤ τ ω)
+    (hτT : ∀ᵐ ω ∂P, τ ω ≤ T) (hr : Integrable (X r) P) (hT : Integrable (X T) P) :
+    Integrable (stoppedValue X τ) P := by
+  have hmeas : AEStronglyMeasurable (stoppedValue X τ) P :=
+    ((hX.stronglyMeasurable_stoppedValue hτ).mono hτ.measurableSpace_le).aestronglyMeasurable
+  refine integrable_of_le_of_le hmeas (g₁ := X r) (g₂ := X T) ?_ ?_ hr hT
+  · filter_upwards [hmono, hrτ, hτT] with ω hω h1 h2
+    exact hω ((WithTop.le_untopA_iff (ne_top_of_le_ne_top WithTop.coe_ne_top h2)).2 h1)
+  · filter_upwards [hmono, hτT] with ω hω h using hω (WithTop.untopA_le h)
+
 section IndicatorNeTop
 
 variable {E : Type*}
@@ -983,6 +1007,18 @@ theorem indicator_stoppedValue_piecewise_top [Zero E] (X : ι → Ω → E) (τ 
       A.indicator ({ω | τ ω ≠ ⊤}.indicator (stoppedValue X τ)) := by
   ext ω
   by_cases hω : ω ∈ A <;> by_cases hτω : τ ω = ⊤ <;> simp [hω, hτω, stoppedValue]
+
+/-- The value at a random time `τ` of a process set to zero outside `Set.Iic t`, the times `s`
+satisfying `s ≤ t`, set to `0` where `τ` is infinite, is the value at `τ` of the process on the
+event `{τ ≤ t}`, and `0` elsewhere. -/
+theorem indicator_stoppedValue_indicator_Iic [Preorder ι] [Zero E] (X : ι → Ω → E)
+    (τ : Ω → WithTop ι) (t : ι) :
+    {ω | τ ω ≠ ⊤}.indicator (stoppedValue ((Set.Iic t).indicator X) τ) =
+      {ω | τ ω ≤ t}.indicator (stoppedValue X τ) := by
+  ext ω
+  cases h : τ ω with
+  | top => simp [h]
+  | coe s => by_cases hs : s ≤ t <;> simp [h, hs, stoppedValue]
 
 /-- The value at a random time `τ` of the product of a scalar process and a process, set to `0`
 where `τ` is infinite, is the product of the values, set to `0` where `τ` is infinite. -/

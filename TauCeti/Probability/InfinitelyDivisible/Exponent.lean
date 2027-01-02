@@ -11,6 +11,7 @@ public import TauCeti.Probability.InfinitelyDivisible.LevyTriplet
 public import TauCeti.Data.Real.Truncation
 import TauCeti.Analysis.Bochner.CharFun.Basic
 import TauCeti.Analysis.SpecialFunctions.Exp.ImaginaryTaylor
+import TauCeti.MeasureTheory.Function.LpSeminorm.Truncation
 
 /-!
 # The Lévy–Khintchine exponent of a triplet
@@ -36,6 +37,8 @@ measure of a triplet, and the exponent is continuous by dominated convergence.
 ## Main results
 
 * `TauCeti.norm_levyIntegrand_le`: `‖levyIntegrand t x‖ ≤ (t² / 2 + 2) min 1 x²`.
+* `TauCeti.norm_cexp_sub_one_sub_max_neg_min_le`: a bound with constant `t² / 2 + |t| + 2`
+  for the continuous truncation `max (-1) (min x 1)`.
 * `TauCeti.integrable_levyIntegrand`: the integrand is integrable against every measure
   integrating `min 1 x²`, and `TauCeti.LevyTriplet.integrable_levyIntegrand` against the Lévy
   measure of a triplet.
@@ -63,6 +66,8 @@ measure of a triplet, and the exponent is continuous by dominated convergence.
 * `TauCeti.LevyTriplet.gaussVar_mul_sq_div_two_le_neg_re_exponent`: `σ² u² / 2 ≤ -Re ψ(u)`.
 * `TauCeti.LevyTriplet.re_exponent_le_of_le`: a measure `ρ` below the Lévy measure gives
   `Re ψ(t) ≤ Re (charFun ρ t) - ρ(ℝ)`.
+* `TauCeti.LevyTriplet.integrable_truncate_levyMeasure`: a finite Lévy measure integrates
+  `x 1_{|x| ≤ 1}`.
 * `TauCeti.LevyTriplet.exponent_eq_of_isFiniteMeasure`: for a finite Lévy measure, the exponent
   with the truncation term integrated separately.
 * `TauCeti.LevyTriplet.exponent_restrict_one_lt_abs_add`: the exponent of `T` is that of `T` with
@@ -179,6 +184,24 @@ theorem norm_levyIntegrand_le (t x : ℝ) :
     calc _ ≤ ‖cexp (t * x * I)‖ + ‖(1 : ℂ)‖ := norm_sub_le _ _
       _ = 2 := by rw [← ofReal_mul, norm_exp_ofReal_mul_I, norm_one]; norm_num
       _ ≤ t ^ 2 / 2 + 2 := by linarith
+
+/-- The Lévy–Khintchine integrand for the continuous truncation `max (-1) (min x 1)` is bounded
+by a multiple of `min 1 (x ^ 2)`. -/
+theorem norm_cexp_sub_one_sub_max_neg_min_le (t x : ℝ) :
+    ‖Complex.exp (t * x * I) - 1 - t * (max (-1) (min x 1) : ℝ) * I‖ ≤
+      (t ^ 2 / 2 + |t| + 2) * min 1 (x ^ 2) := by
+  have heq : Complex.exp (t * x * I) - 1 - t * (max (-1) (min x 1) : ℝ) * I =
+      levyIntegrand t x - t * (max (-1) (min x 1) - Real.truncate 1 x : ℝ) * I := by
+    rw [levyIntegrand_def]
+    push_cast
+    ring
+  rw [heq]
+  refine (norm_sub_le _ _).trans ?_
+  have h2 : ‖(t : ℂ) * ((max (-1) (min x 1) - Real.truncate 1 x : ℝ) : ℂ) * I‖ ≤
+      |t| * min 1 (x ^ 2) := by
+    simp only [norm_mul, norm_I, mul_one, norm_real, Real.norm_eq_abs]
+    exact mul_le_mul_of_nonneg_left (Real.abs_max_neg_min_sub_truncate_one_le x) (abs_nonneg t)
+  linarith [norm_levyIntegrand_le t x]
 
 /-- A measure `ν` with `∫⁻ min 1 x² dν < ∞` integrates `min 1 x²`. -/
 theorem integrable_min_one_sq {ν : Measure ℝ}
@@ -487,6 +510,11 @@ theorem exponent_eq_of_integrable_truncate (T : LevyTriplet)
   push_cast
   ring
 
+/-- A finite Lévy measure integrates the truncation `x 1_{|x| ≤ 1}`. -/
+theorem integrable_truncate_levyMeasure (T : LevyTriplet) [IsFiniteMeasure T.levyMeasure] :
+    Integrable (Real.truncate 1) T.levyMeasure :=
+  memLp_one_iff_integrable.1 (aemeasurable_id.memLp_truncate_comp 1 1)
+
 /-- **Finite Lévy measures.** When the Lévy measure `ν` of `T = (b, σ², ν)` is finite, the
 truncation term integrates separately and
 `ψ(t) = i (b - ∫ x 1_{|x| ≤ 1} dν) t - σ² t² / 2 + ∫ (e^{itx} - 1) dν(x)`. -/
@@ -494,9 +522,7 @@ theorem exponent_eq_of_isFiniteMeasure (T : LevyTriplet) [IsFiniteMeasure T.levy
     (t : ℝ) :
     T.exponent t = ((T.drift - ∫ x, Real.truncate 1 x ∂T.levyMeasure : ℝ) : ℂ) * t * I -
       (T.gaussVar : ℂ) * t ^ 2 / 2 + ∫ x, (cexp (t * x * I) - 1) ∂T.levyMeasure :=
-  T.exponent_eq_of_integrable_truncate
-    (Integrable.of_bound (Real.measurable_truncate 1).aestronglyMeasurable 1
-      (ae_of_all _ fun x ↦ by simp [Real.abs_truncate_le zero_le_one x])) t
+  T.exponent_eq_of_integrable_truncate T.integrable_truncate_levyMeasure t
 
 /-- **Splitting the exponent at jumps of size `1`.** The exponent of a triplet is that of the
 triplet with its Lévy measure restricted to the jumps larger than `1`, plus the fully compensated

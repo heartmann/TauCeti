@@ -12,7 +12,9 @@ public import Mathlib.RingTheory.Finiteness.Projective
 public import TauCeti.LinearAlgebra.ExteriorPower.Localization
 public import TauCeti.LinearAlgebra.TensorProduct.Basic
 public import TauCeti.Logic.Function.Basic
+import TauCeti.LinearAlgebra.Alternating.RestrictScalars
 import TauCeti.LinearAlgebra.BilinearForm.Squares
+import TauCeti.LinearAlgebra.Determinant.Basic
 import TauCeti.LinearAlgebra.ExteriorPower.Basic
 import TauCeti.LinearAlgebra.TensorProduct.Basis
 
@@ -45,14 +47,16 @@ wedges of basis vectors are such pairings.
 ## Main declarations
 
 * `exteriorPower.pairingDual_comp_map_dualMap`: naturality of the pairing.
+* `exteriorPower.evalDet`: the evaluation of `⋀ⁿ M` on `n` linear maps with values in an algebra.
 * `exteriorPower.toDualBilin`: the alternating form on the dual induced by an exterior two-form.
 * `exteriorPower.bijective_pairingDual_of_projective`: the pairing is bijective for finite
   projective modules.
 * `exteriorPower.pairingDualEquiv`: the resulting isomorphism `⋀ⁿ (M^*) ≃ₗ[R] (⋀ⁿ M)^*`.
 * `IsBaseChange.exteriorPowerDualEquiv`: the isomorphism `⋀ⁿ (N^*) ≃ₗ[S] (⋀ⁿ M →ₗ[R] S)` for an
   extension of scalars `N` of `M` to `S`.
-* `exteriorPower.toDualAlternatingEquiv`: two-forms are equivalent to alternating forms on the
-  dual of a finite projective module.
+* `exteriorPower.toDualAlternatingEquiv`: `⋀ⁿ M` is equivalent to the alternating forms of degree
+  `n` on the dual of a finite projective module `M`, naturally in `M`
+  (`exteriorPower.toDualAlternatingEquiv_map`).
 * `exteriorPower.pairingDual_zero`, `exteriorPower.pairingDual_one`: the pairing in degrees zero
   and one.
 * `exteriorPower.tensor_eq_zero_of_forall_tensorComponent_pairingDual_ιMulti`: for projective
@@ -77,6 +81,41 @@ open scoped TensorProduct
 namespace exteriorPower
 
 variable {R M N : Type*} [CommRing R] [AddCommGroup M] [Module R M] [AddCommGroup N] [Module R N]
+
+section Algebra
+
+variable {S : Type*} [CommRing S] [Algebra R S] {n : ℕ}
+
+/-- The evaluation of elements of `⋀ⁿ M` on `n` linear maps `δⱼ : M → S` with values in an
+`R`-algebra `S`. It sends `v₁ ∧ ⋯ ∧ vₙ` to `det (δⱼ vᵢ)`. For `S = R` it is the pairing with
+`δ₁ ∧ ⋯ ∧ δₙ` (`exteriorPower.evalDet_eq_pairingDual`). -/
+def evalDet (δ : Fin n → M →ₗ[R] S) : ⋀[R]^n M →ₗ[R] S :=
+  alternatingMapLinearEquiv
+    ((Matrix.detRowAlternating.restrictScalars R).compLinearMap (LinearMap.pi δ))
+
+/-- The evaluation of `v₁ ∧ ⋯ ∧ vₙ` on `δ₁, …, δₙ` is the determinant of the values. -/
+@[simp]
+theorem evalDet_ιMulti (δ : Fin n → M →ₗ[R] S) (v : Fin n → M) :
+    evalDet δ (ιMulti R n v) = Matrix.det (.of fun i j ↦ δ j (v i)) := by
+  rw [evalDet, alternatingMapLinearEquiv_apply_ιMulti, AlternatingMap.compLinearMap_apply,
+    AlternatingMap.restrictScalars_apply, Matrix.detRowAlternating_apply]
+  refine congrArg Matrix.det (Matrix.ext fun i j ↦ ?_)
+  rw [Matrix.of_apply, Matrix.of_apply, LinearMap.pi_apply]
+
+/-- Evaluation on linear forms is the pairing with their exterior product. -/
+theorem evalDet_eq_pairingDual (δ : Fin n → Dual R M) :
+    evalDet δ = pairingDual R M n (ιMulti R n δ) :=
+  LinearMap.ext_on_range (v := ιMulti R n) (ιMulti_span R n M) fun v ↦ by simp
+
+/-- Evaluation is compatible with linear maps `f : M → N`. -/
+@[simp]
+theorem evalDet_map (δ : Fin n → N →ₗ[R] S) (f : M →ₗ[R] N) (x : ⋀[R]^n M) :
+    evalDet δ (map n f x) = evalDet (fun j ↦ δ j ∘ₗ f) x := by
+  refine congr($(LinearMap.ext_on_range (v := ιMulti R n) (ιMulti_span R n M)
+    (f := evalDet δ ∘ₗ map n f) (g := evalDet fun j ↦ δ j ∘ₗ f) fun v ↦ ?_) x)
+  simp
+
+end Algebra
 
 /-- **Naturality of the exterior power pairing.** For `f : M →ₗ[R] N`, pairing `⋀ⁿ (f^*) ω` with
 `⋀ⁿ M` is pairing `ω` with `⋀ⁿ N` after `⋀ⁿ f`. -/
@@ -158,26 +197,56 @@ theorem toLinearMap_pairingDualEquiv [Module.Finite R M] [Module.Projective R M]
     (pairingDualEquiv R M n).toLinearMap = pairingDual R M n :=
   (rfl)
 
-/-- An exterior two-form on a finite projective module is equivalent to an alternating form
-on its dual. -/
-def toDualAlternatingEquiv [Module.Finite R M] [Module.Projective R M] :
-    (⋀[R]^2 M) ≃ₗ[R] (Module.Dual R M) [⋀^Fin 2]→ₗ[R] R :=
-  (Module.evalEquiv R (⋀[R]^2 M)).trans
-    ((pairingDualEquiv R M 2).dualMap.trans alternatingMapLinearEquiv.symm)
+/-- The `n`-th exterior power of a finite projective module is equivalent to the module of
+alternating forms of degree `n` on its dual: `ω` corresponds to
+`(φ₁, …, φₙ) ↦ ⟨φ₁ ∧ ⋯ ∧ φₙ, ω⟩`, so `v₁ ∧ ⋯ ∧ vₙ` corresponds to
+`(φ₁, …, φₙ) ↦ det (φⱼ vᵢ)`. -/
+def toDualAlternatingEquiv [Module.Finite R M] [Module.Projective R M] {n : ℕ} :
+    (⋀[R]^n M) ≃ₗ[R] (Module.Dual R M) [⋀^Fin n]→ₗ[R] R :=
+  (Module.evalEquiv R (⋀[R]^n M)).trans
+    ((pairingDualEquiv R M n).dualMap.trans alternatingMapLinearEquiv.symm)
+
+/-- The value on `n` dual vectors of the alternating form corresponding to an element of the
+`n`-th exterior power is the pairing with the wedge product of these dual vectors. -/
+theorem toDualAlternatingEquiv_apply [Module.Finite R M] [Module.Projective R M]
+    {n : ℕ} (ω : ⋀[R]^n M) (φ : Fin n → Module.Dual R M) :
+    toDualAlternatingEquiv ω φ = pairingDual R M n (ιMulti R n φ) ω := by
+  simp [toDualAlternatingEquiv, LinearEquiv.dualMap_apply, pairingDualEquiv]
+
+/-- The alternating form corresponding to `v₁ ∧ ⋯ ∧ vₙ` is `(φ₁, …, φₙ) ↦ det (φⱼ vᵢ)`. -/
+@[simp]
+theorem toDualAlternatingEquiv_ιMulti_apply [Module.Finite R M] [Module.Projective R M] {n : ℕ}
+    (v : Fin n → M) (φ : Fin n → Module.Dual R M) :
+    toDualAlternatingEquiv (ιMulti R n v) φ = (Matrix.of fun i j ↦ φ j (v i)).det := by
+  rw [toDualAlternatingEquiv_apply, pairingDual_ιMulti_ιMulti]
+
+/-- **Naturality of `toDualAlternatingEquiv`**: for `f : M →ₗ[R] N`, the alternating form
+corresponding to `⋀ⁿ f ω` is the composite of the form corresponding to `ω` with the dual map of
+`f`. -/
+theorem toDualAlternatingEquiv_map [Module.Finite R M] [Module.Projective R M] [Module.Finite R N]
+    [Module.Projective R N] {n : ℕ} (f : M →ₗ[R] N) (ω : ⋀[R]^n M) :
+    toDualAlternatingEquiv (map n f ω) =
+      (toDualAlternatingEquiv ω).compLinearMap f.dualMap := by
+  ext φ
+  have h := LinearMap.congr_fun₂ (pairingDual_comp_map_dualMap n f) (ιMulti R n φ) ω
+  rw [LinearMap.comp_apply, LinearMap.comp_apply, LinearMap.dualMap_apply, map_apply_ιMulti] at h
+  rw [AlternatingMap.compLinearMap_apply, toDualAlternatingEquiv_apply,
+    toDualAlternatingEquiv_apply, ← h, Function.comp_def]
 
 /-- Evaluating the alternating form corresponding to a bivector on two dual vectors. -/
-@[simp] theorem toDualAlternatingEquiv_apply [Module.Finite R M] [Module.Projective R M]
+-- Not `@[simp]`: on `ιMulti R 2 v` it would compete with `toDualAlternatingEquiv_ιMulti_apply`.
+theorem toDualAlternatingEquiv_apply_eq_toDualBilin [Module.Finite R M] [Module.Projective R M]
     (ω : ⋀[R]^2 M) (v : Fin 2 → Module.Dual R M) :
     toDualAlternatingEquiv ω v = toDualBilin ω (v 0) (v 1) := by
   have hv : v = ![v 0, v 1] := by ext i; fin_cases i <;> rfl
-  rw [hv]
-  simp [toDualAlternatingEquiv, toDualBilin_apply, LinearEquiv.dualMap_apply, pairingDualEquiv]
+  rw [toDualAlternatingEquiv_apply, toDualBilin_apply, ← hv]
 
 /-- The inverse equivalence recovers the bilinear pairing on the two given covectors. -/
 @[simp] theorem toDualBilin_toDualAlternatingEquiv_symm [Module.Finite R M] [Module.Projective R M]
     (A : (Module.Dual R M) [⋀^Fin 2]→ₗ[R] R) (φ ψ : Module.Dual R M) :
     toDualBilin (toDualAlternatingEquiv.symm A) φ ψ = A ![φ, ψ] := by
-  simpa only [toDualAlternatingEquiv_apply, Matrix.cons_val_zero, Matrix.cons_val_one] using
+  simpa only [toDualAlternatingEquiv_apply_eq_toDualBilin, Matrix.cons_val_zero,
+    Matrix.cons_val_one] using
     congrArg (fun f ↦ f ![φ, ψ]) (toDualAlternatingEquiv.apply_symm_apply A)
 
 /-- `exteriorPower.pairingDualEquiv` pairs `φ₁ ∧ ⋯ ∧ φₙ` with `v₁ ∧ ⋯ ∧ vₙ` to `det (φⱼ vᵢ)`. -/

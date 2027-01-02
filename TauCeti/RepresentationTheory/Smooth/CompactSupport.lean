@@ -6,6 +6,7 @@ Authors: The Tau Ceti contributors
 module
 
 public import TauCeti.Topology.LocallyConstant.CompactSupport
+public import TauCeti.Topology.LocallyConstant.CompactSupport.ContinuousMap
 public import TauCeti.RepresentationTheory.Smooth.LocallyConstant
 public import Mathlib.Data.Set.Pointwise.Support
 public import Mathlib.Topology.Algebra.ConstMulAction
@@ -38,8 +39,12 @@ For `X = G` acting on itself on the right, this gives the right regular represen
 ## Main results
 
 * `TauCeti.compactlySupportedRep_apply_coe`: `(g • f)(x) = f(g⁻¹ • x)`.
+* `TauCeti.le_stabilizer_compactlySupportedRep_iff`: a subgroup fixes `f` exactly when `f` is
+  invariant under it.
 * `TauCeti.isSmooth_compactlySupportedRep`: for a continuous action, the translation
   representation is smooth.
+* `TauCeti.exists_mem_range_toCompactlySupportedContinuousMap_smul`: in `C_c(X, M)`, the locally
+  constant functions are stable under translation.
 * `TauCeti.support_compactlySupportedRep_apply`: translation by `g` moves the support by `g`.
 * `TauCeti.compactlySupportedRep_apply_compactOpenIndicator`: translating the indicator `1_K • m`
   by `g` gives `1_{gK} • m`.
@@ -57,6 +62,7 @@ public section
 noncomputable section
 
 open Function Pointwise
+open scoped CompactlySupported
 
 namespace TauCeti
 
@@ -81,6 +87,27 @@ theorem compactlySupportedRep_apply_coe (g : G) (f : LocallyConstant.compactlySu
 theorem compactlySupportedRep_apply_smul (g : G) (f : LocallyConstant.compactlySupported R X M)
     (x : X) : (compactlySupportedRep R G X M g f : LocallyConstant X M) (g • x) = f.val x := by
   simp
+
+/-- A subgroup `H` fixes a test function `f` under translation exactly when `f` is `H`-invariant:
+`f (h • x) = f x` for all `h ∈ H` and `x`. -/
+theorem le_stabilizer_compactlySupportedRep_iff {H : Subgroup G}
+    {f : LocallyConstant.compactlySupported R X M} :
+    H ≤ (compactlySupportedRep R G X M).stabilizer f ↔ ∀ h ∈ H, ∀ x, f.val (h • x) = f.val x := by
+  refine ⟨fun hH h hh x ↦ ?_, fun hf h hh ↦ Representation.mem_stabilizer.2 <|
+    LocallyConstant.compactlySupported.ext fun x ↦ ?_⟩
+  · simpa using congr(($(Representation.mem_stabilizer.1 (hH (inv_mem hh))) :
+      LocallyConstant X M) x)
+  · simpa using hf _ (inv_mem hh) x
+
+/-- The locally constant functions in `C_c(X, M)` are stable under translation. -/
+theorem exists_mem_range_toCompactlySupportedContinuousMap_smul [TopologicalSpace M]
+    [ContinuousAdd M] [ContinuousConstSMul R M] (g : G) {f : C_c(X, M)} (hf : f ∈ LinearMap.range
+      (LocallyConstant.compactlySupported.toCompactlySupportedContinuousMap R X M)) :
+    ∃ f' ∈ LinearMap.range
+      (LocallyConstant.compactlySupported.toCompactlySupportedContinuousMap R X M),
+      ∀ x, f' x = f (g⁻¹ • x) := by
+  obtain ⟨f, rfl⟩ := hf
+  exact ⟨_, ⟨compactlySupportedRep R G X M g f, rfl⟩, fun x ↦ by simp⟩
 
 /-- **Translation by `g` moves the support by `g`.** -/
 theorem support_compactlySupportedRep_apply (g : G)

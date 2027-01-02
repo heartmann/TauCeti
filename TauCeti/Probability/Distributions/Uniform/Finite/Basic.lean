@@ -59,12 +59,14 @@ are in `TauCeti.Probability.Distributions.Uniform.Quantile`.
 * `Set.BijOn.map_uniformOn`: a bijection between sets pushes a uniform law to
   the uniform law on its target, with no finiteness restriction.
 * `Set.map_subtypeVal_uniformOn_univ`: the uniform law on the type of the elements of a set `s` is
-  sent by the inclusion to the uniform law on `s`.
+  sent by the inclusion to the uniform law on `s`; `SetLike.map_subtypeVal_uniformOn_univ` is the
+  same statement for set-like objects such as subgroups.
 * `Equiv.measurePreserving_uniformOn_univ`: a measurable bijection is measure preserving
   between the `uniformOn univ` measures on its domain and codomain (both are zero when the
   carriers are infinite or empty).
 * `MeasureTheory.Measure.uniformOfFinset_univ_eq_smul_count`: the uniform law on a finite type is
-  scaled counting measure.
+  scaled counting measure; `MeasureTheory.Measure.uniformOfFinset_univ_real_singleton`: it gives
+  each point mass `1 / n`, `n` the number of points.
 * `TauCeti.Probability.smulInvariantMeasure_uniformOn`,
   `TauCeti.Probability.vaddInvariantMeasure_uniformOn`: the uniform law on a set that every group
   element maps onto itself is invariant under the group.
@@ -315,6 +317,13 @@ theorem Set.map_subtypeVal_uniformOn_univ (s : Set α) :
     (uniformOn (univ : Set s)).map Subtype.val = uniformOn s := by
   rw [(injOn_subtypeVal (s := univ)).bijOn_image.map_uniformOn, Subtype.coe_image_univ]
 
+/-- The uniform law on the type of the elements of a set-like object `s`, such as a subgroup, is
+sent by the inclusion to the uniform law on `s` as a set. -/
+@[simp]
+theorem SetLike.map_subtypeVal_uniformOn_univ {S : Type*} [SetLike S α] (s : S) :
+    (uniformOn (univ : Set s)).map ((↑) : s → α) = uniformOn (s : Set α) :=
+  Set.map_subtypeVal_uniformOn_univ (s : Set α)
+
 namespace Function.Embedding
 
 variable [MeasurableSpace β] [MeasurableSingletonClass β]
@@ -387,6 +396,13 @@ cardinality. -/
 theorem uniformOfFinset_univ_eq_smul_count {γ : Type*} [Fintype γ] [MeasurableSpace γ] :
     uniformOfFinset (Finset.univ : Finset γ) = (Fintype.card γ : ℝ≥0∞)⁻¹ • count := by
   rw [uniformOfFinset, ← Finset.smul_sum, ← sum_fintype, ← count, Finset.card_univ]
+
+/-- The uniform law on a finite type gives each point mass `1 / n`, `n` the number of points. -/
+@[simp]
+theorem uniformOfFinset_univ_real_singleton [Fintype α] (x : α) :
+    (uniformOfFinset (Finset.univ : Finset α)).real {x} = (Fintype.card α : ℝ)⁻¹ := by
+  rw [← Finset.uniformOn_coe_finset_eq_uniformOfFinset, Finset.coe_univ,
+    TauCeti.Probability.uniformOn_univ_real_singleton]
 
 end MeasureTheory.Measure
 

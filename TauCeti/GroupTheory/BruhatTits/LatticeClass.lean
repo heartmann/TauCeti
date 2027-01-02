@@ -12,6 +12,7 @@ public import Mathlib.RingTheory.DiscreteValuationRing.Basic
 public import TauCeti.Algebra.Module.Lattice
 public import TauCeti.Algebra.Module.Submodule.Pointwise
 import Mathlib.LinearAlgebra.Dimension.Free
+import TauCeti.Algebra.Module.Lattice.ValuationRing
 
 /-!
 # Homothety classes of lattices and their adjacency graph
@@ -144,6 +145,14 @@ theorem fullLattices.val_linearEquiv_smul_eq_map (g : V ≃ₗ[K] V) (L : fullLa
   -- image under the action map `x ↦ g x`, which is `g` read as an `O`-linear map.
   Submodule.ext fun _ => Iff.rfl
 
+/-- Scalar automorphisms act on full lattices by homotheties. -/
+@[simp]
+theorem fullLattices.smulOfUnit_smul (a : Kˣ) (L : fullLattices O K V) :
+    (LinearEquiv.smulOfUnit a : V ≃ₗ[K] V) • L = a • L :=
+  -- `LinearEquiv.smulOfUnit a` is defined as the action of `a` on `V`, so both translates of `L`
+  -- are its image under that action.
+  Subtype.ext (Submodule.ext fun _ => Iff.rfl)
+
 /-- If a linear automorphism sends the full lattice `L` to `L'`, its restriction of scalars
 maps the underlying submodule of `L` onto that of `L'`. -/
 theorem _root_.LinearEquiv.map_restrictScalars_eq_of_smul_eq {L L' : fullLattices O K V}
@@ -260,10 +269,7 @@ projective linear group. -/
 theorem smulOfUnit_smul (a : Kˣ) (x : LatticeClass O K V) :
     (LinearEquiv.smulOfUnit a : V ≃ₗ[K] V) • x = x := by
   induction x using ind with | h L => ?_
-  rw [smul_mk, ← mk_smul a L]
-  -- `LinearEquiv.smulOfUnit a` is defined as the action of `a` on `V`, so both translates of `L`
-  -- are its image under that action.
-  exact congrArg mk (Subtype.ext (Submodule.ext fun _ => Iff.rfl))
+  rw [smul_mk, fullLattices.smulOfUnit_smul, mk_smul]
 
 section Graph
 
@@ -284,12 +290,10 @@ def graph : SimpleGraph (LatticeClass O K V) where
   Adj x y := ∃ L M : fullLattices O K V, mk L = x ∧ mk M = y ∧
     maximalIdeal O • (L : Submodule O V) < M ∧ (M : Submodule O V) < L
   symm := ⟨fun _ _ ⟨L, M, hL, hM, h₁, h₂⟩ => by
-    obtain ⟨-, π, -, -, h𝔪⟩ := Submodule.exists_units_maximalIdeal_smul_eq O K V
-    -- The representatives `M` and `ϖ L` of the two classes are in the opposite position.
-    refine ⟨M, π • L, hM, (mk_smul _ _).trans hL, ?_, ?_⟩
-    · rw [h𝔪, SubMulAction.val_smul]
-      exact Submodule.pointwise_smul_lt_pointwise_smul_iff.2 h₂
-    · rwa [SubMulAction.val_smul, ← h𝔪]⟩
+    -- The representatives `M` and `π L` of the two classes are in the opposite position.
+    obtain ⟨π, h₃, h₄, -⟩ := Submodule.exists_units_maximalIdeal_smul_lt_and_smul_lt (K := K) h₁ h₂
+    rw [← SubMulAction.val_smul π L] at h₃ h₄
+    exact ⟨M, π • L, hM, (mk_smul _ _).trans hL, h₃, h₄⟩⟩
   loopless := ⟨fun _ ⟨L, M, hL, hM, h₁, h₂⟩ => by
     obtain ⟨a, rfl⟩ := mk_eq_mk_iff.1 (hM.trans hL.symm)
     rw [SubMulAction.val_smul] at h₁ h₂

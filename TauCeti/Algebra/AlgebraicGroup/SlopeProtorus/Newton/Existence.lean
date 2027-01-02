@@ -5,8 +5,11 @@ Authors: The Tau Ceti contributors
 -/
 module
 
+public import TauCeti.Algebra.AlgebraicGroup.CharacterValue
+public import TauCeti.Algebra.AlgebraicGroup.GaloisPoints.Hom.Action
 public import TauCeti.Algebra.AlgebraicGroup.Representation.PointsAction.SlopeSpace.Existence
 public import TauCeti.Algebra.AlgebraicGroup.SlopeProtorus.Newton.Basic
+public import TauCeti.Algebra.Bialgebra.MonoidAlgebra.ScalarMap
 public import TauCeti.NumberTheory.LocalField.Unramified.DiscreteValuation
 public import TauCeti.NumberTheory.LocalField.Unramified.Frobenius
 import TauCeti.RingTheory.Isocrystal.SlopeSpace.LocalField
@@ -46,12 +49,18 @@ slope decomposition of the regular representation, which is infinite-dimensional
   `TauCeti.MaxUnramifiedCompletion.newtonHom_comp_map`: `ν_b` is functorial in `G`.
 * `TauCeti.MaxUnramifiedCompletion.newtonHom_one_tmul_of_isGroupLikeElem`: if `χ(b)` has the
   valuation of `π ^ m`, for a character `χ` of `G`, then `χ ∘ ν_b` is the character of slope `m`.
+  `WithConv.newtonHom_one_tmul_groupLike`: this slope is the normalized valuation of `χ(b)`.
 * `TauCeti.MaxUnramifiedCompletion.exists_monoidAlgebraBaseChange_eq_newtonHom_iff`: `ν_b` is
   defined over `E` exactly when `ν_{σ(b)} = ν_b`.
+* `TauCeti.MaxUnramifiedCompletion.mapScalars_frobenius_newtonHom`: `σ(ν_b) = ν_{σ(b)}`.
 * `TauCeti.MaxUnramifiedCompletion.newtonHom_mul_mul_mapValue_inv`: `ν_{g b σ(g)⁻¹} = g ν_b g⁻¹`.
+  `TauCeti.MaxUnramifiedCompletion.newtonHom_mul_mul_mapValue_inv_eq_smul` states it with the action
+  of `G(Breve E)` by conjugation.
 * `WithConv.newtonHom_pow`: `ν_{b ^ n} = n ν_b` if `G` is commutative.
 * `newtonHom_mapValue_frobenius_eq_comp_pointConjugationBialgEquiv_inv` in the namespace
   `TauCeti.MaxUnramifiedCompletion`: `ν_{σ(b)} = b⁻¹ ν_b b`.
+  `TauCeti.MaxUnramifiedCompletion.newtonHom_mapValue_frobenius_eq_smul` states it with the action
+  of `G(Breve E)` by conjugation.
 * `newtonHom_comp_pointConjugationBialgEquiv_of_mul_mul_mapValue_inv_eq` in the namespace
   `TauCeti.MaxUnramifiedCompletion`: an element `g` with `g b σ(g)⁻¹ = b` centralizes `ν_b`.
 
@@ -179,6 +188,16 @@ theorem newtonHom_mapValue_frobenius_rTensor (x : Breve E ⊗[E] H) :
       MonoidAlgebra.mapRingHom _ (frobenius E : Breve E →+* Breve E) (newtonHom b x) :=
   SlopeProtorus.newtonHom_mapValue_rTensor _ _ _ _ rfl (AlgHomClass.commutes _ _) _ _ _ x
 
+/-- The Newton morphism of `σ(b)` is the Frobenius conjugate of the Newton morphism of `b`. -/
+theorem mapScalars_frobenius_newtonHom :
+    BialgHom.mapScalars (frobenius E : Breve E →ₐ[E] Breve E) (newtonHom b) =
+      newtonHom (AlgHom.mapValue (frobenius E : Breve E →ₐ[E] Breve E) b) := by
+  refine BialgHom.mapScalars_eq_iff.2 fun h ↦ ?_
+  have hb := newtonHom_mapValue_frobenius_rTensor b (1 ⊗ₜ h)
+  rw [LinearMap.rTensor_tmul, AlgHom.toLinearMap_apply, map_one] at hb
+  ext x
+  simpa using congrArg (·.coeff x) hb
+
 /-- **Descent of the Newton morphism**: `ν_b` is the base change of a homomorphism `ν : D → G` over
 `E` exactly when `ν_{σ(b)} = ν_b`. Such a `ν` is unique by
 `BialgHom.monoidAlgebraBaseChange_injective`. -/
@@ -212,6 +231,19 @@ theorem newtonHom_one_tmul_of_isGroupLikeElem (hπ : Irreducible π) {x : H}
   rw [AlgEquiv.toAlgHom_apply, hσu]
   field_simp
 
+/-- **The Newton morphism on characters**, with the slope: the composite of a character `χ` of `G`
+with `ν_b` is the character of `D` whose slope is the normalized valuation of `χ(b)`. -/
+@[simp]
+theorem _root_.WithConv.newtonHom_one_tmul_groupLike (b : WithConv (H →ₐ[E] Breve E))
+    (χ : GroupLike E H) :
+    newtonHom b (1 ⊗ₜ χ.val) = MonoidAlgebra.single (ofAdd (((valuation
+      (Breve E)).normalizedValuation (χ.characterValue (Breve E) b)).toAdd : ℚ)) 1 := by
+  obtain ⟨π, hπ⟩ := IsDiscreteValuationRing.exists_irreducible 𝒪[E]
+  refine newtonHom_one_tmul_of_isGroupLikeElem b hπ χ.isGroupLikeElem_val ?_
+  rw [← hπ.isUniformizer_algebraMap_breve.intAddVal_eq_coe_iff,
+    Valuation.toAdd_normalizedValuation_apply, GroupLike.val_characterValue]
+  exact Valuation.intAddVal_of_map_ne_zero _ ((map_ne_zero _).2 (χ.ofConv_apply_ne_zero b))
+
 end Hopf
 
 section Conjugation
@@ -225,6 +257,14 @@ theorem newtonHom_mul_mul_mapValue_inv (g : WithConv (H →ₐ[E] Breve E)) :
       (newtonHom b).comp (HopfAlgebra.pointConjugationBialgEquiv
         (AlgHom.baseChangePointsMulEquiv (K := Breve E) g)).toBialgHom :=
   SlopeProtorus.newtonHom_mul_mul_mapValue_inv _ _ _ g _
+
+/-- The Newton morphism of the `σ`-conjugate `g b σ(g)⁻¹` is the conjugate by `g` of the Newton
+morphism of `b`. -/
+theorem newtonHom_mul_mul_mapValue_inv_eq_smul (g : WithConv (H →ₐ[E] Breve E)) :
+    newtonHom (g * b * (AlgHom.mapValue (frobenius E : Breve E →ₐ[E] Breve E) g)⁻¹) =
+      GaloisPoints.equiv E H (Breve E) g • newtonHom b := by
+  rw [newtonHom_mul_mul_mapValue_inv, GaloisPoints.smul_bialgHom_def,
+    GaloisPoints.baseChangeEquiv_apply, MulEquiv.symm_apply_apply]
 
 /-- **The `σ`-centralizer of `b` centralizes the Newton morphism**: if `g b σ(g)⁻¹ = b`, then
 `g ν_b g⁻¹ = ν_b`. -/
@@ -242,6 +282,14 @@ theorem newtonHom_mapValue_frobenius_eq_comp_pointConjugationBialgEquiv_inv :
       (newtonHom b).comp (HopfAlgebra.pointConjugationBialgEquiv
         (AlgHom.baseChangePointsMulEquiv (K := Breve E) b⁻¹)).toBialgHom :=
   SlopeProtorus.newtonHom_mapValue_eq_comp_pointConjugationBialgEquiv_inv _ _ _ _
+
+/-- The Newton morphism of the Frobenius twist `σ(b)` is the conjugate by `b⁻¹` of the Newton
+morphism of `b`. -/
+theorem newtonHom_mapValue_frobenius_eq_smul :
+    newtonHom (AlgHom.mapValue (frobenius E : Breve E →ₐ[E] Breve E) b) =
+      GaloisPoints.equiv E H (Breve E) b⁻¹ • newtonHom b := by
+  rw [newtonHom_mapValue_frobenius_eq_comp_pointConjugationBialgEquiv_inv,
+    GaloisPoints.smul_bialgHom_def, GaloisPoints.baseChangeEquiv_apply, MulEquiv.symm_apply_apply]
 
 end Conjugation
 

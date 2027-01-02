@@ -5,7 +5,6 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import Mathlib.Order.Setoid.Partition
 public import TauCeti.Geometry.Symplectic.Manifold.Sphere.Ruling.Moduli
 public import TauCeti.Geometry.Manifold.Instances.OnePoint.FubiniStudy
 import TauCeti.Geometry.Manifold.Instances.OnePoint.BiholomorphismGroup
@@ -40,11 +39,11 @@ determined, up to reparametrization, by any of its points
 open embedding of the moduli space in `S² × S²`. If moreover `J` is tamed by an equal-area split
 form, `m + n = 1` and the moduli space is not empty, then its image is also closed, since the moduli
 space is compact (`TauCeti.isCompact_bidegreeMarkedSphereModuli`), so the evaluation is a
-homeomorphism and the spheres of the class partition `S² × S²`. That the spheres of a ruling class
-are embedded, which follows from the adjunction inequality for singular curves, and that they exist
-are hypotheses here, neither of which is proved in this file. Both hold for the product structure,
-whose spheres are the horizontal or the vertical leaves
-(`TauCeti.bidegreeMarkedSphereModuliOneZeroHomeomorph`).
+homeomorphism. That the spheres of a ruling class are embedded and that they exist are hypotheses
+here. Both are theorems if `a` is positive
+(`TauCeti.isSmoothEmbedding_of_mk_mem_bidegreeMarkedSphereModuli`,
+`TauCeti.exists_mk_mem_bidegreeMarkedSphereModuli_apply_eq_of_pos`), and the results of this file
+are used in their proofs.
 
 ## Main results
 
@@ -56,9 +55,9 @@ whose spheres are the horizontal or the vertical leaves
 * `TauCeti.isOpenEmbedding_domRestrict_eval_bidegreeMarkedSphereModuli`: if all spheres of the class
   are embedded, the evaluation map is an open embedding.
 * `TauCeti.isHomeomorph_domRestrict_eval_bidegreeMarkedSphereModuli`,
-  `TauCeti.isPartition_setOf_range_mk_mem_bidegreeMarkedSphereModuli`: if moreover `J` is tame and
-  the class is a ruling class with at least one sphere, the evaluation map is a homeomorphism and
-  the spheres partition `S² × S²`.
+  `TauCeti.exists_mk_mem_bidegreeMarkedSphereModuli_apply_eq`: if moreover `J` is tame and the class
+  is a ruling class with at least one sphere, the evaluation map is a homeomorphism, so a sphere of
+  the class passes through every point.
 
 ## References
 
@@ -126,16 +125,13 @@ theorem map_eval_nhdsWithin_bidegreeMarkedSphereModuli_eq (hmn : m * n = 0)
       (Quotient.mk _ (v, z) :
         MarkedUnparametrizedMap PSL(2, ℂ) (OnePoint ℂ) (OnePoint ℂ × OnePoint ℂ)) :=
     continuous_quotient_mk'.comp (.prodMk_left z)
-  have hW := hc.tendsto u (inter_mem hO
-    ((isLocallyConstant_markedSphereBidegree.isOpen_fiber (m, n)).mem_nhds
-      (markedSphereBidegree_eq_of_mem hu)))
   rw [mem_map]
   filter_upwards [mem_nhdsWithin_of_mem_nhds
-    (NonconstantMap.isOpenEmbedding_toContinuousMap.image_mem_nhds.2 hW), self_mem_nhdsWithin]
-  rintro _ ⟨v, ⟨hvO, hvd⟩, rfl⟩ ⟨hvs, hvh⟩
-  have hd := (markedSphereBidegree_mk_of_contMDiff hvs z).symm.trans hvd
-  have hvQ := hOQ ⟨hvO, mk_mem_bidegreeMarkedSphereModuli_iff.2
-    ⟨hvs, hvh, congrArg Prod.fst hd, congrArg Prod.snd hd⟩⟩
+    (NonconstantMap.isOpenEmbedding_toContinuousMap.image_mem_nhds.2
+      (inter_mem (hc.tendsto u hO) (eventually_mk_mem_bidegreeMarkedSphereModuli hu))),
+    self_mem_nhdsWithin]
+  rintro _ ⟨v, ⟨hvO, hvm⟩, rfl⟩ ⟨hvs, hvh⟩
+  have hvQ := hOQ ⟨hvO, hvm hvs hvh⟩
   rwa [mem_preimage, MarkedUnparametrizedMap.eval_mk] at hvQ
 
 /-! ### Embedded spheres of one class are equal or disjoint -/
@@ -251,23 +247,16 @@ theorem isHomeomorph_domRestrict_eval_bidegreeMarkedSphereModuli :
     IsClopen.eq_univ ⟨(isCompact_range ho.continuous).isClosed, ho.isOpen_range⟩
       (range_nonempty _)⟩
 
-/-- **The spheres of a ruling class partition `S² × S²`.** Let `J` be an almost complex structure on
-`S² × S²` tamed by the split form `pr₁^*(a • ω_FS) + pr₂^*(a • ω_FS)`, and let `(m, n)` be `(1, 0)`
-or `(0, 1)`. If there is a `J`-holomorphic sphere of bidegree `(m, n)` and all of them are embedded,
-then through each point of `S² × S²` passes the image of exactly one of them. -/
-theorem isPartition_setOf_range_mk_mem_bidegreeMarkedSphereModuli :
-    Setoid.IsPartition {L : Set (OnePoint ℂ × OnePoint ℂ) |
-      ∃ (u : NonconstantMap (OnePoint ℂ) (OnePoint ℂ × OnePoint ℂ)) (z : OnePoint ℂ),
-        Quotient.mk _ (u, z) ∈ bidegreeMarkedSphereModuli J m n ∧ range u = L} := by
-  refine ⟨fun ⟨u, _, _, h⟩ ↦ (range_nonempty u).ne_empty h, fun p ↦ ?_⟩
-  obtain ⟨⟨x, hx⟩, hxp⟩ :=
-    (isHomeomorph_domRestrict_eval_bidegreeMarkedSphereModuli hmn hemb hJ hadd hne).surjective p
-  induction x using Quotient.inductionOn with | h x =>
-  obtain ⟨u, z⟩ := x
-  have hp : p ∈ range u := ⟨z, (MarkedUnparametrizedMap.eval_mk u z).symm.trans hxp⟩
-  refine ⟨range u, ⟨⟨u, z, hx, rfl⟩, hp⟩, ?_⟩
-  rintro _ ⟨⟨v, w, hv, rfl⟩, hpv⟩
-  exact range_eq_range_of_mk_mem_bidegreeMarkedSphereModuli hmn hv hx (hemb _ _ hv) (hemb _ _ hx)
-    ⟨p, hpv, hp⟩
+/-- **A sphere of a ruling class passes through every point.** Let `J` be an almost complex
+structure on `S² × S²` tamed by the split form `pr₁^*(a • ω_FS) + pr₂^*(a • ω_FS)`, and let `(m, n)`
+be `(1, 0)` or `(0, 1)`. If there is a `J`-holomorphic sphere of bidegree `(m, n)` and all of them
+are embedded, then every point of `S² × S²` is the value of one of them at its marked point. -/
+theorem exists_mk_mem_bidegreeMarkedSphereModuli_apply_eq (x : OnePoint ℂ × OnePoint ℂ) :
+    ∃ (u : NonconstantMap (OnePoint ℂ) (OnePoint ℂ × OnePoint ℂ)) (z : OnePoint ℂ),
+      Quotient.mk _ (u, z) ∈ bidegreeMarkedSphereModuli J m n ∧ u z = x := by
+  obtain ⟨⟨y, hy⟩, hyx⟩ :=
+    (isHomeomorph_domRestrict_eval_bidegreeMarkedSphereModuli hmn hemb hJ hadd hne).surjective x
+  induction y using Quotient.inductionOn with | h y =>
+  exact ⟨y.1, y.2, hy, (MarkedUnparametrizedMap.eval_mk y.1 y.2).symm.trans hyx⟩
 
 end TauCeti

@@ -26,11 +26,16 @@ image, `DoubleCoset.map_mem_doubleCoset` transports membership when the left and
 map into target sets,
 `DoubleCoset.mem_doubleCoset_image_iff` transports membership along an injective multiplicative
 map, `DoubleCoset.map_mem_doubleCoset_map_iff` does so along a homomorphism whose kernel lies in the
-left subgroup, and `DoubleCoset.image_doubleCoset_subgroupOf` and
+left subgroup, `DoubleCoset.map_mem_doubleCoset_map_iff_exists_mem_ker` describes the preimage of a
+double coset along any homomorphism, and `DoubleCoset.image_doubleCoset_subgroupOf` and
 `DoubleCoset.mem_doubleCoset_subgroupOf_iff` specialize these to double cosets
 of restricted subgroups `H.subgroupOf E` and `K.subgroupOf E`. The equivalence
 `DoubleCoset.leftCosetsEquivOfComap` transports the space of left cosets inside a double coset
 when the right subgroup is a full preimage.
+`DoubleCoset.mem_doubleCoset_comap_iff_of_surjective` reflects double-coset membership for
+preimage subgroups along a surjective homomorphism, and `DoubleCoset.quotientEquivOfSurjective`
+identifies double-coset spaces when the left subgroup is a preimage and the right
+subgroup maps onto the target right subgroup.
 `Subgroup.mem_doubleCoset_subgroupOf_iff` compares double cosets in a subgroup `P` with
 double cosets in the ambient group.
 
@@ -297,6 +302,29 @@ theorem quotientMap_injective (hH : H'.comap φ = H) (hK : K.map φ = K') :
     rw [Subgroup.mem_comap, map_mul, map_mul, hy]
     simpa [mul_assoc] using ha
 
+/-- The map induced by `φ` is injective when `φ` has a left inverse `ψ` that carries `H'` into `H`
+and `K'` into `K`. -/
+theorem quotientMap_injective_of_leftInverse {ψ : G' →* G} (hψφ : Function.LeftInverse ψ φ)
+    (hH : H ≤ H'.comap φ) (hK : K ≤ K'.comap φ) (hH' : H' ≤ H.comap ψ) (hK' : K' ≤ K.comap ψ) :
+    Function.Injective (quotientMap φ hH hK) := by
+  have hid : ψ.comp φ = MonoidHom.id G := MonoidHom.ext hψφ
+  refine Function.LeftInverse.injective (g := quotientMap ψ hH' hK') fun q ↦ ?_
+  have h := congrFun (quotientMap_comp hH hK hH' hK') q
+  simpa only [hid, quotientMap_id, id_eq, Function.comp_apply] using h.symm
+
+variable (H K) in
+/-- The preimage under `φ` of the double coset of `φ a` for the images of `H` and `K` is the union
+of the double cosets `H (z * a) K` over `z` in the kernel of `φ`. -/
+theorem map_mem_doubleCoset_map_iff_exists_mem_ker {a x : G} :
+    φ x ∈ doubleCoset (φ a) (H.map φ : Set G') (K.map φ) ↔
+      ∃ z ∈ φ.ker, x ∈ doubleCoset (z * a) (H : Set G) K := by
+  simp only [mem_doubleCoset]
+  constructor
+  · rintro ⟨_, ⟨h, hh, rfl⟩, _, ⟨k, hk, rfl⟩, hx⟩
+    exact ⟨h⁻¹ * x * k⁻¹ * a⁻¹, by simp [MonoidHom.mem_ker, hx, mul_assoc], h, hh, k, hk, by group⟩
+  · rintro ⟨z, hz, h, hh, k, hk, rfl⟩
+    exact ⟨_, ⟨h, hh, rfl⟩, _, ⟨k, hk, rfl⟩, by simp [MonoidHom.mem_ker.1 hz]⟩
+
 /-- A homomorphism whose kernel lies in `H` reflects membership in double cosets: `φ x` lies in the
 double coset of `φ a` for the images of `H` and `K` exactly when `x` lies in `HaK`. -/
 theorem map_mem_doubleCoset_map_iff (hφ : φ.ker ≤ H) {a x : G} :
@@ -317,6 +345,49 @@ theorem quotientMap_surjective_iff (hH : H ≤ H'.comap φ) (hK : K ≤ K'.comap
     exact Set.mul_mem_mul (Set.mul_mem_mul ha ⟨x, rfl⟩) hb
   · obtain ⟨_, ⟨a, ha, _, ⟨x, rfl⟩, rfl⟩, b, hb, rfl⟩ := Set.eq_univ_iff_forall.1 h g
     exact ⟨mk H K x, DoubleCoset.eq.2 ⟨a, ha, b, hb, rfl⟩⟩
+
+/-- A surjective group homomorphism reflects membership in double cosets of preimage
+subgroups: `x` lies in the double coset of `a` for the preimages of `H'` and `K'` exactly
+when `φ x` lies in the double coset of `φ a` for `H'` and `K'`. -/
+theorem mem_doubleCoset_comap_iff_of_surjective (hφ : Function.Surjective φ) {a x : G} :
+    x ∈ doubleCoset a (H'.comap φ : Set G) (K'.comap φ) ↔
+      φ x ∈ doubleCoset (φ a) (H' : Set G') K' := by
+  have h := map_mem_doubleCoset_map_iff (H := H'.comap φ) (K := K'.comap φ) (a := a) (x := x)
+    (Subgroup.ker_le_comap φ H')
+  rw [Subgroup.map_comap_eq_self_of_surjective hφ,
+    Subgroup.map_comap_eq_self_of_surjective hφ] at h
+  exact h.symm
+
+open scoped Pointwise in
+/-- A surjective group homomorphism induces a bijection on double cosets when the left
+subgroup is the preimage of the target left subgroup and the right subgroup maps onto the
+target right subgroup. -/
+noncomputable def quotientEquivOfSurjective (hφ : Function.Surjective φ)
+    (hH : H'.comap φ = H) (hK : K.map φ = K') :
+    Quotient (H : Set G) K ≃ Quotient (H' : Set G') K' := by
+  have hK' : K ≤ K'.comap φ := Subgroup.map_le_iff_le_comap.1 hK.le
+  refine Equiv.ofBijective (quotientMap φ hH.ge hK') ⟨quotientMap_injective hH hK, ?_⟩
+  apply (quotientMap_surjective_iff hH.ge hK').2
+  rw [MonoidHom.coe_range, Set.range_eq_univ.mpr hφ, Set.mul_univ_of_one_mem H'.one_mem,
+    Set.univ_mul_of_one_mem K'.one_mem]
+
+/-- The equivalence for a surjective group homomorphism with the prescribed left preimage
+and right image sends the double coset of an element to the double coset of its image. -/
+@[simp]
+theorem quotientEquivOfSurjective_apply_mk (hφ : Function.Surjective φ)
+    (hH : H'.comap φ = H) (hK : K.map φ = K') (g : G) :
+    quotientEquivOfSurjective hφ hH hK (mk H K g) = mk H' K' (φ g) := by
+  -- The forward function of `Equiv.ofBijective` is the underlying quotient map.
+  change quotientMap φ hH.ge (Subgroup.map_le_iff_le_comap.1 hK.le) (mk H K g) = _
+  rw [quotientMap_apply_mk]
+
+/-- For a surjective group homomorphism with the prescribed left preimage and right
+image, the inverse equivalence sends the double coset of `φ g` to the double coset of `g`. -/
+@[simp]
+theorem quotientEquivOfSurjective_symm_apply_mk (hφ : Function.Surjective φ)
+    (hH : H'.comap φ = H) (hK : K.map φ = K') (g : G) :
+    (quotientEquivOfSurjective hφ hH hK).symm (mk H' K' (φ g)) = mk H K g :=
+  (Equiv.symm_apply_eq _).2 (quotientEquivOfSurjective_apply_mk hφ hH hK g).symm
 
 end QuotientMap
 

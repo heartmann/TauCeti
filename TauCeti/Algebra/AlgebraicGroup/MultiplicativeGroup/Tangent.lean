@@ -7,12 +7,18 @@ module
 
 public import Mathlib.RingTheory.HopfAlgebra.MonoidAlgebra
 public import TauCeti.Algebra.AlgebraicGroup.Dynamic.Points
+public import TauCeti.Algebra.AlgebraicGroup.Tangent.Cotangent
+public import TauCeti.Algebra.AlgebraicGroup.Tangent.CounitPoints
 public import TauCeti.Algebra.AlgebraicGroup.Tangent.DerivationMap
 public import TauCeti.Algebra.AlgebraicGroup.Tangent.Lie.Basic
 public import TauCeti.Algebra.AlgebraicGroup.Tangent.Naturality
 public import TauCeti.Algebra.DualNumber.Basic
 public import TauCeti.Algebra.Polynomial.Laurent.Basic
+import TauCeti.Algebra.AlgebraicGroup.Tangent.Cotangent.MonoidAlgebra
 import TauCeti.Algebra.AlgebraicGroup.Tangent.Map
+import TauCeti.Algebra.Module.Equiv.SpanSingleton
+import TauCeti.GroupTheory.SpecificGroups.Cyclic.Basic
+import TauCeti.LinearAlgebra.Span.Singleton
 
 /-!
 # The tangent Lie algebra of the multiplicative group
@@ -32,12 +38,18 @@ even when `B` is noncommutative. For commutative `B`, the tangent Lie bracket va
   `TauCeti.MultiplicativeGroup.derivationMulEquivTangentKer_tangentLinearEquiv_symm`: the
   dual-number point attached to `tangentLinearEquiv.symm b` is Laurent evaluation at the
   dual-number unit `1 + ε b`.
+* `TauCeti.MultiplicativeGroup.dualNumberPoint_tangentLinearEquiv_symm` and
+  `BialgHom.dualNumberPoint_derivationComp_tangentLinearEquiv_symm`: the same two computations for
+  `Derivation.dualNumberPoint`, whose dual numbers have coefficients in `B` itself.
 * `BialgHom.derivationMulEquivTangentKer_derivationComp_tangentLinearEquiv_symm`: the dual-number
   tangent point of a cocharacter's differential at `b` is `Cocharacter.pointsHom` at `1 + ε b`.
 * `TauCeti.MultiplicativeGroup.tangent_bracket_eq_zero`: the tangent Lie bracket of `𝔾ₘ`
   vanishes.
 * `TauCeti.MultiplicativeGroup.mapValue_derivationComp_tangentLinearEquiv_symm_one`:
   coefficient change preserves a cocharacter's unit tangent differential.
+* `TauCeti.MultiplicativeGroup.span_singleton_cotangentMap_T_one_eq_top`,
+  `TauCeti.MultiplicativeGroup.finrank_cotangentSpace`: the cotangent space of `𝔾ₘ` at the identity
+  has rank one and is spanned by the class of `T`.
 * `TauCeti.MultiplicativeGroup.derivationComp_invert`: pulling a tangent derivation of `𝔾ₘ`
   back along inversion `T ↦ T⁻¹` negates it.
 
@@ -58,7 +70,7 @@ namespace TauCeti
 
 namespace MultiplicativeGroup
 
-open TauCeti.Bialgebra TrivSqZeroExt
+open TauCeti.Bialgebra _root_.TrivSqZeroExt
 
 universe u w
 
@@ -239,12 +251,62 @@ theorem derivationMulEquivTangentKer_tangentLinearEquiv_symm (b : B) :
     rw [derivationMulEquivTangentKer_apply_ofConv, WithConv.ofConv_toConv, toAdd_ofAdd]
     exact derivationToTrivSqZeroExtEquivLift_tangentLinearEquiv_symm b
 
+/-- The dual-number point `1 + ε d` of the tangent vector `d = tangentLinearEquiv.symm b` of `𝔾ₘ`
+is the dual-number unit `1 + ε b`. -/
+@[simp]
+theorem dualNumberPoint_tangentLinearEquiv_symm {R : Type u} [CommRing R] [Algebra R B] (b : B) :
+    ((tangentLinearEquiv (R := R) (B := B)).symm b).dualNumberPoint =
+      WithConv.toConv (laurentEval (dualNumberUnit b)) := by
+  refine WithConv.ofConv_injective (laurentEval_unique _ _ ?_)
+  rw [Derivation.dualNumberPoint_apply, tangentLinearEquiv_symm_apply_T, coe_dualNumberUnit,
+    LaurentPolynomial.counit_T, map_one, inl_one, one_zsmul]
+
 /-- **The tangent Lie algebra of `𝔾ₘ` is abelian.** -/
 @[simp]
 theorem tangent_bracket_eq_zero (d e : Derivation R H C) : ⁅d, e⁆ = 0 :=
   trivial_lie_zero _ _ d e
 
 end Lie
+
+section Cotangent
+
+variable (R : Type u) [CommRing R]
+
+/-- The cotangent class of the coordinate `T` spans the cotangent space of `𝔾ₘ`. -/
+theorem span_singleton_cotangentMap_T_one_eq_top :
+    Submodule.span R {cotangentMap R R[T;T⁻¹] (LaurentPolynomial.T 1)} = ⊤ := by
+  -- `T` is the basis element of a generator of the infinite cyclic group
+  rw [← (AddMonoidAlgebra.toMultiplicativeBialgEquiv R R ℤ).cotangentSpaceEquiv
+      |>.span_singleton_apply_eq_top_iff, BialgEquiv.cotangentSpaceEquiv_cotangentMap,
+    LaurentPolynomial.T, AddMonoidAlgebra.toMultiplicativeBialgEquiv_single]
+  exact span_singleton_cotangentMap_single_one_eq_top_of_forall_mem_zpowers R _
+    Int.mem_zpowers_ofAdd_one
+
+/-- Some linear functional on the cotangent space of `𝔾ₘ` takes the value one on the class of `T`:
+the one which belongs to the tangent vector with parameter one. -/
+private theorem exists_apply_cotangentMap_T_one_eq_one :
+    ∃ φ : CotangentSpace R R[T;T⁻¹] →ₗ[R] R,
+      φ (cotangentMap R R[T;T⁻¹] (LaurentPolynomial.T 1)) = 1 :=
+  ⟨Derivation.cotangentLinearEquiv.symm (tangentLinearEquiv.symm 1), by
+    rw [← Derivation.algEquivSelf_cotangentLinearEquiv_apply, LinearEquiv.apply_symm_apply,
+      ← tangentLinearEquiv_apply, LinearEquiv.apply_symm_apply]⟩
+
+/-- The cotangent space of `𝔾ₘ` at the identity has rank one. -/
+@[simp]
+theorem finrank_cotangentSpace [Nontrivial R] :
+    Module.finrank R (CotangentSpace R R[T;T⁻¹]) = 1 := by
+  obtain ⟨φ, hφ⟩ := exists_apply_cotangentMap_T_one_eq_one R
+  exact Module.finrank_of_bijective_toSpanSingleton <|
+    Submodule.toSpanSingleton_bijective_of_apply_eq_one
+      (span_singleton_cotangentMap_T_one_eq_top R) hφ
+
+/-- The cotangent class of the coordinate `T` of `𝔾ₘ` is not zero. -/
+theorem cotangentMap_T_one_ne_zero [Nontrivial R] :
+    cotangentMap R R[T;T⁻¹] (LaurentPolynomial.T 1) ≠ 0 := fun h ↦ by
+  obtain ⟨φ, hφ⟩ := exists_apply_cotangentMap_T_one_eq_one R
+  simp [h] at hφ
+
+end Cotangent
 
 end
 
@@ -282,5 +344,17 @@ theorem derivationMulEquivTangentKer_derivationComp_tangentLinearEquiv_symm
   exact (congrArg
     (BialgHom.mapDomain (A := DualNumber (Bialgebra.CounitAlgebra R H B)) l) hgm).trans
     (by rw [hb]; rfl)
+
+/-- The dual-number point `1 + ε dl(b)` attached to the differential of a cocharacter `l` on the
+tangent vector `b` of `𝔾ₘ` is the image of the dual-number unit `1 + ε b` under `l`. -/
+@[simp]
+theorem dualNumberPoint_derivationComp_tangentLinearEquiv_symm {R H B : Type*} [CommRing R]
+    [CommRing H] [HopfAlgebra R H] [CommRing B] [Algebra R B] (l : H →ₐc[R] LaurentPolynomial R)
+    (b : B) :
+    (derivationComp (B := B) l
+        ((MultiplicativeGroup.tangentLinearEquiv (R := R) (B := B)).symm b)).dualNumberPoint =
+      Cocharacter.pointsHom (DualNumber B) l (dualNumberUnit b) := by
+  rw [← Derivation.mapDomain_dualNumberPoint,
+    MultiplicativeGroup.dualNumberPoint_tangentLinearEquiv_symm, Cocharacter.pointsHom_apply]
 
 end BialgHom

@@ -76,7 +76,7 @@ theorem polar_modTwo_mk (x y : WallLattice F.rank) :
 /-- The polar pairing remains nonsingular modulo two, including in rank zero. -/
 theorem nondegenerate_polarBilin_modTwo : F.modTwo.polarBilin.Nondegenerate := by
   unfold modTwo
-  apply QuadraticMap.nondegenerate_polarBilin_descendModTwo _ F.unimodular
+  apply QuadraticMap.nondegenerate_polarBilin_descendModTwo _ F.pairing F.unimodular
   intro x y
   rw [← QuadraticMap.polar_descendModTwo_mk]
   exact F.polar_modTwo_mk x y

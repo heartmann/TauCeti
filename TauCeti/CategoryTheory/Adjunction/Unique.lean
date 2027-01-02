@@ -13,7 +13,11 @@ public import Mathlib.CategoryTheory.Adjunction.Unique
 
 This file supplements `Mathlib.CategoryTheory.Adjunction.Unique` with compatibility of the
 adjunction hom-set bijection under `Adjunction.rightAdjointUniq`
-(`CategoryTheory.Adjunction.homEquiv_comp_rightAdjointUniq_hom_app`), and with invariance of
+(`CategoryTheory.Adjunction.homEquiv_comp_rightAdjointUniq_hom_app`) and
+`Adjunction.leftAdjointUniq`
+(`CategoryTheory.Adjunction.homEquiv_leftAdjointUniq_hom_app_comp`), with the fact that
+`Adjunction.leftAdjointUniq` is conjugate to the identity of the right adjoint
+(`CategoryTheory.Adjunction.conjugateEquiv_leftAdjointUniq_hom`), and with invariance of
 mates when both left adjoints are replaced through `Adjunction.leftAdjointUniq`
 (`CategoryTheory.Adjunction.mateEquiv_leftAdjointUniq`).
 -/
@@ -37,6 +41,30 @@ theorem homEquiv_comp_rightAdjointUniq_hom_app {F : C ⥤ D} {G G' : D ⥤ C}
   rw [homEquiv_unit, homEquiv_unit, Category.assoc, (rightAdjointUniq adj1 adj2).hom.naturality f,
     unit_rightAdjointUniq_hom_app_assoc]
 
+/-- For any two left adjoints to the same right adjoint, applying the first adjunction's hom-set
+bijection after precomposing with the comparison `leftAdjointUniq` yields the second adjunction's
+hom-set bijection. -/
+@[simp]
+theorem homEquiv_leftAdjointUniq_hom_app_comp {F F' : C ⥤ D} {G : D ⥤ C}
+    (adj1 : F ⊣ G) (adj2 : F' ⊣ G) {x : C} {y : D} (f : F'.obj x ⟶ y) :
+    adj1.homEquiv x y ((leftAdjointUniq adj1 adj2).hom.app x ≫ f) = adj2.homEquiv x y f := by
+  rw [homEquiv_naturality_right, homEquiv_leftAdjointUniq_hom_app, homEquiv_unit]
+
+/-- The comparison of two left adjoints of `G` is conjugate to the identity of `G`. -/
+@[simp]
+theorem conjugateEquiv_leftAdjointUniq_hom {F F' : C ⥤ D} {G : D ⥤ C}
+    (adj1 : F ⊣ G) (adj2 : F' ⊣ G) :
+    conjugateEquiv adj2 adj1 (leftAdjointUniq adj1 adj2).hom = 𝟙 G := by
+  simp [leftAdjointUniq]
+
+/-- The inverse of the comparison of two left adjoints of `G` is conjugate to the identity of
+`G`. -/
+@[simp]
+theorem conjugateEquiv_leftAdjointUniq_inv {F F' : C ⥤ D} {G : D ⥤ C}
+    (adj1 : F ⊣ G) (adj2 : F' ⊣ G) :
+    conjugateEquiv adj1 adj2 (leftAdjointUniq adj1 adj2).inv = 𝟙 G := by
+  simp [leftAdjointUniq]
+
 section Mates
 
 variable {C D E F : Type*} [Category* C] [Category* D] [Category* E] [Category* F]
@@ -52,11 +80,8 @@ theorem mateEquiv_leftAdjointUniq (adj₁ : L₁ ⊣ R₁) (adj₁' : L₁' ⊣ 
       ((α.whiskerLeft (leftAdjointUniq adj₁ adj₁').inv).whiskerRight
         (leftAdjointUniq adj₂ adj₂').hom) =
       mateEquiv adj₁' adj₂' α := by
-  have h₁ : conjugateEquiv adj₁ adj₁' (leftAdjointUniq adj₁ adj₁').inv = 𝟙 R₁ := by
-    simp [leftAdjointUniq]
-  have h₂ : conjugateEquiv adj₂' adj₂ (leftAdjointUniq adj₂ adj₂').hom = 𝟙 R₂ := by
-    simp [leftAdjointUniq]
-  rw [mateEquiv_conjugateEquiv_vcomp _ adj₂', conjugateEquiv_mateEquiv_vcomp _ adj₁', h₁, h₂]
+  rw [mateEquiv_conjugateEquiv_vcomp _ adj₂', conjugateEquiv_mateEquiv_vcomp _ adj₁',
+    conjugateEquiv_leftAdjointUniq_inv, conjugateEquiv_leftAdjointUniq_hom]
   ext P
   simp [TwoSquare.whiskerTop, TwoSquare.whiskerBottom]
 

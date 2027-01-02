@@ -5,6 +5,7 @@ Authors: The Tau Ceti contributors
 -/
 module
 
+public import TauCeti.RingTheory.Localization.Away.Basic
 public import TauCeti.RingTheory.Perfectoid.Basic
 public import TauCeti.RingTheory.Perfectoid.UniformTilt.Plus
 import Mathlib.Algebra.CharP.Subring
@@ -725,7 +726,7 @@ theorem isInducing_of_forall_isPowerBounded_uniformTilt [IsPerfectoidTateRing p 
       hπt.isUnit hN hbd (hn (Set.mul_mem_mul rfl rfl))
       (mem_powerBoundedSubring.mp hs), ?_⟩
     linear_combination s * hinv
-  exact isInducing_of_isBounded_preimage_powerBoundedSubring (hπu.map hS) hψc hW
+  exact isInducing_of_isBounded_preimage_powerBoundedSubring (hπu.map hS) hψc.continuousAt hW
 
 variable [IsPerfectoidTateRing p D]
 

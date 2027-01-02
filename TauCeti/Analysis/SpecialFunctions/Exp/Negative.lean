@@ -49,6 +49,12 @@ theorem coe_expNeg_coe_eq_ofReal (t : ℝ≥0) :
     (expNeg (t : ℝ≥0∞) : ℝ≥0∞) = ENNReal.ofReal (Real.exp (-t)) := by
   rw [expNeg_coe, ofNNReal_toNNReal]
 
+/-- For finite `x`, the extended negative exponential agrees with the real one at `x.toReal`. -/
+theorem coe_expNeg_eq_ofReal {x : ℝ≥0∞} (hx : x ≠ ∞) :
+    (expNeg x : ℝ≥0∞) = ENNReal.ofReal (Real.exp (-x.toReal)) := by
+  lift x to ℝ≥0 using hx
+  simpa only [ENNReal.coe_toReal] using coe_expNeg_coe_eq_ofReal x
+
 /-- At a nonnegative real argument, the negative exponential agrees with the real formula. -/
 theorem coe_expNeg_ofReal {x : ℝ} (hx : 0 ≤ x) :
     (expNeg (ENNReal.ofReal x) : ℝ≥0∞) = ENNReal.ofReal (Real.exp (-x)) := by
@@ -56,6 +62,14 @@ theorem coe_expNeg_ofReal {x : ℝ} (hx : 0 ≤ x) :
 
 /-- The negative exponential at zero is one. -/
 @[simp] theorem expNeg_zero : expNeg 0 = 1 := by simp [expNeg]
+
+/-- At a real argument, the complement of the negative exponential agrees with the real formula.
+Both sides are zero when `x ≤ 0`. -/
+theorem one_sub_expNeg_ofReal (x : ℝ) :
+    1 - (expNeg (ENNReal.ofReal x) : ℝ≥0∞) = ENNReal.ofReal (1 - Real.exp (-x)) := by
+  rcases le_total 0 x with hx | hx
+  · rw [coe_expNeg_ofReal hx, ofReal_sub _ (Real.exp_nonneg _), ofReal_one]
+  · simp [ofReal_of_nonpos, hx]
 
 /-- Only an infinite argument contributes zero. -/
 @[simp] theorem expNeg_eq_zero_iff {x : ℝ≥0∞} : expNeg x = 0 ↔ x = ∞ := by

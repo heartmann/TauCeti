@@ -7,6 +7,7 @@ module
 
 public import TauCeti.Algebra.AlgebraicGroup.Dynamic.Parabolic
 public import Mathlib.GroupTheory.GroupExtension.Basic
+import TauCeti.Algebra.Group.Subgroup.SplitKernel
 import Mathlib.Tactic.Group
 
 /-!
@@ -72,6 +73,30 @@ noncomputable def limitToLevi : parabolic A l →* levi A l :=
 theorem coe_limitToLevi_apply (g : parabolic A l) :
     (limitToLevi A l g : WithConv (H →ₐ[R] A)) = limit A l g :=
   by simp [limitToLevi]
+
+variable {A l} in
+/-- The Levi-valued limit of a point is trivial exactly when the point lies in the dynamic unipotent
+subgroup. -/
+@[simp]
+theorem limitToLevi_eq_one_iff {g : parabolic A l} :
+    limitToLevi A l g = 1 ↔ (g : WithConv (H →ₐ[R] A)) ∈ unipotent A l := by
+  rw [Subtype.ext_iff, coe_limitToLevi_apply, OneMemClass.coe_one, mem_unipotent_iff]
+  exact ⟨fun h ↦ ⟨g.property, h⟩, fun ⟨_, h⟩ ↦ h⟩
+
+variable {A l} in
+/-- A subgroup that contains the dynamic unipotent subgroup contains a point of the dynamic
+parabolic exactly when it contains the limit of this point. -/
+theorem limit_mem_iff_of_unipotent_le {K : Subgroup (WithConv (H →ₐ[R] A))}
+    (hK : unipotent A l ≤ K) (g : parabolic A l) : limit A l g ∈ K ↔ g.val ∈ K := by
+  rw [← K.mul_mem_cancel_left (hK (mul_limit_inv_mem_unipotent g.property)), inv_mul_cancel_right]
+
+variable {A l} in
+/-- If a subgroup `K` of `G(A)` contains `U(l)(A)`, a point of `P(l)(A)` lies in `K` exactly when
+its limit lies in the subgroup `K ∩ Z(l)(A)` of `Z(l)(A)`. -/
+theorem limitToLevi_mem_subgroupOf_iff {K : Subgroup (WithConv (H →ₐ[R] A))}
+    (hK : unipotent A l ≤ K) (g : parabolic A l) :
+    limitToLevi A l g ∈ K.subgroupOf (levi A l) ↔ g.val ∈ K := by
+  rw [Subgroup.mem_subgroupOf, coe_limitToLevi_apply, limit_mem_iff_of_unipotent_le hK]
 
 /-- Inclusion of the dynamic unipotent subgroup into the dynamic parabolic. -/
 noncomputable def unipotentToParabolic : unipotent A l →* parabolic A l :=
@@ -215,6 +240,84 @@ theorem coe_leviDecompositionMulEquiv_symm_apply_left (g : parabolic A l) :
   simp only [coe_unipotentToParabolic_apply, coe_leviToParabolic_apply, Subgroup.coe_mul] at h
   rw [← h, leviDecompositionMulEquiv_symm_apply_right, coe_limitToLevi_apply]
   group
+
+variable {A l} {K : Subgroup (WithConv (H →ₐ[R] A))}
+
+/-- The inverse image of a subgroup under the limit is the product of its intersection
+with the Levi and the dynamic unipotent subgroup. -/
+theorem limit_mem_iff_mem_levi_inf_sup_unipotent (g : parabolic A l) :
+    limit A l g ∈ K ↔ g.val ∈ (levi A l ⊓ K) ⊔ unipotent A l := by
+  have hker : (limitToLevi A l).ker.map (parabolic A l).subtype = unipotent A l := by
+    rw [← range_unipotentToParabolic_eq_ker_limitToLevi, unipotentToParabolic,
+      Subgroup.inclusion_range, Subgroup.map_subgroupOf_eq_of_le unipotent_le_parabolic]
+  have hlevi : ((K.subgroupOf (levi A l)).map (leviToParabolic A l)).map
+      (parabolic A l).subtype = levi A l ⊓ K := by
+    rw [Subgroup.map_map, leviToParabolic, Subgroup.subtype_comp_inclusion,
+      Subgroup.subgroupOf_map_subtype, inf_comm K (levi A l)]
+  have hpreimage : ((K.subgroupOf (levi A l)).comap (limitToLevi A l)).map
+      (parabolic A l).subtype = (levi A l ⊓ K) ⊔ unipotent A l := by
+    rw [Subgroup.comap_eq_ker_sup_map_of_rightInverse _ (limitToLevi_leviToParabolic A l),
+      Subgroup.map_sup, hker, hlevi, sup_comm (unipotent A l) (levi A l ⊓ K)]
+  rw [← hpreimage, ← coe_limitToLevi_apply, ← Subgroup.mem_subgroupOf, ← Subgroup.mem_comap]
+  exact (Subgroup.mem_map_iff_mem (f := (parabolic A l).subtype) Subtype.val_injective).symm
+
+/-- Replacing the Levi by the whole parabolic in the product formula is valid exactly
+when the limit preserves the subgroup inside the parabolic. -/
+theorem parabolic_inf_sup_unipotent_eq_iff :
+    (parabolic A l ⊓ K) ⊔ unipotent A l = (levi A l ⊓ K) ⊔ unipotent A l ↔
+      ∀ g : parabolic A l, g.val ∈ K → limit A l g ∈ K := by
+  constructor
+  · intro he g hg
+    rw [limit_mem_iff_mem_levi_inf_sup_unipotent, ← he]
+    exact Subgroup.mem_sup_left (Subgroup.mem_inf.mpr ⟨g.property, hg⟩)
+  · intro h
+    refine le_antisymm (sup_le ?_ le_sup_right)
+      (sup_le_sup (inf_le_inf_right _ levi_le_parabolic) le_rfl)
+    exact fun g hg ↦ (limit_mem_iff_mem_levi_inf_sup_unipotent ⟨g, hg.1⟩).mp
+      (h ⟨g, hg.1⟩ hg.2)
+
+/-- Multiplication in Levi-first order restricts to a bijection on intersections with
+any subgroup preserved by the limit of the cocharacter. -/
+noncomputable def leviDecompositionInfEquiv
+    (hK : ∀ g : parabolic A l, g.val ∈ K → limit A l g ∈ K) :
+    (↥(levi A l ⊓ K) × ↥(unipotent A l ⊓ K)) ≃ ↥(parabolic A l ⊓ K) where
+  toFun x := ⟨x.1.val * x.2.val,
+    mul_mem ⟨levi_le_parabolic x.1.property.1, x.1.property.2⟩
+      ⟨unipotent_le_parabolic x.2.property.1, x.2.property.2⟩⟩
+  invFun g :=
+    let p : parabolic A l := ⟨g.val, g.property.1⟩
+    have hz := hK p g.property.2
+    (⟨limit A l p, limit_mem_levi p, hz⟩,
+      ⟨(limit A l p)⁻¹ * g.val, limit_inv_mul_mem_unipotent p.property,
+        K.mul_mem (K.inv_mem hz) g.property.2⟩)
+  left_inv x := by
+    have hd : Disjoint (unipotent A l) (levi A l) :=
+      disjoint_iff.mpr unipotent_inf_levi
+    apply Subgroup.mul_injective_of_disjoint (hd.symm.mono inf_le_left inf_le_left)
+    exact mul_inv_cancel_left _ _
+  right_inv g := Subtype.ext (mul_inv_cancel_left _ _)
+
+/-- The restricted Levi decomposition in the forward direction is multiplication. -/
+@[simp]
+theorem coe_leviDecompositionInfEquiv_apply
+    (hK : ∀ g : parabolic A l, g.val ∈ K → limit A l g ∈ K)
+    (x : ↥(levi A l ⊓ K) × ↥(unipotent A l ⊓ K)) :
+    (leviDecompositionInfEquiv hK x).val = x.1.val * x.2.val := (rfl)
+
+/-- The first coordinate of the restricted decomposition is the limit. -/
+@[simp]
+theorem coe_leviDecompositionInfEquiv_symm_apply_fst
+    (hK : ∀ g : parabolic A l, g.val ∈ K → limit A l g ∈ K)
+    (g : ↥(parabolic A l ⊓ K)) :
+    ((leviDecompositionInfEquiv hK).symm g).1.val = limit A l ⟨g.val, g.property.1⟩ := (rfl)
+
+/-- Removing the limit on the left gives the second coordinate. -/
+@[simp]
+theorem coe_leviDecompositionInfEquiv_symm_apply_snd
+    (hK : ∀ g : parabolic A l, g.val ∈ K → limit A l g ∈ K)
+    (g : ↥(parabolic A l ⊓ K)) :
+    ((leviDecompositionInfEquiv hK).symm g).2.val =
+      (limit A l ⟨g.val, g.property.1⟩)⁻¹ * g.val := (rfl)
 
 end
 

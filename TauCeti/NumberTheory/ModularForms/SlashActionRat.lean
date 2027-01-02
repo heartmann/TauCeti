@@ -7,6 +7,8 @@ module
 
 public import TauCeti.NumberTheory.HeckeRing.GLn.Basic
 public import TauCeti.NumberTheory.ModularForms.Basic
+import TauCeti.LinearAlgebra.Matrix.GeneralLinearGroup.Map
+import TauCeti.NumberTheory.ModularForms.Cusps.Basic
 
 /-!
 # The weight-`k` slash action of `GL(2, ℚ)`
@@ -127,6 +129,14 @@ lemma det_map_ratCast_pos {g : GL (Fin 2) ℚ} (hg : 0 < (g : Matrix (Fin 2) (Fi
       Matrix (Fin 2) (Fin 2) ℝ).det := by
   rw [Matrix.GeneralLinearGroup.val_map_apply, ← RingHom.mapMatrix_apply, ← RingHom.map_det]
   simpa using hg
+
+/-- Slashing a function `F : ℍ → ℂ` by the rational shift matrix `[1, x; 0, 1]` in any weight
+`k` is the shift `τ ↦ F (x +ᵥ τ)`. -/
+lemma rat_slash_upperRightHom_apply (k : ℤ) (x : ℚ) (F : ℍ → ℂ) (τ : ℍ) :
+    (F ∣[k] (Matrix.GeneralLinearGroup.upperRightHom x : GL (Fin 2) ℚ)) τ =
+      F ((x : ℝ) +ᵥ τ) := by
+  rw [rat_slash, Matrix.GeneralLinearGroup.map_upperRightHom,
+    TauCeti.ModularForm.slash_upperRightHom_apply, eq_ratCast]
 
 /-- **The expanded formula for a positive-determinant rational slash**, with no `σ` twist:
 
@@ -313,6 +323,17 @@ theorem ratJ_mul_ratJ : ratJ * ratJ = 1 :=
 @[simp]
 theorem ratJ_sq : ratJ ^ 2 = 1 := by
   rw [sq, ratJ_mul_ratJ]
+
+/-- Right multiplication by `ratJ` is an involution. -/
+@[simp]
+theorem mul_ratJ_mul_ratJ (γ : GL (Fin 2) ℚ) : γ * ratJ * ratJ = γ := by
+  rw [mul_assoc, ratJ_mul_ratJ, mul_one]
+
+/-- Right multiplication by `ratJ` changes the sign of the determinant: `γ * ratJ` has positive
+determinant exactly when `γ` has negative determinant. -/
+theorem mul_ratJ_mem_glpos_iff {γ : GL (Fin 2) ℚ} : γ * ratJ ∈ GL(2, ℚ)⁺ ↔ γ.det.val < 0 := by
+  rw [mem_glpos, map_mul, Units.val_mul, GeneralLinearGroup.val_det_apply ratJ, det_ratJ,
+    mul_neg_one, neg_pos]
 
 @[simp]
 theorem ratJ_inv : ratJ⁻¹ = ratJ :=

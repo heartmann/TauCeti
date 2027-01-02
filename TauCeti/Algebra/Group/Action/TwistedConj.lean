@@ -28,11 +28,37 @@ Twisted conjugates can be moved into a set by successive approximation along a s
 (`MonoidHom.exists_twistedConjugate_mem_of_forall_exists_prod_inv_mul_mem`). No topology is needed:
 it suffices that the products `g 0 * ⋯ * g (k - 1)` of elements `g k` of the subgroups have a limit
 with respect to these subgroups.
+
+For a monoid that acts on a group by endomorphisms, the formula `g * a * (σ • g)⁻¹` is used
+directly, for instance for cocycles. The identity, composition and inverse laws of twisted
+conjugation in this form are `TauCeti.one_mul_mul_smul_one_inv`, `TauCeti.mul_mul_smul_mul_inv` and
+`TauCeti.inv_mul_mul_mul_smul_inv_inv`.
 -/
 
 public section
 
 open scoped Pointwise
+
+namespace TauCeti
+
+variable {Γ A : Type*} [Monoid Γ] [Group A] [MulDistribMulAction Γ A]
+
+/-- The `σ`-twisted conjugate of `a` by `1` is `a`. -/
+theorem one_mul_mul_smul_one_inv (σ : Γ) (a : A) : 1 * a * (σ • (1 : A))⁻¹ = a := by
+  rw [smul_one, inv_one, one_mul, mul_one]
+
+/-- The `σ`-twisted conjugate of `a` by `h * g` is the twisted conjugate by `h` of the twisted
+conjugate by `g`. -/
+theorem mul_mul_smul_mul_inv (σ : Γ) (h g a : A) :
+    h * g * a * (σ • (h * g))⁻¹ = h * (g * a * (σ • g)⁻¹) * (σ • h)⁻¹ := by
+  simp only [smul_mul', mul_inv_rev, mul_assoc]
+
+/-- The `σ`-twisted conjugation by `g⁻¹` is the inverse of the one by `g`. -/
+theorem inv_mul_mul_mul_smul_inv_inv (σ : Γ) (g a : A) :
+    g⁻¹ * (g * a * (σ • g)⁻¹) * (σ • g⁻¹)⁻¹ = a := by
+  rw [← mul_mul_smul_mul_inv, inv_mul_cancel, one_mul_mul_smul_one_inv]
+
+end TauCeti
 
 namespace MonoidHom
 
@@ -57,6 +83,16 @@ theorem mem_stabilizer_twistedConjAction_iff (F : G →* G) (b j : G) :
     j ∈ @MulAction.stabilizer G G _ F.twistedConjAction b ↔ j * b * (F j)⁻¹ = b := by
   let := F.twistedConjAction
   rw [MulAction.mem_stabilizer_iff, twistedConjAction_smul]
+
+/-- If `g` carries `c` to `b` under twisted conjugation and `j` stabilizes `b`, then `j * g` carries
+`c` to `b`. -/
+theorem mul_mul_inv_eq_of_mem_stabilizer_twistedConjAction (F : G →* G) {b c g j : G}
+    (hj : j ∈ @MulAction.stabilizer G G _ F.twistedConjAction b) (hc : g * c * (F g)⁻¹ = b) :
+    j * g * c * (F (j * g))⁻¹ = b := by
+  calc j * g * c * (F (j * g))⁻¹ = j * (g * c * (F g)⁻¹) * (F j)⁻¹ := by
+        rw [map_mul, mul_inv_rev]
+        simp only [mul_assoc]
+    _ = b := by rw [hc, (F.mem_stabilizer_twistedConjAction_iff b j).mp hj]
 
 /-- The twisted conjugate of `b` by `g`: the `σ`-twisted action of `g⁻¹` on `b`. -/
 def twistedConjugate (σ : G →* G) (b g : G) : G :=

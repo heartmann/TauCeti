@@ -5,7 +5,10 @@ Authors: The Tau Ceti contributors
 -/
 module
 
+public import Mathlib.Analysis.InnerProductSpace.Harmonic.Basic
 public import Mathlib.Analysis.InnerProductSpace.Laplacian
+import Mathlib.Analysis.Calculus.Deriv.Add
+import Mathlib.Analysis.Calculus.Deriv.Mul
 import Mathlib.Analysis.Complex.Isometry
 import Mathlib.Analysis.InnerProductSpace.Harmonic.Constructions
 import TauCeti.Analysis.Calculus.FDeriv.RestrictScalars
@@ -29,10 +32,18 @@ hyperbolic Laplacian; the automorphy factors of a slash action pass through it b
 with a holomorphic factor
 (`TauCeti.laplacian_fun_mul_eq_mul_laplacian_add_deriv_mul_conjWirtingerDeriv`).
 
+In particular harmonic functions pull back to harmonic functions under holomorphic maps, which is
+what makes harmonicity a notion on Riemann surfaces, independent of the chart.
+
 ## Main results
 
 * `TauCeti.laplacian_comp_eq_norm_deriv_sq_smul`: `Δ (f ∘ m) z = ‖m' z‖² • Δ f (m z)` for `m`
   holomorphic at `z`.
+* `InnerProductSpace.HarmonicAt.comp_analyticAt`,
+  `InnerProductSpace.HarmonicOnNhd.comp_analyticOnNhd`: a harmonic function composed with a
+  holomorphic map is harmonic.
+* `TauCeti.laplacian_comp_add_mul`: the case `Δ (ζ ↦ f (z + a ζ)) = ‖a‖² • (Δ f) (z + a ζ)` of an
+  affine map.
 
 ## References
 
@@ -63,5 +74,30 @@ theorem laplacian_comp_eq_norm_deriv_sq_smul {f : ℂ → F} {m : ℂ → ℂ} {
   -- The second derivative of `m` enters only through `Δ m z`, which is zero.
   have hΔm : Δ m z = 0 := hm.harmonicAt.2.self_of_nhds
   simpa [hΔm] using! hf.laplacian_fun_comp_of_fderiv_eq_smul (hm.restrict_scalars ℝ) hd
+
+/-- **Harmonic functions pull back under holomorphic maps.** If `f` is harmonic at `m z` and `m` is
+holomorphic at `z`, then `f ∘ m` is harmonic at `z`. -/
+theorem _root_.InnerProductSpace.HarmonicAt.comp_analyticAt {f : ℂ → F} {m : ℂ → ℂ} {z : ℂ}
+    (hf : HarmonicAt f (m z)) (hm : AnalyticAt ℂ m z) : HarmonicAt (f ∘ m) z := by
+  refine ⟨hf.1.comp z (hm.contDiffAt.restrict_scalars ℝ), ?_⟩
+  filter_upwards [hm.continuousAt.eventually hf.eventually, hm.eventually_analyticAt]
+    with w hw hmw
+  rw [laplacian_comp_eq_norm_deriv_sq_smul hw.1 hmw.contDiffAt, hw.2.self_of_nhds, Pi.zero_apply,
+    smul_zero, Pi.zero_apply]
+
+/-- A function harmonic on `s`, composed with a map holomorphic on `t` that sends `t` into `s`, is
+harmonic on `t`. -/
+theorem _root_.InnerProductSpace.HarmonicOnNhd.comp_analyticOnNhd {f : ℂ → F} {m : ℂ → ℂ}
+    {s t : Set ℂ} (hf : HarmonicOnNhd f s) (hm : AnalyticOnNhd ℂ m t) (hmt : Set.MapsTo m t s) :
+    HarmonicOnNhd (f ∘ m) t :=
+  fun z hz ↦ (hf (m z) (hmt hz)).comp_analyticAt (hm z hz)
+
+/-- The Laplacian of an affine reparametrization `ζ ↦ f (z + a ζ)` of a map of the plane is `‖a‖²`
+times that of `f`. -/
+theorem laplacian_comp_add_mul {f : ℂ → F} {z a ζ : ℂ} (hf : ContDiffAt ℝ 2 f (z + a * ζ)) :
+    Δ (fun ζ ↦ f (z + a * ζ)) ζ = ‖a‖ ^ 2 • Δ f (z + a * ζ) := by
+  have hd : deriv (fun ζ ↦ z + a * ζ) ζ = a := by simp
+  simpa only [hd, Function.comp_def] using
+    laplacian_comp_eq_norm_deriv_sq_smul (m := fun ζ ↦ z + a * ζ) hf (by fun_prop)
 
 end TauCeti

@@ -12,15 +12,16 @@ public import Mathlib.Topology.Algebra.Algebra
 public import Mathlib.Topology.Algebra.ContinuousMonoidHom
 public import Mathlib.Topology.Algebra.Group.Units
 public import Mathlib.Topology.Algebra.Module.ModuleTopology
-public import TauCeti.LinearAlgebra.Dual.FiniteProjective
 public import TauCeti.RepresentationTheory.BaseChange
 public import TauCeti.RepresentationTheory.LinearCharacter.Basic
 public import TauCeti.Topology.Algebra.ContinuousMonoidHom.Units
 public import TauCeti.Topology.Algebra.Module.ModuleTopology
+import TauCeti.Algebra.Group.Subgroup.Ker
 import TauCeti.LinearAlgebra.TensorProduct.ScalarExtension
 import TauCeti.LinearAlgebra.TensorProduct.ScalarExtension.Submodule
 import TauCeti.LinearAlgebra.TensorProduct.Submodule.Basic
 import TauCeti.Topology.Algebra.ContinuousMonoidHom.CompactOpen
+import TauCeti.Topology.Algebra.Module.ModuleTopology.LinearMap
 
 /-!
 # Jointly continuous representations
@@ -49,8 +50,8 @@ scalars along a continuous ring map `A → B` gives `B ⊗[A] M` its `B`-module 
 base-changed action is again jointly continuous because the tensors `1 ⊗ m` of a finite
 generating family of `M` generate `B ⊗[A] M` and have continuous orbits.
 Likewise, a group acting on a finite projective module acts jointly continuously on its linear
-dual with the module topology: a finite dual basis writes each functional through its values on
-finitely many vectors.
+dual with the module topology, since continuity into the dual may be tested on each vector
+(`IsModuleTopology.continuous_linearMap_iff_forall_apply`).
 
 ## Main definitions
 
@@ -647,14 +648,20 @@ section Kernel
 variable {Γ A M : Type*} [Group Γ] [TopologicalSpace Γ] [Semiring A] [AddCommMonoid M]
   [Module A M] [TopologicalSpace M] [T2Space M]
 
-/-- **The kernel of a continuous representation on a Hausdorff module is closed**: it is the
-intersection over `x : M` of the closed sets `{g | ρ g x = x}`. -/
-theorem isClosed_ker (ρ : ContinuousRep Γ A M) : IsClosed (ρ.toRepresentation.ker : Set Γ) := by
-  have : (ρ.toRepresentation.ker : Set Γ) = ⋂ x : M, {g | ρ g x = x} := by
+/-- Two continuous representations on a Hausdorff module agree on a closed subgroup. -/
+theorem isClosed_eqLocus (σ ρ : ContinuousRep Γ A M) :
+    IsClosed (σ.toRepresentation.eqLocus ρ.toRepresentation : Set Γ) := by
+  have he : (σ.toRepresentation.eqLocus ρ.toRepresentation : Set Γ) =
+      ⋂ x : M, {g | σ g x = ρ g x} := by
     ext g
-    simp [MonoidHom.mem_ker, LinearMap.ext_iff]
-  rw [this]
-  exact isClosed_iInter fun x ↦ isClosed_eq (ρ.continuous_orbit x) continuous_const
+    simp [LinearMap.ext_iff]
+  rw [he]
+  exact isClosed_iInter fun x ↦ isClosed_eq (σ.continuous_orbit x) (ρ.continuous_orbit x)
+
+/-- The kernel of a continuous representation on a Hausdorff module is closed. -/
+theorem isClosed_ker (ρ : ContinuousRep Γ A M) : IsClosed (ρ.toRepresentation.ker : Set Γ) :=
+  -- Both sets are definitionally {g | ρ g = 1}, since the trivial action is the identity.
+  isClosed_eqLocus ρ (trivial Γ A M)
 
 end Kernel
 
@@ -1021,19 +1028,11 @@ variable {Γ A M : Type*} [Group Γ] [TopologicalSpace Γ] [ContinuousInv Γ]
 for the module topology on `Module.Dual A M`. -/
 private theorem continuous_dual_action (ρ : ContinuousRep Γ A M) :
     Continuous fun p : Γ × Module.Dual A M => ρ.toRepresentation.dual p.1 p.2 := by
-  -- A finite dual basis `x = ∑ j, φ j x • b j` writes every functional `ψ` as
-  -- `∑ j, ψ (b j) • φ j`, and the coefficients of `ψ ∘ ρ g⁻¹` are continuous in `(g, ψ)`.
-  obtain ⟨n, b, φ, hb⟩ := exists_sum_dual_smul_eq (R := A) (M := M)
-  have := IsModuleTopology.toContinuousAdd A (Module.Dual A M)
-  have := IsModuleTopology.toContinuousSMul A (Module.Dual A M)
   have hev : Continuous fun p : Module.Dual A M × M => p.1 p.2 :=
     IsModuleTopology.continuous_bilinear_of_finite_right (LinearMap.id : Module.Dual A M →ₗ[A] _)
-  have h : Continuous fun p : Γ × Module.Dual A M => ∑ j, p.2 (ρ p.1⁻¹ (b j)) • φ j :=
-    continuous_finsetSum _ fun j _ ↦ (hev.comp (continuous_snd.prodMk
-      ((ρ.continuous_orbit (b j)).comp continuous_fst.inv))).smul continuous_const
-  refine h.congr fun p ↦ LinearMap.ext fun x ↦ ?_
-  conv_rhs => rw [← hb x]
-  simp [Module.Dual.transpose_apply, mul_comm]
+  refine (IsModuleTopology.continuous_linearMap_iff_forall_apply _).2 fun x ↦ ?_
+  simpa [Module.Dual.transpose_apply, Function.comp_def] using
+    hev.comp (continuous_snd.prodMk ((ρ.continuous_orbit x).comp continuous_fst.inv))
 
 /-- **The contragredient representation** of a continuous representation on a finite projective
 module: `Γ` acts on `Module.Dual A M` by `g • ψ = ψ ∘ ρ g⁻¹`, jointly continuously for the module

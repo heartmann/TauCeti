@@ -15,6 +15,7 @@ import Mathlib.MeasureTheory.Integral.Lebesgue.Map
 import TauCeti.MeasureTheory.Group.Arithmetic
 -- Proof-only: pushing a measure forward along a measurable embedding.
 import TauCeti.MeasureTheory.Measure.AEMeasurable
+import TauCeti.MeasureTheory.Measure.Decomposition.Atomic
 -- Proof-only: product-measure factor cancellation.
 import TauCeti.MeasureTheory.Measure.Prod
 -- Proof-only: an open subgroup has finite index in a compact subgroup.
@@ -152,6 +153,12 @@ compact.
   addition) by `s`, then `μ ((U * s) \ V) = 0` (or `μ ((U + s) \ V) = 0`) for any inner regular
   measure with quasi-measure-preserving right translations, and in particular for any inner
   regular Haar measure on a locally compact group.
+* `measurable_measure_preimage_mul_right_symmDiff`,
+  `measurable_measure_preimage_add_right_symmDiff`: for an s-finite measure, the measure of the
+  symmetric difference of a measurable set and its translate depends measurably on the translation.
+* `two_mul_measureReal_sdiff_preimage_mul_right`, `two_mul_measureReal_sdiff_preimage_add_right`:
+  for a right-invariant measure and a measurable set `s` of finite measure, the measure of the part
+  of `s` outside its translate is half the measure of the symmetric difference of the two.
 * `measure_preimage_monoidHom`, `measure_preimage_addMonoidHom`: for a surjective homomorphism
   `φ : G → F` onto a finite group with measurable kernel and a left-invariant measure `μ` on `G`,
   the preimage of `T ⊆ F` has measure `#T / #F · μ G`.
@@ -173,6 +180,8 @@ compact.
   has measure at most that of the elements of `U` in `K * K⁻¹`.
 * `Measure.measurePreserving_inv_mul_right`, `Measure.measurePreserving_neg_add_right`: for a
   left- and inversion-invariant measure, `a ↦ a⁻¹ * x` (additively `a ↦ -a + x`) preserves `μ`.
+* `Measure.measurePreserving_pointReflection`: a left- and negation-invariant measure on an additive
+  group, commutative or not, is invariant under every point reflection `x ↦ c - x + c`.
 * `Measure.card_mul_measure_le_measure_mul_of_pairwiseDisjoint`,
   `Measure.card_mul_measure_le_measure_add_of_pairwiseDisjoint`: for a left-invariant measure,
   pairwise disjoint translates `f • B` of a null-measurable set `B` by the elements `f` of a finite
@@ -187,7 +196,7 @@ compact.
 public section
 
 open MeasureTheory Set
-open scoped ENNReal Finset NNReal Pointwise
+open scoped ENNReal Finset NNReal Pointwise symmDiff
 
 namespace TauCeti
 
@@ -291,6 +300,26 @@ theorem measureReal_singleton_eq_of_isMulLeftInvariant {G : Type*} [Group G] [Me
     [MeasurableMul G] (μ : Measure G) [μ.IsMulLeftInvariant] (x : G) :
     μ.real {x} = μ.real {1} := by
   rw [measureReal_def, measure_singleton_eq_of_isMulLeftInvariant, measureReal_def]
+
+/-- An s-finite left-invariant measure on an uncountable type with right cancellation
+and measurable singletons gives every point mass zero. -/
+@[to_additive /-- An s-finite left-invariant measure on an uncountable type with right
+cancellation for addition and measurable singletons gives every point mass zero. -/]
+theorem nullSingletonClass_of_isMulLeftInvariant {G : Type*} [Mul G] [IsRightCancelMul G]
+    [Uncountable G] [MeasurableSpace G] [MeasurableSingletonClass G]
+    (μ : Measure G) [SFinite μ] [μ.IsMulLeftInvariant] : NullSingletonClass μ :=
+  nullSingletonClass_of_injective_eval μ (fun i ↦ (i * ·)) (map_mul_left_eq_self μ)
+    fun _ _ _ h ↦ mul_right_cancel h
+
+/-- An s-finite right-invariant measure on an uncountable type with left cancellation
+and measurable singletons gives every point mass zero. -/
+@[to_additive /-- An s-finite right-invariant measure on an uncountable type with left
+cancellation for addition and measurable singletons gives every point mass zero. -/]
+theorem nullSingletonClass_of_isMulRightInvariant {G : Type*} [Mul G] [IsLeftCancelMul G]
+    [Uncountable G] [MeasurableSpace G] [MeasurableSingletonClass G]
+    (μ : Measure G) [SFinite μ] [μ.IsMulRightInvariant] : NullSingletonClass μ :=
+  nullSingletonClass_of_injective_eval μ (fun i ↦ (· * i)) (map_mul_right_eq_self μ)
+    fun _ _ _ h ↦ mul_left_cancel h
 
 /-- For a measure `μ` invariant under translation and a measurable set `K`, the measure of
 `K − {x, y} = (K − x) ∪ (K − y)` and that of the overlap `K ∩ (K + (x − y))` add up to
@@ -669,6 +698,17 @@ theorem card_mul_measure_le_measure_mul_of_pairwiseDisjoint {μ : Measure G} [μ
 
 end LeftInvariant
 
+/-- A left- and negation-invariant measure on an additive group is invariant under the point
+reflection `x ↦ c - x + c` in every point `c`. The group need not be commutative. -/
+theorem measurePreserving_pointReflection {G : Type*} [AddGroup G] [MeasurableSpace G]
+    [MeasurableAdd G] [MeasurableNeg G] (μ : Measure G) [μ.IsAddLeftInvariant] [μ.IsNegInvariant]
+    (c : G) : MeasurePreserving (Equiv.pointReflection c) μ μ := by
+  have h : ⇑(Equiv.pointReflection c) = (c - ·) ∘ (-c + ·) := by
+    ext x
+    simp [Equiv.pointReflection_apply, sub_eq_add_neg, add_assoc]
+  rw [h]
+  exact (μ.measurePreserving_sub_left c).comp (measurePreserving_add_left μ (-c))
+
 section MulLeftInvariant
 
 variable {G : Type*} [Mul G] [MeasurableSpace G] [MeasurableMul G]
@@ -848,6 +888,41 @@ theorem Subgroup.measure_eq_zero_of_ne_top {G : Type*} [Group G] [TopologicalSpa
   exact IsClopen.eq_univ ⟨H.isClosed_of_isOpen hHo, hHo⟩ ⟨1, H.one_mem⟩
 
 namespace MeasureTheory
+
+/-- Right translation preserves the measure of the part of `t` mapped into `s`. -/
+@[to_additive /-- Right translation preserves the measure of the part of `t` mapped into `s`. -/]
+theorem measure_preimage_mul_right_inter {G : Type*} [Group G] [MeasurableSpace G]
+    [MeasurableMul G] (μ : Measure G) [μ.IsMulRightInvariant] (g : G) (s t : Set G) :
+    μ ((· * g) ⁻¹' s ∩ t) = μ (s ∩ (· * g) '' t) := by
+  rw [← measure_preimage_mul_right μ g (s ∩ (· * g) '' t), preimage_inter,
+    preimage_image_eq _ (mul_left_injective g)]
+
+/-- The measure of the symmetric difference of a measurable set `s` and its right translate by `g`
+depends measurably on `g`. -/
+@[to_additive /-- The measure of the symmetric difference of a measurable set `s` and its right
+translate by `g` depends measurably on `g`. -/]
+theorem measurable_measure_preimage_mul_right_symmDiff {G : Type*} [Mul G] [MeasurableSpace G]
+    [MeasurableMul₂ G] {μ : Measure G} [SFinite μ] {s : Set G} (hs : MeasurableSet s) :
+    Measurable fun g : G ↦ μ (((fun x ↦ x * g) ⁻¹' s) ∆ s) :=
+  measurable_measure_prodMk_left (((measurable_snd.mul measurable_fst) hs).symmDiff
+    (measurable_snd hs))
+
+/-- For a right-invariant measure, the measure of the part of a measurable set `s` of finite
+measure outside its right translate by `g` is half the measure of the symmetric difference of `s`
+and the translate. -/
+@[to_additive two_mul_measureReal_sdiff_preimage_add_right /-- For a right-invariant measure, the
+measure of the part of a measurable set `s` of finite measure outside its right translate by `g` is
+half the measure of the symmetric difference of `s` and the translate. -/]
+theorem two_mul_measureReal_sdiff_preimage_mul_right {G : Type*} [Mul G] [MeasurableSpace G]
+    [MeasurableMul G] {μ : Measure G} [μ.IsMulRightInvariant] {s : Set G} (hs : MeasurableSet s)
+    (hμs : μ s ≠ ∞) (g : G) :
+    2 * μ.real (s \ (fun x ↦ x * g) ⁻¹' s) = μ.real (((fun x ↦ x * g) ⁻¹' s) ∆ s) := by
+  have hA : MeasurableSet ((fun x ↦ x * g) ⁻¹' s) := measurable_mul_const g hs
+  have hvol : μ ((fun x ↦ x * g) ⁻¹' s) = μ s :=
+    (measurePreserving_mul_right μ g).measure_preimage hs.nullMeasurableSet
+  rw [measureReal_symmDiff_eq hA hs (hvol ▸ hμs) hμs, measureReal_def, measureReal_def,
+    measure_sdiff_symm hA.nullMeasurableSet hs.nullMeasurableSet hvol
+      (measure_ne_top_of_subset inter_subset_right hμs), two_mul]
 
 /-- **Measure of a preimage under a homomorphism onto a finite group.** If `φ : G →* F` is
 surjective onto a finite group and has measurable kernel, then for every left-invariant measure `μ`

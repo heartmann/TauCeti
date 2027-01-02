@@ -95,9 +95,7 @@ theorem findIdx?_robinsonSchensted_ofFn_eq_some (σ : Equiv.Perm (Fin n)) (k : F
 /-- The insertion tableau of `σ` has the recording word of `σ⁻¹` as its row word. -/
 theorem rowWord_snd_fst_rsk_apply (σ : Equiv.Perm (Fin n)) :
     (rsk n σ).2.1.rowWord = (robinsonSchensted (ofFn ⇑σ⁻¹)).2 := by
-  have hcard : (YoungDiagram.ofPartition (rsk n σ).1).card = n :=
-    YoungDiagram.card_ofPartition _
-  refine ext_getElem (by simp [hcard]) fun k hk hk' => ?_
+  refine ext_getElem (by simp) fun k hk hk' => ?_
   have hkn : k < n := by simpa using hk'
   apply Option.some.inj
   rw [StandardYoungTableau.getElem_rowWord, ← StandardYoungTableau.findIdx?_mem_toRows,
@@ -145,15 +143,12 @@ private theorem robinsonSchenstedKnuth_ofFn_snd {n : ℕ} (σ : Equiv.Perm (Fin 
   have htop : ((ofFn fun k => (k, σ k)).map Prod.fst).Nodup := by
     rw [map_ofFn]
     exact nodup_ofFn.mpr fun _ _ h => h
-  have hsorted : ((ofFn fun k => (k, σ k)).map toLex).SortedLE := by
-    rw [map_ofFn, sortedLE_ofFn_iff]
-    exact StrictMono.monotone fun i j hij => Prod.Lex.toLex_lt_toLex.mpr (.inl hij)
   have hQ := nodup_flatten.mp ((flatten_robinsonSchenstedKnuth_snd_perm _).nodup_iff.mpr htop)
   have hP := nodup_flatten.mp
     ((flatten_robinsonSchensted_fst_perm _).nodup_iff.mpr (nodup_ofFn.mpr σ⁻¹.injective))
   -- Neither tableau has repeated entries, so it suffices that each label `k` lies in the same row
   -- of both, which is `Equiv.Perm.findIdx?_robinsonSchensted_ofFn_eq_some`.
-  have hQt := isTableauRows_robinsonSchenstedKnuth_snd hsorted
+  have hQt := isTableauRows_robinsonSchenstedKnuth_snd (sortedLE_map_toLex_ofFn_prodMk σ)
   have hPt := isTableauRows_robinsonSchensted_fst (ofFn ⇑σ⁻¹)
   refine eq_of_forall_mem_getD hQt.nil_notMem hPt.nil_notMem hQt.sortedLE hPt.sortedLE
     hQ.1 hP.1 fun i k => ?_

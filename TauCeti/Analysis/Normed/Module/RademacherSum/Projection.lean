@@ -7,10 +7,11 @@ module
 
 public import TauCeti.Analysis.Fourier.BooleanCube.RademacherProjection
 public import TauCeti.Analysis.Normed.Module.RademacherSum.Kahane
-public import TauCeti.Probability.Distributions.Rademacher.Moment
+public import TauCeti.Probability.Distributions.Rademacher.Realization
 import TauCeti.Data.ENNReal.Holder
 import TauCeti.MeasureTheory.Function.Lp.BochnerDual
 import TauCeti.MeasureTheory.Function.Lp.Duality.Norming
+import TauCeti.Probability.Distributions.Rademacher.Observation
 
 /-!
 # Change of exponent for bounded Rademacher projections
@@ -20,6 +21,9 @@ of the exponent in `(1, ∞)`. This is the exponent independence in the definiti
 K-convexity. Kahane's inequality compares the moments of the output, which is a Rademacher
 sum. Transposition under the integral pairing transfers a bound to the real continuous dual
 at the conjugate exponent, without identifying the full dual of a Bochner space.
+
+The seminorm of a projection on the cube is the random norm of its singleton Walsh coefficients
+with independent real signs, at every exponent (`TauCeti.eLpNorm_rademacherProjection_eq_lawNorm`).
 
 All statements use the real scalar structure, so they also apply to complex spaces by
 restriction of scalars. Neither completeness nor reflexivity of the fibre is required.
@@ -41,6 +45,27 @@ namespace TauCeti
 
 variable {ι : Type*} [Fintype ι] [DecidableEq ι]
 
+omit [DecidableEq ι] in
+/-- The uniform cube seminorm of a sum of coordinate signs times vectors is the random norm of the
+vectors with independent real Rademacher coefficients, at every exponent. -/
+theorem eLpNorm_sum_walsh_singleton_smul_eq_lawNorm
+    {E : Type*} [SeminormedAddCommGroup E] [NormedSpace ℝ E] (p : ℝ≥0∞) (v : ι → E) :
+    eLpNorm (fun x ↦ ∑ i, walsh {i} x • v i) p (uniformOn Set.univ) =
+      Probability.rademacherMeasure.lawNorm p v := by
+  rw [Measure.lawNorm_def]
+  exact eLpNorm_comp_measurePreserving
+    (by fun_prop : Continuous fun z : ι → ℝ ↦ ∑ i, z i • v i).aestronglyMeasurable
+    measurePreserving_walsh_singleton
+
+/-- The uniform cube seminorm of the first-order projection is the random norm of its singleton
+Walsh coefficients with independent real Rademacher coefficients, at every exponent. -/
+theorem eLpNorm_rademacherProjection_eq_lawNorm
+    {E : Type*} [SeminormedAddCommGroup E] [NormedSpace ℝ E] (p : ℝ≥0∞)
+    (f : (ι → ZMod 2) → E) :
+    eLpNorm (rademacherProjection f) p (uniformOn Set.univ) =
+      Probability.rademacherMeasure.lawNorm p (fun i ↦ walshCoeff f {i}) := by
+  rw [← eLpNorm_sum_walsh_singleton_smul_eq_lawNorm, funext (rademacherProjection_apply f)]
+
 /-- The uniform cube seminorm of the first-order projection is the Rademacher moment of
 its singleton Walsh coefficients. -/
 theorem eLpNorm_rademacherProjection_eq_ofReal_rademacherMoment
@@ -48,16 +73,25 @@ theorem eLpNorm_rademacherProjection_eq_ofReal_rademacherMoment
     (f : (ι → ZMod 2) → E) :
     eLpNorm (rademacherProjection f) (.ofReal p) (uniformOn Set.univ) =
       ENNReal.ofReal (rademacherMoment p (fun i ↦ walshCoeff f {i})) := by
-  have h := eLpNorm_comp_measurePreserving
-    (.of_discrete : AEStronglyMeasurable (rademacherProjection f) (uniformOn Set.univ))
-    ((signCubeEquiv ι).measurePreserving_uniformOn_univ .of_discrete) (p := .ofReal p)
-  have hs : rademacherProjection f ∘ signCubeEquiv ι =
-      (fun ε : ι → ℤˣ ↦ ∑ i, ε i • walshCoeff f {i}) := by
-    ext ε
-    simp only [Function.comp_apply, rademacherProjection_apply,
-      sum_walsh_singleton_signCubeEquiv_smul]
-  rw [hs, eLpNorm_sum_units_smul_eq_ofReal_rademacherMoment hp] at h
-  exact h.symm
+  rw [eLpNorm_rademacherProjection_eq_lawNorm, Measure.lawNorm_rademacherMeasure hp]
+
+/-- A real linear isometric embedding pulls a Rademacher projection bound back to the
+domain at the same exponent and on the same cube. -/
+theorem _root_.LinearIsometry.eLpNorm_rademacherProjection_le
+    {E F : Type*} {p C : ℝ≥0∞} [SeminormedAddCommGroup E] [NormedSpace ℝ E]
+    [SeminormedAddCommGroup F] [NormedSpace ℝ F] (J : E →ₗᵢ[ℝ] F)
+    (hC : ∀ g : (ι → ZMod 2) → F, eLpNorm (rademacherProjection g) p (uniformOn Set.univ) ≤
+      C * eLpNorm g p (uniformOn Set.univ)) (f : (ι → ZMod 2) → E) :
+    eLpNorm (rademacherProjection f) p (uniformOn Set.univ) ≤
+      C * eLpNorm f p (uniformOn Set.univ) := by
+  have hJ : (fun x ↦ J (rademacherProjection f x)) = rademacherProjection (fun x ↦ J (f x)) :=
+    funext (J.toLinearMap.map_rademacherProjection f)
+  have hiso (g : (ι → ZMod 2) → E) :
+      eLpNorm (fun x ↦ J (g x)) p (uniformOn Set.univ) =
+        eLpNorm g p (uniformOn Set.univ) :=
+    eLpNorm_congr_eNorm_ae .of_discrete .of_discrete (.of_forall fun _ ↦ J.eNorm_map _)
+  rw [← hiso f, ← hiso (rademacherProjection f), hJ]
+  exact hC _
 
 /-- At conjugate exponents the same bound holds for the Rademacher projection on a normed
 space and on its real continuous dual. The endpoint exponents are included. -/

@@ -7,6 +7,8 @@ module
 
 public import Mathlib.Analysis.SpecialFunctions.Pow.NNReal
 
+import TauCeti.Analysis.SpecialFunctions.Pow.NNReal
+
 /-!
 # Nonnegative real powers with nonnegative rational exponents
 
@@ -21,11 +23,21 @@ turns an inequality against `x ^ (1 / q)` into one between natural-number powers
 * `NNReal.rpow_inv_nnratCast_pow_num`: for `q ≠ 0`, `(x ^ (1 / q)) ^ q.num = x ^ q.den`.
 * `NNReal.rpow_inv_nnratCast_mem_Ioo`, `NNReal.rpow_inv_nnratCast_le_rpow_inv_nnratCast`: for
   `0 < x < 1`, `x ^ (1 / q)` lies in `(0, 1)` and is monotone in `q ≠ 0`.
+* `Real.pow_den_mul_rpow_nnratCast`: for real `x ≥ 0`, `(x ^ (q.den * n)) ^ q = x ^ (q.num * n)`.
 -/
 
 public section
 
 open scoped NNReal
+
+/-- Writing `q = a / b` in lowest terms, `(x ^ (b * n)) ^ q = x ^ (a * n)` for real `x ≥ 0`. -/
+theorem Real.pow_den_mul_rpow_nnratCast {x : ℝ} (hx : 0 ≤ x) (q : ℚ≥0) (n : ℕ) :
+    (x ^ (q.den * n)) ^ (q : ℝ) = x ^ (q.num * n) := by
+  have hq : (q : ℝ) * q.den = q.num := by exact_mod_cast NNRat.mul_den_eq_num q
+  rw [← rpow_natCast, ← rpow_natCast, ← rpow_mul hx]
+  congr 1
+  push_cast
+  linear_combination (n : ℝ) * hq
 
 namespace NNReal
 
@@ -42,7 +54,7 @@ theorem rpow_inv_nnratCast_pow_num (x : ℝ≥0) {q : ℚ≥0} (hq : q ≠ 0) :
 /-- For `0 < x < 1` and `q ≠ 0`, the power `x ^ (1 / q)` lies in `(0, 1)`. -/
 theorem rpow_inv_nnratCast_mem_Ioo {x : ℝ≥0} (hx : x ∈ Set.Ioo 0 1) {q : ℚ≥0} (hq : q ≠ 0) :
     x ^ ((q : ℝ)⁻¹) ∈ Set.Ioo 0 1 :=
-  ⟨rpow_pos hx.1, rpow_lt_one hx.2 (inv_pos.mpr (by positivity))⟩
+  rpow_mem_Ioo hx (by positivity)
 
 /-- For `x ≤ 1`, the power `x ^ (1 / q)` is monotone in `q ≠ 0`. -/
 theorem rpow_inv_nnratCast_le_rpow_inv_nnratCast {x : ℝ≥0} (hx : x ≤ 1) {q q' : ℚ≥0}

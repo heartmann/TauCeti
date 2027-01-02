@@ -19,6 +19,7 @@ public import TauCeti.Topology.Algebra.UnitaryGroup
 import Mathlib.Analysis.CStarAlgebra.ContinuousFunctionalCalculus.Basic
 import Mathlib.LinearAlgebra.Matrix.Charpoly.Eigs
 import Mathlib.Topology.Algebra.Group.Matrix
+import TauCeti.Topology.Algebra.Group.Subgroup.MaximalCompact
 
 /-!
 # The maximal compact subgroups of the real and complex general linear groups
@@ -75,6 +76,8 @@ groups of real and complex points used at infinite places of number fields.
   the unitary subgroup is the unitary subgroup.
 * `Matrix.GeneralLinearGroup.exists_conj_smul_le_unitarySubgroup`: every compact subgroup is
   conjugate into the unitary subgroup.
+* `Matrix.GeneralLinearGroup.exists_posDef_conjTranspose_mul_mul_eq`: every compact subgroup
+  preserves a positive-definite Hermitian form.
 * `Matrix.GeneralLinearGroup.eq_one_of_mem_isCompact_subgroup_of_spectrum_nonneg`: an element
   of a compact matrix subgroup whose complex spectrum is nonnegative real is the identity.
 * `Matrix.IsUpperTriangular.eq_one_of_mem_isCompact_subgroup_of_diag_nonneg`: a compact matrix
@@ -179,6 +182,18 @@ theorem exists_conj_smul_le_unitarySubgroup {K : Subgroup (GL ι 𝕜)}
     simp [tautologicalRep_apply, MulAut.smul_def, B, ContinuousLinearEquiv.toUnit]
   rw [hop, hop]
   exact he.inner_map_map _ x y
+
+/-- **A compact subgroup of `GL ι 𝕜` preserves a positive-definite Hermitian form**: there is a
+positive-definite matrix `M` with `gᴴ * M * g = M` for every `g` in the subgroup. -/
+theorem exists_posDef_conjTranspose_mul_mul_eq {K : Subgroup (GL ι 𝕜)}
+    (hK : IsCompact (K : Set (GL ι 𝕜))) :
+    ∃ M : Matrix ι ι 𝕜, M.PosDef ∧ ∀ g ∈ K, g.valᴴ * M * g.val = M := by
+  obtain ⟨c, hc⟩ := exists_conj_smul_le_unitarySubgroup hK
+  refine ⟨c.valᴴ * c.val, .conjTranspose_mul_self _ (mulVec_injective_of_isUnit c.isUnit),
+    fun g hg ↦ ?_⟩
+  have h := hc (Subgroup.smul_mem_pointwise_smul g (MulAut.conj c) K hg)
+  rwa [MulAut.smul_def, Units.conj_mem_unitarySubgroup_iff, star_eq_conjTranspose,
+    star_eq_conjTranspose] at h
 
 open scoped Matrix.Norms.L2Operator in
 /-- An element of a compact complex matrix subgroup with nonnegative real spectrum is the
@@ -287,7 +302,7 @@ theorem eq_inf_unitarySubgroup_of_isCompact_of_le_of_polarUnitary_mem {G K : Sub
 theorem _root_.Subgroup.isCompact_inf_unitarySubgroup_of_isClosed {G : Subgroup (GL ι 𝕜)}
     (hGc : IsClosed (G : Set (GL ι 𝕜))) :
     IsCompact ((G ⊓ unitarySubgroup (GL ι 𝕜) : Subgroup (GL ι 𝕜)) : Set (GL ι 𝕜)) :=
-  isCompact_unitarySubgroup.inter_left hGc
+  TauCeti.isCompact_inf_unitarySubgroup_units_of_isClosed TauCeti.Matrix.isCompact_unitaryGroup hGc
 
 /-- **The unitary elements form a maximal compact subgroup of a closed polar-stable subgroup.**
 Let `G` be a closed subgroup of `GL ι 𝕜` that contains the unitary polar factor of each of its

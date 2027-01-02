@@ -32,6 +32,8 @@ about the origin, and the integral of a translate of a function over a ball is t
 the function over the translated ball. Only measurability of translations is needed; the measure
 need not be an additive Haar measure, and the function need not be integrable. If the measure is
 also invariant under negation, the centre of a ball is its barycentre.
+The translation section also relates the signs of second differences and integrals of products
+of first differences.
 
 For a right-invariant `s`-finite measure `μ`, integrating `z ↦ f (x * g z)` or `z ↦ f (x / g z)`
 against an `s`-finite measure `ν` (or over a set `s`) and then `x` against `μ` factors out
@@ -77,6 +79,8 @@ need to be measurable.
 ## Main declarations
 
 * `TauCeti.integral_sq_neg_measure`: reflecting a law on `ℝ` preserves its second moment.
+* `MeasureTheory.Integrable.integral_smul_comp_add_sub_eq` transfers a right translation from
+  a vector-valued function to its scalar factor when the translated pairing is integrable.
 * `TauCeti.integral_comp_add_sub_mul_eq`: moving a translation of an integrable function
   onto an a.e. strongly measurable, essentially bounded function inside an integral.
 * `TauCeti.setIntegral_ball_eq_setIntegral_ball_zero_add`: translating a ball integral to the
@@ -427,32 +431,55 @@ section Translation
 variable {G 𝕜 : Type*} [AddGroup G] [MeasurableSpace G] [MeasurableConstVAdd Gᵃᵒᵖ G]
   {μ : Measure G} [μ.IsAddRightInvariant] [NormedCommRing 𝕜] [NormedSpace ℝ 𝕜]
 
+/-- Pairing an increment with a scalar function transfers the translation to the scalar
+function with the opposite step. It suffices that the translated pairing is integrable.
+If the untranslated pairing is not integrable, both integrals vanish by convention. -/
+theorem _root_.MeasureTheory.Integrable.integral_smul_comp_add_sub_eq
+    {R F : Type*} [Ring R] [NormedAddCommGroup F] [NormedSpace ℝ F] [Module R F]
+    {f : G → F} {φ : G → R} {v : G}
+    (h₁ : Integrable (fun y => φ (y - v) • f y) μ) :
+    ∫ x, φ x • (f (x + v) - f x) ∂μ = ∫ y, (φ (y - v) - φ y) • f y ∂μ := by
+  have hadd : MeasurePreserving (· + v) μ μ := measurePreserving_vadd (AddOpposite.op v) μ
+  have h₂ : Integrable (fun x => φ x • f (x + v)) μ := by
+    simpa [Function.comp_def] using (hadd.integrable_comp h₁.1).2 h₁
+  simp only [smul_sub, sub_smul]
+  by_cases h₀ : Integrable (fun y => φ y • f y) μ
+  · rw [integral_sub h₂ h₀, integral_sub h₁ h₀]
+    congr 1
+    simpa using integral_vadd_eq_self (μ := μ) (fun y => φ (y - v) • f y) (g := AddOpposite.op v)
+  · rw [integral_undef, integral_undef]
+    · exact fun h => h₀ (by simpa [Pi.sub_def] using h₁.sub h)
+    · exact fun h => h₀ (by simpa [Pi.sub_def] using h₂.sub h)
+
 /-- Moving a translation from the integrable function `w` onto the a.e. strongly measurable,
 essentially bounded function `φ` (the hypothesis `MemLp φ ∞ μ`) inside an integral:
 `∫ (w (· + a) - w) * φ = ∫ (φ (· - a) - φ) * w`. Only right translations need to be measurable,
 which `[MeasurableConstVAdd Gᵃᵒᵖ G]` expresses; `[MeasurableAdd G]` provides it. -/
 theorem integral_comp_add_sub_mul_eq {w φ : G → 𝕜} (hw : Integrable w μ) (hφ : MemLp φ ∞ μ)
     (a : G) : ∫ x, (w (x + a) - w x) * φ x ∂μ = ∫ y, (φ (y - a) - φ y) * w y ∂μ := by
-  have hadd (b : G) : MeasurePreserving (· + b) μ μ :=
-    measurePreserving_vadd (AddOpposite.op b) μ
-  have hsub : MeasurePreserving (· - a) μ μ := by simpa only [sub_eq_add_neg] using hadd (-a)
-  have h1 : Integrable (fun x => w (x + a) * φ x) μ :=
-    (((hadd a).integrable_comp hw.1).2 hw).mul_of_top_left hφ
-  have h2 : Integrable (fun x => w x * φ x) μ := hw.mul_of_top_left hφ
-  have h3 : Integrable (fun x => w x * φ (x - a)) μ :=
-    hw.mul_of_top_left (hφ.comp_measurePreserving hsub)
-  calc ∫ x, (w (x + a) - w x) * φ x ∂μ
-      = ∫ x, w (x + a) * φ x ∂μ - ∫ y, w y * φ y ∂μ := by
-        rw [← integral_sub h1 h2]
-        congr 1 with x
-        ring
-    _ = ∫ y, w y * φ (y - a) ∂μ - ∫ y, w y * φ y ∂μ := by
-        rw [← integral_vadd_eq_self (fun y => w y * φ (y - a)) (g := AddOpposite.op a)]
-        simp
-    _ = ∫ y, (φ (y - a) - φ y) * w y ∂μ := by
-        rw [← integral_sub h3 h2]
-        congr 1 with y
-        ring
+  have hsub : MeasurePreserving (· - a) μ μ := by
+    simp only [sub_eq_add_neg]
+    exact measurePreserving_vadd (AddOpposite.op (-a)) μ
+  simp_rw [mul_comm (_ - _) (φ _)]
+  exact Integrable.integral_smul_comp_add_sub_eq (φ := φ) (f := w) (v := a)
+    (hw.mul_of_top_right (hφ.comp_measurePreserving hsub))
+
+/-- For a right-invariant measure with measurable right translations, the integral of the
+product of right differences is nonnegative when the test function is integrable and
+nonnegative, the other right difference is a.e. strongly measurable and essentially bounded,
+and the second difference of the other function is nonpositive on the nonzero set of the test
+function. -/
+theorem _root_.MeasureTheory.Integrable.integral_sub_mul_sub_nonneg {η u : G → ℝ} {w : G}
+    (hηi : Integrable η μ) (hφ : MemLp (fun x ↦ u (x + w) - u x) ∞ μ)
+    (hη : ∀ x, 0 ≤ η x)
+    (hw : ∀ x ∈ Function.support η, u (x + w) + u (x - w) ≤ 2 * u x) :
+    0 ≤ ∫ x, (η (x + w) - η x) * (u (x + w) - u x) ∂μ := by
+  rw [integral_comp_add_sub_mul_eq hηi hφ w]
+  refine integral_nonneg fun x ↦ ?_
+  simp only [sub_add_cancel]
+  by_cases hx : η x = 0
+  · simp [hx]
+  · exact mul_nonneg (by linarith [hw x hx]) (hη x)
 
 end Translation
 

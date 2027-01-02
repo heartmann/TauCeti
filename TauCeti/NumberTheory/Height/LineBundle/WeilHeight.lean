@@ -11,9 +11,11 @@ public import TauCeti.AlgebraicGeometry.LineBundle.Semiample.Basic
 public import TauCeti.AlgebraicGeometry.ProjectiveSpectrum.ProjectiveOver.Basic
 public import TauCeti.AlgebraicGeometry.Scheme.OverPoints.BaseChange
 public import TauCeti.NumberTheory.Height.LineBundle.Basic
+public import TauCeti.Topology.Algebra.PointTopology.Scheme.Basic
 import TauCeti.AlgebraicGeometry.LineBundle.GlobalGeneration.Presentation
 import TauCeti.AlgebraicGeometry.LineBundle.GlobalGeneration.TensorProduct
 import TauCeti.AlgebraicGeometry.LineBundle.SectionLift
+import TauCeti.Topology.Sets.OpenCover
 
 /-!
 # Weil heights of line bundles
@@ -48,6 +50,8 @@ generated ones
   `K'` multiplies the Weil height by `[K' : K]`.
 * `TauCeti.AlgebraicGeometry.LineBundleClass.IsGloballyGenerated.exists_nonneg_mk_eq_weilHeight`: a
   globally generated line bundle has a nonnegative height function.
+* `TauCeti.AlgebraicGeometry.pullback_mapAlgHom_weilHeight`: the Weil height is compatible with
+  extension of the field of values `Ω`.
 * `TauCeti.AlgebraicGeometry.LineBundleClass.IsSemiample.exists_neg_le_of_mk_eq_weilHeight`: the
   height functions of a semiample line bundle, for instance an ample one, are bounded below.
 * `TauCeti.AlgebraicGeometry.LineBundleClass.IsAmple.exists_abs_le_of_mk_eq_weilHeight`: if `a` is
@@ -115,7 +119,9 @@ private theorem generatedHeight_mul [IsProper (X ↘ Spec (.of K))] {a b : LineB
     ← Submodule.Quotient.mk_add]
   congr 1
   funext x
-  exact InvertibleSheaf.sectionsHeight_tensorProduct K hs ht x.val
+  exact InvertibleSheaf.sectionsHeight_tensorProduct K
+    ((TopologicalSpace.Opens.iSup_eq_top_iff_forall_exists_mem _).mp hs _)
+    ((TopologicalSpace.Opens.iSup_eq_top_iff_forall_exists_mem _).mp ht _)
 
 /-- The height class of a globally generated line bundle class, as a homomorphism on the submonoid
 of these classes. -/
@@ -201,6 +207,19 @@ theorem eq_weilHeight
   obtain ⟨L, rfl, hL⟩ := LineBundleClass.isGloballyGenerated_iff.mp hb
   obtain ⟨n, s, hs⟩ := hL.exists_finite_iSup_nonvanishingLocus_eq_top
   rw [h L n s hs, weilHeight_mk K Ω L hs]
+
+/-- **Extension of the field of values.** The Weil height on `X(Ω)` is the restriction of the Weil
+height on `X(Ω')` along a homomorphism `ψ : Ω → Ω'` of algebraic extensions of `K`. For an
+automorphism `ψ` of `Ω` over `K`, this is the invariance of the Weil height under `ψ`. -/
+theorem pullback_mapAlgHom_weilHeight {Ω' : Type u} [Field Ω'] [Algebra K Ω']
+    [Algebra.IsAlgebraic K Ω'] (ψ : Ω →ₐ[K] Ω') (a : Additive (LineBundleClass X)) :
+    HeightClass.pullback (mapAlgHom ψ) (weilHeight K Ω' a) = weilHeight K Ω a := by
+  refine DFunLike.congr_fun (eq_weilHeight K Ω (φ := (HeightClass.pullback
+    (mapAlgHom ψ)).toAddMonoidHom.comp (weilHeight K Ω')) fun L n s hs ↦ ?_) a
+  rw [AddMonoidHom.comp_apply, weilHeight_mk K Ω' L hs, LinearMap.toAddMonoidHom_coe,
+    HeightClass.pullback_mk]
+  refine congrArg HeightClass.mk (funext fun x ↦ ?_)
+  rw [Function.comp_apply, mapAlgHom_val, InvertibleSheaf.sectionsHeight_specMap]
 
 /-- The Weil height of the pullback `f^* L` along a morphism `f` from a projective scheme over `K'`,
 for finitely many sections `s i` of `L` without common zero: the class of the height of `f(y)` for

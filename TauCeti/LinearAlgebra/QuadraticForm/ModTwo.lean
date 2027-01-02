@@ -7,9 +7,8 @@ module
 
 public import Mathlib.LinearAlgebra.QuadraticForm.Radical
 public import TauCeti.Algebra.Module.Torsion.Int
-import TauCeti.LinearAlgebra.PerfectPairing.ModN
 import TauCeti.LinearAlgebra.QuadraticForm.Basic
-import TauCeti.RingTheory.Length
+import TauCeti.LinearAlgebra.PerfectPairing.ModN
 import Mathlib.Algebra.CharP.Two
 
 /-!
@@ -22,6 +21,11 @@ the polar form of `Q₂` is `B` modulo two. Since `Q` is the integral form itsel
 of `B(x, x)`, nothing here inverts two: in characteristic two `Q₂` carries information that its
 polar form, an alternating form, does not.
 
+The construction is the descent of `Q` with values cast to `ZMod 2`. Every quadratic map `q` from
+`M` to `ZMod 2` descends to `M ⧸ 2M` in the same way, since `q (2y) = 4 q y` and the polar form of
+`q` at `2y` are zero. This also applies to quadratic maps with values in a group identified with
+`ZMod 2`, such as `ℤ ⧸ (2)`, after composing with that identification.
+
 When the polar form `B` of `Q` is a perfect pairing, for instance for the half-norm form of an even
 unimodular lattice, the polar form of `Q₂` is nondegenerate, so `Q₂` is a nonsingular quadratic
 form in characteristic two. Apart from the single exception `O⁺(4, 2)`, orthogonal groups of such
@@ -30,9 +34,13 @@ lattice reach the orthogonal group of its reduction modulo two.
 
 ## Main declarations
 
-* `QuadraticMap.descendModTwo` descends a quadratic map already valued in `ZMod 2`.
-* `QuadraticForm.reduceModTwo Q`: the reduction `Q₂` of `Q` modulo two, characterized by
-  `QuadraticForm.reduceModTwo_mk`.
+* `QuadraticMap.descendModTwo q`: the descent of a quadratic map `q` with values in `ZMod 2` to a
+  quadratic form over `ZMod 2` on `M ⧸ 2M`, characterized by `QuadraticMap.descendModTwo_mk`.
+* `QuadraticMap.nondegenerate_polarBilin_descendModTwo`: if the polar form of `q` is the reduction
+  of a bilinear form identifying `M` with its dual, then the polar form of the descent is
+  nondegenerate.
+* `QuadraticForm.reduceModTwo Q`: the reduction `Q₂` of `Q` modulo two, the descent of `Q` with
+  values cast to `ZMod 2`, characterized by `QuadraticForm.reduceModTwo_mk`.
 * `QuadraticForm.polar_reduceModTwo_mk`: the polar form of `Q₂` is the polar form of `Q` modulo
   two.
 * `QuadraticForm.nondegenerate_polarBilin_reduceModTwo`: if the polar form of `Q` identifies `M`
@@ -50,20 +58,23 @@ open scoped Pointwise
 
 namespace QuadraticMap
 
-variable {M : Type*} [AddCommGroup M] (Q : QuadraticMap ℤ M (ZMod 2))
+variable {M : Type*} [AddCommGroup M] (q : QuadraticMap ℤ M (ZMod 2))
 
-/-- Twice every vector lies in the radical of a quadratic map with values in `ZMod 2`. -/
-theorem two_smul_top_le_radical : (2 : ℤ) • (⊤ : Submodule ℤ M) ≤ Q.radical := by
+/-- Twice every vector lies in the radical of a quadratic map with values in `ZMod 2`, so the map
+descends to `M ⧸ 2M`. -/
+theorem two_smul_top_le_radical :
+    (2 : ℤ) • (⊤ : Submodule ℤ M) ≤ q.radical := by
   intro z hz
   obtain ⟨w, -, rfl⟩ := (Submodule.mem_smul_pointwise_iff_exists _ _ _).mp hz
   refine ⟨?_, LinearMap.ext fun y ↦ ?_⟩
-  · rw [Q.map_smul, mul_smul, CharTwo.two_zsmul]
-  · simp only [polarBilin_apply_apply, LinearMap.zero_apply, polar_smul_left, CharTwo.two_zsmul]
+  · rw [QuadraticMap.map_smul, mul_smul, CharTwo.two_zsmul]
+  · simp only [QuadraticMap.polarBilin_apply_apply, LinearMap.zero_apply,
+      QuadraticMap.polar_smul_left, CharTwo.two_zsmul]
 
-/-- Descend a mod-two valued quadratic map to a quadratic form over `ZMod 2` on `M ⧸ 2M`. -/
+/-- **The descent of a quadratic map with values in `ZMod 2`** to the quadratic form
+`x mod 2 ↦ q x` over `ZMod 2` on `M ⧸ 2M`. -/
 noncomputable def descendModTwo : QuadraticForm (ZMod 2) (QuotSMulTop (2 : ℤ) M) :=
-  let R := Q.lift _ Q.two_smul_top_le_radical
-  QuadraticMap.ofPolar R
+  QuadraticMap.ofPolar (q.lift _ q.two_smul_top_le_radical)
     (fun a x ↦ by
       obtain ⟨k, rfl⟩ := ZMod.intCast_surjective a
       rw [Int.cast_smul_eq_zsmul, QuadraticMap.map_smul, smul_eq_mul, zsmul_eq_mul, Int.cast_mul])
@@ -71,34 +82,34 @@ noncomputable def descendModTwo : QuadraticForm (ZMod 2) (QuotSMulTop (2 : ℤ) 
       obtain ⟨k, rfl⟩ := ZMod.intCast_surjective a
       rw [Int.cast_smul_eq_zsmul, QuadraticMap.polar_smul_left, smul_eq_mul, zsmul_eq_mul]
 
-/-- The descended form agrees with the original map on representatives. -/
+/-- The descent of `q` takes the value `q x` at the class of `x`. -/
 @[simp]
-theorem descendModTwo_mk (x : M) :
-    Q.descendModTwo (Submodule.Quotient.mk x) = Q x := (rfl)
+theorem descendModTwo_mk (x : M) : q.descendModTwo (Submodule.Quotient.mk x) = q x :=
+  (rfl)
 
-/-- Polarization of the descended form agrees with the original pairing on representatives. -/
+/-- The polar form of the descent of `q` is the polar form of `q`. -/
 @[simp]
 theorem polar_descendModTwo_mk (x y : M) :
-    polar Q.descendModTwo (Submodule.Quotient.mk x) (Submodule.Quotient.mk y) =
-      polar Q x y := by
-  simp [polar, ← Submodule.Quotient.mk_add]
+    polar q.descendModTwo (Submodule.Quotient.mk x) (Submodule.Quotient.mk y) = polar q x y := by
+  simp [QuadraticMap.polar, ← Submodule.Quotient.mk_add]
 
-/-- If the polarization of `Q` is the reduction of a perfect integral pairing, the descended
-form has nondegenerate polarization. -/
-theorem nondegenerate_polarBilin_descendModTwo {B : LinearMap.BilinForm ℤ M}
-    (hB : Function.Bijective B) (hpolar : ∀ x y, polar Q x y = (B x y : ZMod 2)) :
-    Q.descendModTwo.polarBilin.Nondegenerate := by
-  rw [Q.descendModTwo.isRefl_polarBilin.nondegenerate_iff_separatingLeft]
+/-- **Nonsingularity of the descent modulo two.** If the polar form of `q` is the reduction modulo
+two of a bilinear form `B` identifying `M` with its `ℤ`-dual, then the polar form of the descent of
+`q` is nondegenerate. -/
+theorem nondegenerate_polarBilin_descendModTwo (B : LinearMap.BilinForm ℤ M)
+    (hB : Function.Bijective B) (hq : ∀ x y, polar q x y = (B x y : ZMod 2)) :
+    q.descendModTwo.polarBilin.Nondegenerate := by
+  rw [LinearMap.IsRefl.nondegenerate_iff_separatingLeft (B := q.descendModTwo.polarBilin)
+    (QuadraticMap.isSymm_polarBilin _).isRefl]
   intro c hc
   induction c using Submodule.Quotient.induction_on with
   | _ x =>
-    rw [Submodule.Quotient.mk_eq_zero, ← TauCeti.range_lsmul_eq_smul_top,
-      ← Submodule.Quotient.mk_eq_zero]
-    apply ModN.injective_pairing (n := 2) hB
-    rw [map_zero]
-    refine AddMonoidHom.ext fun y ↦ ?_
-    rw [ModN.pairing_mk_apply, ← hpolar, ← polar_descendModTwo_mk]
-    exact hc (Submodule.Quotient.mk y)
+    -- The reduction of `B(x, ·)` modulo two vanishes, so the class of `x` in `M / 2M` is zero.
+    have hx : ModN.mkQ 2 x = 0 := (injective_iff_map_eq_zero _).1
+      (ModN.injective_pairing (n := 2) hB) _ <| AddMonoidHom.ext fun y ↦ by
+        rw [ModN.pairing_mkQ_apply, zero_apply, ← hq, ← polar_descendModTwo_mk]
+        exact hc (Submodule.Quotient.mk y)
+    rw [← TauCeti.modTwoEquivQuotSMulTop_mkQ x, hx, map_zero]
 
 end QuadraticMap
 
@@ -128,11 +139,8 @@ theorem polar_reduceModTwo_mk (x y : M) :
 form `Q` identifies `M` with its `ℤ`-dual, as for the half-norm form of an even unimodular lattice,
 then the polar form of its reduction modulo two is nondegenerate. -/
 theorem nondegenerate_polarBilin_reduceModTwo (hQ : Function.Bijective Q.polarBilin) :
-    Q.reduceModTwo.polarBilin.Nondegenerate := by
-  unfold reduceModTwo
-  apply QuadraticMap.nondegenerate_polarBilin_descendModTwo _ hQ
-  intro x y
-  rw [← QuadraticMap.polar_descendModTwo_mk]
-  exact Q.polar_reduceModTwo_mk x y
+    Q.reduceModTwo.polarBilin.Nondegenerate :=
+  QuadraticMap.nondegenerate_polarBilin_descendModTwo _ Q.polarBilin hQ fun x y ↦ by
+    simp [QuadraticMap.polar]
 
 end QuadraticForm

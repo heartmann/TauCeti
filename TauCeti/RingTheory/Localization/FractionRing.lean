@@ -8,6 +8,7 @@ module
 public import Mathlib.RingTheory.Ideal.Quotient.Operations
 public import Mathlib.RingTheory.Localization.LocalizationLocalization
 
+import Mathlib.RingTheory.LocalProperties.Basic
 import Mathlib.RingTheory.Localization.NumDen
 import Mathlib.RingTheory.PrincipalIdealDomain
 import Mathlib.Tactic.LinearCombination
@@ -34,6 +35,9 @@ from a commutative ring to a field extends to the fraction field exactly when it
   whenever a domain is localized to a nontrivial ring
   (`TauCeti.IsLocalization.le_nonZeroDivisors_of_nontrivial`, in
   `TauCeti.RingTheory.Localization.Defs`).
+* `TauCeti.IsFractionRing.of_forall_maximalSpectrum`: if compatible localizations of a commutative
+  ring at all its maximal ideals have the same total ring of fractions `T`, then `T` is also the
+  total ring of fractions of the ring itself.
 * `Submonoid.isFractionRing_of_isLocalization`: for commutative semirings and any `M`, a total
   ring of fractions of `R` is one of `S`. It needs no bound on `M`: `M ≤ nonZeroDivisors R`
   follows from the other hypotheses, since the elements of `M` become units in `T`. It
@@ -48,6 +52,8 @@ from a commutative ring to a field extends to the fraction field exactly when it
 * `IsFractionRing.exists_comp_algebraMap_eq_iff_injective`: a ring homomorphism from `A` to a field
   extends to the fraction field of `A` exactly when it is injective. The extension is Mathlib's
   `IsFractionRing.lift`, and it is unique by `IsFractionRing.ringHom_ext`.
+* `IsFractionRing.quotientEquivOfRingEquiv`: a ring isomorphism `A ≃+* B` induces a semilinear
+  equivalence `K ⧸ A ≃ L ⧸ B` of the quotients of the total rings of fractions.
 
 The file also records how a ring isomorphism acts on fraction rings of quotients:
 
@@ -90,6 +96,34 @@ theorem of_isLocalization_of_isFractionRing [IsLocalization M S] [IsFractionRing
     (nonZeroDivisors S) T fun _ hx ↦ hx.mem_nonZeroDivisors
   rwa [le_antisymm (comap_nonZeroDivisors_le_of_injective (IsLocalization.injective S hM))
     (IsLocalization.nonZeroDivisors_le_comap M S)] at this
+
+/-- Let `R` be a commutative ring, `S m` a localization of `R` at each maximal ideal `m`, and `T`
+an `R`-algebra. If `T` is the total ring of fractions of every `S m`, compatibly with the
+maps from `R`, then it is the total ring of fractions of `R`. -/
+theorem of_forall_maximalSpectrum {R : Type*} [CommRing R] (S : MaximalSpectrum R → Type*)
+    (T : Type*) [∀ m, CommRing (S m)] [CommRing T] [∀ m, Algebra R (S m)] [Algebra R T]
+    [∀ m, Algebra (S m) T] [∀ m, IsScalarTower R (S m) T]
+    [∀ m, IsLocalization.AtPrime (S m) m.asIdeal] [∀ m, IsFractionRing (S m) T] :
+    IsFractionRing R T := by
+  cases subsingleton_or_nontrivial R
+  · have : Subsingleton T := (algebraMap R T).codomain_trivial
+    exact (isLocalization_iff _ _).mpr ⟨fun _ ↦ isUnit_of_subsingleton _,
+      fun _ ↦ ⟨(0, 1), Subsingleton.elim _ _⟩, fun _ ↦ ⟨1, Subsingleton.elim _ _⟩⟩
+  -- An element of `R` that vanishes in `T` vanishes in each `S m`, so `R` embeds in `T`.
+  have hinj {x : R} (hx : algebraMap R T x = 0) : x = 0 :=
+    eq_zero_of_localization x fun J hJ ↦ by
+      let m : MaximalSpectrum R := ⟨J, hJ⟩
+      have h : algebraMap R (S m) x = 0 := IsFractionRing.injective (S m) T <| by
+        rw [← IsScalarTower.algebraMap_apply, hx, map_zero]
+      rw [IsLocalization.map_eq_zero_iff m.asIdeal.primeCompl] at h
+      rwa [IsLocalization.map_eq_zero_iff J.primeCompl]
+  obtain ⟨J, hJ⟩ := Ideal.exists_maximal R
+  let m : MaximalSpectrum R := ⟨J, hJ⟩
+  -- The elements outside `m` become units in `S m`, hence in `T`, so they are not zero divisors.
+  refine of_isLocalization_of_isFractionRing m.asIdeal.primeCompl (S m) T fun s hs ↦
+    mem_nonZeroDivisors_iff_right.mpr fun x hx ↦ hinj ?_
+  apply ((IsLocalization.map_units (S m) ⟨s, hs⟩).map (algebraMap (S m) T)).mul_left_inj.mp
+  simp [← IsScalarTower.algebraMap_apply, ← map_mul, hx]
 
 /-- A nonzero element `a` of `R` acts surjectively on the quotient `K/R` of a fraction field `K`
 of `R`: a representative `v` is the image of `v / a`. -/
@@ -165,6 +199,41 @@ theorem exists_comp_algebraMap_eq_iff_injective {A F K : Type*} [CommRing A] [Fi
   · rintro ⟨g, rfl⟩
     exact g.injective.comp (IsFractionRing.injective A F)
   · exact fun h => ⟨lift h, IsLocalization.lift_comp _⟩
+
+section QuotientEquivOfRingEquiv
+
+variable {A B : Type*} (K L : Type*) [CommRing A] [CommRing B] [CommRing K] [CommRing L]
+  [Algebra A K] [IsFractionRing A K] [Algebra B L] [IsFractionRing B L] (f : A ≃+* B)
+
+local instance : RingHomInvPair (f : A →+* B) f.symm := .of_ringEquiv f
+
+local instance : RingHomInvPair (f.symm : B →+* A) f := .of_ringEquiv_symm f
+
+/-- Let `K` and `L` be total rings of fractions of `A` and `B`. An isomorphism `f : A ≃+* B`
+induces an `f`-semilinear equivalence `K ⧸ A ≃ L ⧸ B`, the reduction of Mathlib's
+`IsFractionRing.semilinearEquivOfRingEquiv`. -/
+noncomputable def quotientEquivOfRingEquiv :
+    (K ⧸ LinearMap.range (Algebra.linearMap A K)) ≃ₛₗ[(f : A →+* B)]
+      L ⧸ LinearMap.range (Algebra.linearMap B L) :=
+  Submodule.Quotient.equiv _ _ (semilinearEquivOfRingEquiv K L f) <| by
+    ext y
+    simp only [Submodule.mem_map, LinearMap.mem_range, Algebra.linearMap_apply,
+      exists_exists_eq_and, LinearEquiv.coe_toLinearMap, semilinearEquivOfRingEquiv_algebraMap]
+    exact (f.surjective.exists (p := fun b ↦ algebraMap B L b = y)).symm
+
+@[simp]
+theorem quotientEquivOfRingEquiv_mk (x : K) :
+    quotientEquivOfRingEquiv K L f (Submodule.Quotient.mk x) =
+      Submodule.Quotient.mk (ringEquivOfRingEquiv f x) := by
+  simp [quotientEquivOfRingEquiv, semilinearEquivOfRingEquiv_apply]
+
+@[simp]
+theorem quotientEquivOfRingEquiv_symm_mk (x : L) :
+    (quotientEquivOfRingEquiv K L f).symm (Submodule.Quotient.mk x) =
+      Submodule.Quotient.mk ((ringEquivOfRingEquiv (K := K) f).symm x) := by
+  simp [quotientEquivOfRingEquiv, semilinearEquivOfRingEquiv_symm_apply]
+
+end QuotientEquivOfRingEquiv
 
 end IsFractionRing
 

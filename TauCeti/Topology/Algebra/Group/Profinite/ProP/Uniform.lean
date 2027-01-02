@@ -7,12 +7,13 @@ module
 
 public import TauCeti.Topology.Algebra.Group.Powerful
 public import TauCeti.Topology.Algebra.Group.Profinite.ProP.LowerCentral.Powerful
-public import TauCeti.Topology.Algebra.Group.Profinite.ProP.PadicInt.CohomFp
+public import TauCeti.Topology.Algebra.Group.Profinite.ProP.PadicInt.Character
 public import TauCeti.Topology.Algebra.Group.Profinite.ProP.Product
 public import TauCeti.Topology.Algebra.Group.Profinite.ProP.Rank
 public import TauCeti.Topology.Algebra.Group.Profinite.ProP.Subgroup
 public import TauCeti.Topology.Algebra.Group.Profinite.ProP.Torsion.Basic
 import TauCeti.Data.Nat.Pow
+import TauCeti.Topology.Algebra.Group.OpenSubgroup.Basic
 
 /-!
 # Uniform pro-`p` groups
@@ -460,8 +461,7 @@ theorem IsPowerful.exists_isUniform_map_pLowerCentralSeries_subset {U : Subgroup
     ((hP.hasAntitoneBasis_nhds_one_pLowerCentralSeries hfg hp.out).eventually_subset
       (continuous_subtypeVal.continuousAt.preimage_mem_nhds hS))).exists
   refine ⟨k, ?_, isUniform_map_subtype_iff.mpr hk, ?_⟩
-  · rw [Subgroup.coe_map]
-    exact hUo.isOpenMap_subtypeVal _ (hfg.isOpen_pLowerCentralSeries hp.out k)
+  · exact Subgroup.isOpen_map_subtype hUo (hfg.isOpen_pLowerCentralSeries hp.out k)
   · rintro _ ⟨x, hx, rfl⟩
     exact hkS hx
 

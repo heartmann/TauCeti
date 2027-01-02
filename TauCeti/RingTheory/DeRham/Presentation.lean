@@ -8,6 +8,7 @@ module
 public import Mathlib.LinearAlgebra.ExteriorPower.Basic
 public import Mathlib.RingTheory.Kaehler.Basic
 import Mathlib.Algebra.DirectSum.Module
+import Mathlib.LinearAlgebra.ExteriorAlgebra.Grading
 
 /-!
 # The differential-symbol presentation of differential forms
@@ -49,6 +50,8 @@ relations, and these relations are checked one symbol at a time.
 * `TauCeti.DeRham.symbolRelations_le`: a submodule containing the six relation families
   contains `Rₙ`.
 * `TauCeti.DeRham.symbolMap_surjective`: the elementary forms span `Ωⁿ` over `A`.
+* `TauCeti.DeRham.induction_elementary`, `TauCeti.DeRham.exteriorAlgebra_induction_elementary`:
+  induction on a form of degree `n`, and on one of mixed degree, by its elementary forms.
 * `TauCeti.DeRham.symbolRelations_ker`: the kernel of `symbolMap` is exactly `Rₙ`, for every
   `n`, including `n = 0` and in characteristic two.
 
@@ -305,6 +308,22 @@ theorem induction_elementary {A B : Type*} [CommRing A] [CommRing B] [Algebra A 
   | single_add p a s _ _ ih =>
     rw [map_add, symbolMap_single, elementary_def, ← smul_assoc]
     exact add _ _ (elem (a • p.1) p.2) ih
+
+/-- Induction on a form of mixed degree, an element of the exterior algebra of `Ω[B⁄A]`: a property
+that holds for the elementary forms `c • dv₀ ∧ ⋯ ∧ dvₙ₋₁` of every degree and is preserved by
+addition holds for every form. -/
+theorem exteriorAlgebra_induction_elementary {A B : Type*} [CommRing A] [CommRing B] [Algebra A B]
+    {P : ExteriorAlgebra B Ω[B⁄A] → Prop} (add : ∀ x y, P x → P y → P (x + y))
+    (elem : ∀ (n : ℕ) (c : B) (v : Fin n → B),
+      P (c • ExteriorAlgebra.ιMulti B n fun i ↦ D A B (v i))) (x : ExteriorAlgebra B Ω[B⁄A]) :
+    P x := by
+  induction x using DirectSum.Decomposition.inductionOn (fun n : ℕ ↦ ⋀[B]^n Ω[B⁄A]) with
+  | zero => simpa using elem 0 0 Fin.elim0
+  | add x y hx hy => exact add x y hx hy
+  | @homogeneous n ω =>
+    induction ω using induction_elementary with
+    | add ω₁ ω₂ h₁ h₂ => exact add _ _ h₁ h₂
+    | elem c v => simpa [elementary_def] using elem n c v
 
 end
 
@@ -671,12 +690,44 @@ public noncomputable def liftSymbols {M : Type*} [AddCommGroup M] [Module A M]
     Forms A B n →ₗ[A] M :=
   (symbolRelations A B n).liftQ g hg ∘ₗ (symbolQuotientEquiv A B n).symm.toLinearMap
 
+/-- The map induced by `liftSymbols g hg` factors `g` through `symbolMap A B n`. -/
+@[simp]
+public theorem liftSymbols_comp_symbolMap {M : Type*} [AddCommGroup M] [Module A M]
+    (g : Symbols A B n →ₗ[A] M) (hg : symbolRelations A B n ≤ LinearMap.ker g) :
+    (liftSymbols g hg).comp (symbolMap A B n) = g := by
+  refine LinearMap.ext fun s ↦ ?_
+  simp [liftSymbols, ← symbolQuotientEquiv_mk]
+
+/-- Pointwise form of `liftSymbols_comp_symbolMap`. -/
+@[simp]
+public theorem liftSymbols_symbolMap_apply {M : Type*} [AddCommGroup M] [Module A M]
+    (g : Symbols A B n →ₗ[A] M) (hg : symbolRelations A B n ≤ LinearMap.ker g)
+    (s : Symbols A B n) : liftSymbols g hg (symbolMap A B n s) = g s :=
+  LinearMap.congr_fun (liftSymbols_comp_symbolMap g hg) s
+
 /-- The map induced by `liftSymbols g hg` sends `c • dv₀ ∧ ⋯ ∧ dvₙ₋₁` to `g [c; v]`. -/
 @[simp]
 public theorem liftSymbols_elementary {M : Type*} [AddCommGroup M] [Module A M]
     (g : Symbols A B n →ₗ[A] M) (hg : symbolRelations A B n ≤ LinearMap.ker g) (c : B)
     (v : Fin n → B) : liftSymbols g hg (elementary A c v) = g (sym A c v) := by
-  rw [← symbolMap_sym, ← symbolQuotientEquiv_mk, liftSymbols, LinearMap.comp_apply,
-    LinearEquiv.coe_toLinearMap, LinearEquiv.symm_apply_apply, Submodule.liftQ_apply]
+  rw [← symbolMap_sym, liftSymbols_symbolMap_apply]
+
+/-- **Uniqueness of descent along the symbol presentation**: an `A`-linear map `h` on `Forms A B n`
+equals `liftSymbols g hg` if and only if `h ∘ symbolMap = g`. -/
+public theorem eq_liftSymbols_iff {M : Type*} [AddCommGroup M] [Module A M]
+    (g : Symbols A B n →ₗ[A] M) (hg : symbolRelations A B n ≤ LinearMap.ker g)
+    (h : Forms A B n →ₗ[A] M) :
+    h = liftSymbols g hg ↔ h.comp (symbolMap A B n) = g := by
+  refine ⟨fun hh ↦ hh ▸ liftSymbols_comp_symbolMap g hg, fun hh ↦ ?_⟩
+  ext ω
+  obtain ⟨s, rfl⟩ := symbolMap_surjective A B n ω
+  rw [liftSymbols_symbolMap_apply, ← LinearMap.comp_apply, hh]
+
+/-- Lifting the tautological evaluation map `symbolMap A B n` recovers the identity on
+`Forms A B n`. -/
+@[simp]
+public theorem liftSymbols_symbolMap :
+    liftSymbols (symbolMap A B n) (symbolRelations_ker A B n).symm.le = LinearMap.id := by
+  rw [eq_comm, eq_liftSymbols_iff, LinearMap.id_comp]
 
 end TauCeti.DeRham

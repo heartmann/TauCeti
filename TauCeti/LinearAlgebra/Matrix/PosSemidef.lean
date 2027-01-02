@@ -11,6 +11,7 @@ public import TauCeti.LinearAlgebra.Matrix.Block
 public import TauCeti.LinearAlgebra.Matrix.Block.DiagonalPart
 import Mathlib.LinearAlgebra.Matrix.BilinearForm
 import Mathlib.Tactic.Linarith
+import TauCeti.Data.Matrix.Block
 import TauCeti.LinearAlgebra.BilinearForm.PosSemidef
 import TauCeti.LinearAlgebra.Matrix.NegSemidef
 import TauCeti.LinearAlgebra.Matrix.Symmetric
@@ -85,6 +86,9 @@ in this way is how the McKay graph with its affine node removed is shown to be o
   products and Schur powers.
 * `Matrix.PosSemidef.sum_sum_mul_nonneg`: the entrywise pairing `∑ i, ∑ j, A i j * B i j` of two
   positive-semidefinite matrices is nonnegative.
+* `Matrix.PosSemidef.sum_mul_dotProduct_nonneg`: over a commutative ring with a star and a
+  translation-invariant order, `∑ a, ∑ b, R a b * (star (c a) ⬝ᵥ c b)` is nonnegative for
+  positive-semidefinite `R`.
 * `TauCeti.posSemidef_prod_union`: the matrix `(i, j) ↦ ∏_{a ∈ L i ∪ L j} w a` for weights in
   `[0, 1]`.
 * `TauCeti.posSemidef_prod_symmDiff`: the matrix `(i, j) ↦ ∏_{a ∈ L i ∆ L j} w a` for weights in
@@ -115,6 +119,8 @@ in this way is how the McKay graph with its affine node removed is shown to be o
   trivial star, a positive semidefinite matrix with nonzero determinant is positive definite.
 * `Matrix.PosSemidef.posDef_add_smul_one`: adding `t • 1` with `t > 0` to a positive-semidefinite
   matrix makes it positive definite.
+* `Matrix.posSemidef_blockDiagonal'_iff`, `Matrix.posSemidef_blockDiagonal_iff`: a block-diagonal
+  matrix with varying or uniform block sizes is positive semidefinite exactly when each block is.
 * `Matrix.posSemidef_fromBlocks_zero₁₂_zero₂₁_iff`: positivity of a block diagonal matrix.
 * `Matrix.PosSemidef.blockDiagonalPart`, `Matrix.PosDef.blockDiagonalPart`: positivity of the
   block diagonal part for a labelling of the indices.
@@ -330,6 +336,25 @@ theorem Matrix.PosSemidef.sum_sum_mul_nonneg {n 𝕜 : Type*} [Fintype n] [RCLik
     (hA.hadamard hB).dotProduct_mulVec_nonneg fun _ => 1
 
 namespace Matrix.PosSemidef
+
+/-- For a positive-semidefinite matrix `R`, the sum `∑ a, ∑ b, R a b * (star (c a) ⬝ᵥ c b)` of the
+dot products of a family of vectors weighted by the entries of `R` is nonnegative. Over an `RCLike`
+field this is a case of `Matrix.PosSemidef.sum_sum_mul_nonneg`; here the scalars form any
+commutative star ring with a translation-invariant order.
+
+Adapted from `New.Floors.PlaceData.headSumNormSq_nonneg` in
+`grh/src/New/Spanning/Frames/TopFloor.lean` of
+[grh-lean](https://github.com/lsernau/grh-lean) at revision `72fead1`
+(Apache 2.0, Copyright 2026 Anthropic, PBC). -/
+theorem sum_mul_dotProduct_nonneg {n α A : Type*} [Fintype n] [Fintype α] [CommRing A]
+    [PartialOrder A] [StarRing A] [IsOrderedAddMonoid A] {R : Matrix n n A} (hR : R.PosSemidef)
+    (c : n → α → A) : 0 ≤ ∑ a, ∑ b, R a b * (star (c a) ⬝ᵥ c b) := by
+  have h : ∑ a, ∑ b, R a b * (star (c a) ⬝ᵥ c b) =
+      ∑ x, star (fun a ↦ c a x) ⬝ᵥ R *ᵥ fun b ↦ c b x := by
+    simpa [Matrix.trace, Matrix.diag, Matrix.mul_apply, Matrix.mulVec, dotProduct, mul_comm] using
+      Matrix.trace_mul_cycle' R (Matrix.of c) (Matrix.of fun x a ↦ star (c a x))
+  rw [h]
+  exact Finset.sum_nonneg fun x _ ↦ hR.dotProduct_mulVec_nonneg fun a ↦ c a x
 
 /-- The sum of all entries of a finite positive-semidefinite matrix `M` is nonnegative,
 by evaluating its quadratic form at the all-ones vector. -/
@@ -607,6 +632,35 @@ theorem fromBlocks_le_fromBlocks_iff {𝕜 : Type*} [RCLike 𝕜] {A A' : Matrix
   have h : fromBlocks A' B C D' - fromBlocks A B C D = fromBlocks (A' - A) 0 0 (D' - D) := by
     simp [sub_eq_add_neg, fromBlocks_neg, fromBlocks_add]
   rw [le_iff, le_iff, le_iff, h, posSemidef_fromBlocks_zero₁₂_zero₂₁_iff]
+
+/-- **A block-diagonal matrix with varying block sizes is positive semidefinite exactly when each
+of its blocks is.** There may be infinitely many blocks, each of any size: positive semidefiniteness
+is checked on the finitely many blocks met by each finite principal submatrix. -/
+@[simp]
+theorem posSemidef_blockDiagonal'_iff {o : Type*} {m : o → Type*} [DecidableEq o]
+    {M : ∀ k, Matrix (m k) (m k) R} :
+    (blockDiagonal' M).PosSemidef ↔ ∀ k, (M k).PosSemidef := by
+  refine ⟨fun h k ↦ ?_, fun hM ↦ ?_⟩
+  · rw [← congrFun (blockDiag'_blockDiagonal' M) k]
+    -- The extracted block is the principal submatrix along Sigma.mk k.
+    exact h.submatrix (Sigma.mk k)
+  refine (posSemidef_iff_submatrix_of_forall_finset (fun s ↦ Finset.sigmaPreimageEmbedding s)
+    (fun s ↦ ⟨s, s.range_sigmaPreimageEmbedding.ge⟩)).2 fun s ↦ ?_
+  rw [submatrix_blockDiagonal'_sigmaPreimageEmbedding]
+  have := IsOrderedAddMonoid.of_addLeftMono (α := R)
+  refine .of_dotProduct_mulVec_nonneg
+    (isHermitian_blockDiagonal'_iff.2 fun k ↦ ((hM k.val).submatrix _).1) fun x ↦ ?_
+  rw [star_dotProduct_blockDiagonal'_mulVec]
+  exact Finset.sum_nonneg fun k _ ↦
+    ((hM k.val).submatrix _).dotProduct_mulVec_nonneg (fun i ↦ x ⟨k, i⟩)
+
+/-- **A block-diagonal matrix is positive semidefinite exactly when each of its blocks is.** -/
+@[simp]
+theorem posSemidef_blockDiagonal_iff {m o : Type*} [DecidableEq o] {M : o → Matrix m m R} :
+    (blockDiagonal M).PosSemidef ↔ ∀ k, (M k).PosSemidef := by
+  rw [← blockDiagonal'_submatrix_eq_blockDiagonal, ← posSemidef_blockDiagonal'_iff]
+  -- The equivalence acts by Prod.toSigma ∘ Prod.swap.
+  exact posSemidef_submatrix_equiv ((Equiv.prodComm m o).trans (Equiv.sigmaEquivProd o m).symm)
 
 end BlockDiagonal
 

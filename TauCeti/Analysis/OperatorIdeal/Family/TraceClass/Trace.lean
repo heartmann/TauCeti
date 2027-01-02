@@ -9,6 +9,7 @@ public import TauCeti.Analysis.OperatorIdeal.ApproximationNumber.Schmidt
 public import TauCeti.Analysis.OperatorIdeal.Family.TraceClass
 import Mathlib.Analysis.InnerProductSpace.Trace
 import TauCeti.Analysis.InnerProductSpace.Parseval
+import TauCeti.Analysis.Normed.Operator.Compact.Eigenspace
 
 /-!
 # The trace of a trace-class operator
@@ -61,8 +62,13 @@ map.
 * `ContinuousLinearMap.trace_comp_comm`: `Tr (A T) = Tr (T A)` for bounded `A`.
 * `ContinuousLinearMap.trace_adjoint_eq_conj_trace`: `Tr T† = conj (Tr T)` (the name
   `ContinuousLinearMap.trace_adjoint` is the finite-dimensional `LinearMap.trace` statement).
+* `ContinuousLinearMap.trace_conjContinuousAlgEquiv`: `Tr (e T e⁻¹) = Tr T` for a continuous
+  linear equivalence `e`.
 * `ContinuousLinearMap.trace_eq_linearMap_trace`: in finite dimension, the trace is
   `LinearMap.trace`.
+* `ContinuousLinearMap.trace_of_isProj`: a bounded projection onto a subspace `W`, not necessarily
+  orthogonal, has trace `dim W`; `ContinuousLinearMap.trace_starProjection` is the case of the
+  orthogonal projection.
 
 ## Implementation notes
 
@@ -403,6 +409,34 @@ theorem trace_adjoint_eq_conj_trace (T : E →L[𝕜] E) : (adjoint T).trace = c
       simpa [mem_finiteSubmodule_traceClass_iff_nuclearENorm_ne_top] using hT
     simp [hT, hT']
 
+/-- **The trace is invariant under similarity.** For a continuous linear equivalence `e : E ≃ F`,
+`Tr (e T e⁻¹) = Tr T`. Outside the trace class both sides vanish, since `e T e⁻¹` is trace class
+exactly when `T` is. -/
+@[simp]
+theorem trace_conjContinuousAlgEquiv (T : E →L[𝕜] E) (e : E ≃L[𝕜] F) :
+    (e.conjContinuousAlgEquiv T).trace = T.trace := by
+  rw [ContinuousLinearEquiv.conjContinuousAlgEquiv_apply]
+  by_cases hT : T ∈ ((traceClass 𝕜).operatorGauge E E).finiteSubmodule
+  · have hT' : T ∘L (e.symm : F →L[𝕜] E) ∈ ((traceClass 𝕜).operatorGauge F E).finiteSubmodule := by
+      simpa using (ContinuousLinearMap.id 𝕜 E).comp_comp_mem_traceClass hT (e.symm : F →L[𝕜] E)
+    rw [trace_comp_comm (e : E →L[𝕜] F) hT', comp_assoc]
+    simp
+  · have hT' : (e : E →L[𝕜] F) ∘L T ∘L (e.symm : F →L[𝕜] E) ∉
+        ((traceClass 𝕜).operatorGauge F F).finiteSubmodule := fun h ↦ hT <| by
+      have hback : (e.symm : F →L[𝕜] E) ∘L ((e : E →L[𝕜] F) ∘L T ∘L (e.symm : F →L[𝕜] E)) ∘L
+          (e : E →L[𝕜] F) = T := by
+        ext; simp
+      simpa only [hback] using
+        (e.symm : F →L[𝕜] E).comp_comp_mem_traceClass h (e : E →L[𝕜] F)
+    rw [trace_of_notMem hT, trace_of_notMem hT']
+
+/-- The simp-normal form of `ContinuousLinearMap.trace_conjContinuousAlgEquiv`:
+`Tr (e T e⁻¹) = Tr T` for a continuous linear equivalence `e`. -/
+@[simp]
+theorem trace_comp_comp_symm (T : E →L[𝕜] E) (e : E ≃L[𝕜] F) :
+    ((e : E →L[𝕜] F) ∘L T ∘L (e.symm : F →L[𝕜] E)).trace = T.trace := by
+  rw [← ContinuousLinearEquiv.conjContinuousAlgEquiv_apply, trace_conjContinuousAlgEquiv]
+
 /-! ### Finite dimension -/
 
 /-- **The trace in finite dimension.** On a finite-dimensional space every operator is trace
@@ -416,6 +450,34 @@ theorem trace_eq_linearMap_trace [FiniteDimensional 𝕜 E] (T : E →L[𝕜] E)
   set b := stdOrthonormalBasis 𝕜 E
   rw [trace_eq_tsum_inner_apply b.toHilbertBasis hT, LinearMap.trace_eq_sum_inner _ b, tsum_fintype]
   simp
+
+/-- **Trace of a bounded projection.** A bounded operator `P` that projects onto a subspace `W`, not
+necessarily orthogonally, has trace `dim W`. If `W` has infinite dimension, then `P` is not trace
+class and both sides are `0`. -/
+theorem trace_of_isProj {W : Submodule 𝕜 E} {P : E →L[𝕜] E} (hP : LinearMap.IsProj W P) :
+    P.trace = Module.finrank 𝕜 W := by
+  by_cases hW : FiniteDimensional 𝕜 W
+  · -- `P` is the inclusion `ι` of `W` after a map `p` with `p ∘ ι = 1`.
+    set p : E →L[𝕜] W := P.codRestrict W hP.map_mem
+    have hι : W.subtypeL ∈ ((traceClass 𝕜).operatorGauge W E).finiteSubmodule := by
+      rw [mem_finiteSubmodule_traceClass_iff_nuclearENorm_ne_top]
+      exact W.subtypeL.nuclearENorm_ne_top_of_rank_le (k := Module.finrank 𝕜 W)
+        ((rank_range_le _).trans (Module.finrank_eq_rank 𝕜 W).symm.le)
+    have h1 : W.subtypeL ∘L p = P := by ext; simp [p]
+    have h2 : p ∘L W.subtypeL = .id 𝕜 W := by ext w; simp [p, hP.map_id _ w.property]
+    rw [← h1, ← trace_comp_comm p hι, h2, trace_eq_linearMap_trace]
+    simp
+  · rw [Module.finrank_of_infinite_dimensional hW, Nat.cast_zero, trace_of_notMem]
+    exact fun hT ↦ hW ((isCompactOperator_of_nuclearENorm_ne_top
+      ((mem_finiteSubmodule_traceClass_iff_nuclearENorm_ne_top P).1 hT)).finiteDimensional_of_isProj
+        hP)
+
+/-- **Trace of an orthogonal projection.** The orthogonal projection onto a subspace `U` has trace
+`dim U`. If `U` has infinite dimension, then it is not trace class and both sides are `0`. -/
+@[simp]
+theorem trace_starProjection (U : Submodule 𝕜 E) [U.HasOrthogonalProjection] :
+    U.starProjection.trace = Module.finrank 𝕜 U :=
+  trace_of_isProj ⟨U.starProjection_apply_mem, fun _ ↦ Submodule.starProjection_eq_self_iff.2⟩
 
 end ContinuousLinearMap
 

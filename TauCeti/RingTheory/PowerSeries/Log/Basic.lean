@@ -86,6 +86,8 @@ In the rules for `log` below, the series `f` and `g` under `log` have constant c
   into `exp` commute with ring homomorphisms between `ℚ`-algebras.
 * `PowerSeries.coeff_logOf_sub_mem`: if two series with constant coefficient one are congruent
   modulo an ideal, coefficient by coefficient, so are their logarithms.
+* `PowerSeries.coeff_logOf_one_sub`: `log (1 - g) = -∑ gᵏ / k` for a series `g` with constant
+  coefficient `0`, coefficient by coefficient.
 * `PowerSeries.logOf_eq_mk_iff`: `log f = ∑ sₙ Xⁿ / n` exactly when `(∑ sₙ₊₁ Xⁿ) f = f'`.
 * `PowerSeries.derivative_subst_exp_mk_inv_smul` and
   `PowerSeries.X_mul_derivative_subst_exp_mk_inv_smul`: the differential equations of
@@ -395,8 +397,7 @@ theorem map_logOf {B : Type*} [CommRing B] [Algebra ℚ B] (φ : A →+* B) {f :
 theorem map_subst_exp {B : Type*} [CommRing B] [Algebra ℚ B] (φ : A →+* B) {a : A⟦X⟧}
     (ha : HasSubst a) :
     map φ ((exp A).subst a) = (exp B).subst (map φ a) := by
-  have h : map φ ((exp A).subst a) = (map φ (exp A)).subst (map φ a) := map_subst ha _
-  rw [h, map_exp]
+  simpa only [map_eq_mvPowerSeries_map] using MvPowerSeries.map_subst_exp φ ha
 
 /-- **The formal logarithm respects congruences of coefficients.** If the coefficients of two
 power series with constant coefficient one are congruent modulo an ideal `I`, then so are the
@@ -410,6 +411,15 @@ theorem coeff_logOf_sub_mem {I : Ideal A} {f g : A⟦X⟧} (hf : constantCoeff f
   have := congrArg (coeff n) (by rw [map_logOf _ hf, map_logOf _ hg, hfg] :
     map (Ideal.Quotient.mk I) (logOf f) = map (Ideal.Quotient.mk I) (logOf g))
   simpa [Ideal.Quotient.eq] using this
+
+/-- If `g` has constant coefficient `0`, then `log (1 - g) = -∑ gᵏ / k`. The terms with `k > n` do
+not contribute to the coefficient of `Xⁿ`. -/
+theorem coeff_logOf_one_sub {g : A⟦X⟧} (hg : constantCoeff g = 0) (n : ℕ) :
+    coeff n (logOf (1 - g)) =
+      -∑ k ∈ Finset.range (n + 1), (k : ℚ)⁻¹ • coeff n (g ^ k) := by
+  rw [constantCoeff_eq] at hg
+  rw [logOf_eq_mvPowerSeries_logOf, coeff, MvPowerSeries.coeff_logOf_one_sub hg,
+    Finsupp.degree_single]
 
 /-! ## Logarithms of linear and quadratic polynomials -/
 

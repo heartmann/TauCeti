@@ -5,6 +5,7 @@ Authors: The Tau Ceti contributors
 -/
 module
 
+public import Mathlib.GroupTheory.IsPerfect
 public import Mathlib.Topology.Algebra.InfiniteSum.Group
 public import TauCeti.Algebra.Algebra.DividedDifference
 public import TauCeti.Algebra.Lie.Derivation.BaseChange
@@ -34,11 +35,13 @@ fixes. Two such pairs `(δ, b)` and `(δ', c)` have the bracket `⁅δ, δ'⁆` 
 (`IsInnerCorrection.add_center`). Conversely two corrections of `δ` differ by a central cocycle
 (`IsInnerCorrection.sub_mem_center`). If `H` is a group which fixes the center, this cocycle is a
 homomorphism to a commutative group, so the corrections agree on the commutator subgroup of `H`
-(`IsInnerCorrection.apply_eq_of_mem_commutator`). If `A` has a topology and `H` acts continuously,
+(`IsInnerCorrection.apply_eq_of_mem_commutator`), and they are equal if `H` is perfect
+(`IsInnerCorrection.unique`). If `A` has a topology and `H` acts continuously,
 the pairs are also closed under convergent series (`IsInnerCorrection.of_hasSum`), and a continuous
 derivation has a correction as soon as another one with the same outer class has
-(`IsInnerCorrection.exists_of_mkQ_eq`). They can be transported along isomorphisms of rings
-(`IsInnerCorrection.of_ringEquiv`) and along changes of the coefficient ring
+(`IsInnerCorrection.exists_of_mkQ_eq`, and `IsInnerCorrection.exists_baseChange_of_mkQ_eq` for the
+extensions of derivations to a coefficient ring). They can be transported along isomorphisms of
+rings (`IsInnerCorrection.of_ringEquiv`) and along changes of the coefficient ring
 (`IsInnerCorrection.map_baseChange`).
 
 Such pairs come from deformations (`isInnerCorrection_of_mul_eq`). Let `π : B → A` be a surjective
@@ -206,8 +209,7 @@ theorem sub_mem_center (hb : IsInnerCorrection a δ b) (hb' : IsInnerCorrection 
   simpa [sub_eq_zero] using (hb.conj_apply h y).symm.trans (hb'.conj_apply h y)
 
 /-- **Uniqueness of the correction on commutators.** If a group acts trivially on the center of
-`A`, two corrections of the same derivation agree on its commutator subgroup. In particular a
-derivation has at most one correction for a perfect group which fixes the center. -/
+`A`, two corrections of the same derivation agree on its commutator subgroup. -/
 theorem apply_eq_of_mem_commutator {G : Type*} [Group G] {a : G →* RingAut A} {b b' : G → A}
     (hb : IsInnerCorrection a δ b) (hb' : IsInnerCorrection a δ b')
     (hfix : ∀ g, ∀ z ∈ Subalgebra.center R A, a g z = z) {g : G} (hg : g ∈ commutator G) :
@@ -217,6 +219,13 @@ theorem apply_eq_of_mem_commutator {G : Type*} [Group G] {a : G →* RingAut A} 
     rw [← ofAdd_add, hb.apply_mul, hb'.apply_mul, add_sub_add_comm, ← map_sub,
       hfix g _ (hb.sub_mem_center hb' h)]
   exact sub_eq_zero.1 (Group.Abelianization.commutator_le_ker d hg)
+
+/-- **Uniqueness of the correction for perfect groups.** If a perfect group acts trivially on the
+center of `A`, a derivation of `A` has at most one correction. -/
+theorem unique {G : Type*} [Group G] [Group.IsPerfect G] {a : G →* RingAut A} {b b' : G → A}
+    (hb : IsInnerCorrection a δ b) (hb' : IsInnerCorrection a δ b')
+    (hfix : ∀ g, ∀ z ∈ Subalgebra.center R A, a g z = z) : b = b' :=
+  funext fun _ ↦ hb.apply_eq_of_mem_commutator hb' hfix Group.IsPerfect.mem_commutator
 
 end IsInnerCorrection
 
@@ -290,6 +299,21 @@ theorem IsInnerCorrection.exists_of_mkQ_eq [TopologicalSpace A] [IsTopologicalAd
     ∃ c : A, IsInnerCorrection a (D' : derivationLieAlgebra R A) fun h ↦ b h + (a h c - c) := by
   obtain ⟨c, rfl⟩ := ContinuousOuterDerivation.mkQ_eq_mkQ_iff.1 hD
   exact ⟨c, by simpa using hb.add_innerDerivation c⟩
+
+open scoped TensorProduct in
+/-- **Corrections over a coefficient ring `S` depend only on the outer class over `R`.** If the
+extension `S ⊗ D` of a continuous derivation `D` of `A` has a correction `b`, so has `S ⊗ D'` for
+every continuous derivation `D'` with the same outer class: for some `c : A`, the elements
+`b h + (a h (1 ⊗ c) - 1 ⊗ c)` are a correction of `S ⊗ D'`. -/
+theorem IsInnerCorrection.exists_baseChange_of_mkQ_eq [TopologicalSpace A]
+    [IsTopologicalAddGroup A] [SeparatelyContinuousMul A] {S : Type*} [CommRing S] [Algebra R S]
+    {a : H →* RingAut (S ⊗[R] A)} {D D' : continuousDerivationLieAlgebra R A} {b : H → S ⊗[R] A}
+    (hb : IsInnerCorrection a (baseChange S (D : derivationLieAlgebra R A)) b)
+    (hD : (LieIdeal.mkQ _ D : ContinuousOuterDerivation R A) = LieIdeal.mkQ _ D') :
+    ∃ c : A, IsInnerCorrection a (baseChange S (D' : derivationLieAlgebra R A))
+      fun h ↦ b h + (a h (1 ⊗ₜ c) - 1 ⊗ₜ c) := by
+  obtain ⟨c, rfl⟩ := ContinuousOuterDerivation.mkQ_eq_mkQ_iff.1 hD
+  exact ⟨c, by simpa using hb.add_innerDerivation ((1 : S) ⊗ₜ[R] c)⟩
 
 /-- The inner derivation `ad c` has the correction `h ↦ a h c - c`. -/
 theorem isInnerCorrection_innerDerivation (a : H →* RingAut A) (c : A) :

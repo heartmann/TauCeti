@@ -135,6 +135,21 @@ theorem orderSection_apply (n : ℕ) (u : orderLieSubalgebra R L n) :
     orderSection Φ hΦ hΦs n u = ofProd c (u, 0) := by
   simp [orderSection]
 
+/-- **The polynomial currents of order below `n` together with the center** are a complement of the
+currents of order at least `n`, embedded with central coordinate zero. -/
+theorem isCompl_map_truncSubmodule_prod_top_range_orderSection (n : ℕ) :
+    IsCompl (((truncSubmodule R L n).prod ⊤).map (ofProdLinearEquiv c).toLinearMap)
+      ((orderSection Φ hΦ hΦs n).range : Submodule R E) := by
+  have h : ((orderSection Φ hΦ hΦs n).range : Submodule R E) =
+      ((orderSubmodule R L n).prod ⊥).map (ofProdLinearEquiv c).toLinearMap := by
+    ext x
+    obtain ⟨⟨u, z⟩, rfl⟩ := (ofProd c).surjective x
+    rw [← coe_ofProdLinearEquiv]
+    simp [Submodule.mem_map_equiv, eq_comm]
+  rw [h]
+  exact Submodule.isCompl_map _
+    ((isCompl_truncSubmodule_orderSubmodule R L n).prod isCompl_top_bot)
+
 /-- Canonical sections agree under inclusion of higher-order currents. -/
 theorem orderSection_inclusion {m n : ℕ} (h : n ≤ m) (u : orderLieSubalgebra R L m) :
     orderSection Φ hΦ hΦs n
@@ -144,14 +159,13 @@ theorem orderSection_inclusion {m n : ℕ} (h : n ≤ m) (u : orderLieSubalgebra
 
 /-- `a` times the central coordinate of the residue extension. -/
 def centralCoordinateForm (a : R) : E →ₗ[R] R :=
-  a • ((TrivialLieModule.equiv R C R).toLinearMap ∘ₗ LinearMap.snd R _ _ ∘ₗ
-    (ofProdLinearEquiv c).symm.toLinearMap)
+  ofTwoCocycle.extendLinearMap c 0 a
 
 /-- The scaled central-coordinate form is `a` times the coefficient coordinate. -/
 theorem centralCoordinateForm_apply (a : R) (v : E) :
     centralCoordinateForm Φ hΦ hΦs a v =
       a * TrivialLieModule.equiv R C R ((ofProd c).symm v).2 := by
-  simp [centralCoordinateForm, coe_ofProdLinearEquiv_symm]
+  simp [centralCoordinateForm, ofTwoCocycle.extendLinearMap_apply, mul_comm a]
 
 /-- The scaled central-coordinate form evaluates to `a z` in product coordinates. -/
 @[simp]

@@ -35,6 +35,9 @@ gives comparisons with a separate weight for each coordinate:
   comparison of type and cotype constants for different symmetric coefficient laws.
   Below one, `MeasureTheory.Measure.eLpNorm_one_mul_lawNorm_le_mul_of_momentBound` uses a
   moment multiplier to pass through the first moment.
+* `MeasureTheory.Measure.exists_lawNorm_le_mul_of_isStandardGaussianLaw`: since the first absolute
+  moment of a standard Gaussian law is positive and finite, unit sums are at most a finite multiple
+  of Gaussian sums, uniformly over all finite tuples in every normed space.
 
 Splitting coefficient moduli at a nonnegative threshold also gives an upper comparison
 with an excess term (`MeasureTheory.Measure.lawNorm_le_add_excess`). It holds without a
@@ -125,8 +128,7 @@ theorem eLpNorm_sum_smul_le_lawNorm_smul (hi : iIndepFun a P)
   have := hi.isProbabilityMeasure
   rw [← hi.eLpNorm_lawNorm_smul_eq_eLpNorm_sum_smul hs hμ.ae_norm_eq_one]
   have hm : AEStronglyMeasurable (fun ω ↦ μ.lawNorm p (fun i ↦ a i ω • x i)) P :=
-    ((measurable_lawNorm_smul x).comp_aemeasurable
-      (AEMeasurable.of_eval fun i ↦ (hs i).aemeasurable)).aestronglyMeasurable
+    aestronglyMeasurable_lawNorm_smul (fun i ↦ (hs i).aemeasurable) x
   have h : ∀ᵐ ω ∂P, ‖μ.lawNorm p (fun i ↦ a i ω • x i)‖ₑ ≤ μ.lawNorm p (c • x) := by
     filter_upwards [ae_all_iff.2 hc] with ω hω
     exact lawNorm_smul_mono hμ.symmetricLaw hp hω x
@@ -160,8 +162,7 @@ theorem lawNorm_smul_le_eLpNorm_sum_smul (hi : iIndepFun a P)
       (fun i ↦ (measurable_pi_apply i).aestronglyMeasurable)
       fun i ↦ (hw i).aestronglyMeasurable.smul_const (x i)
   have hwm : AEStronglyMeasurable (fun ω ↦ μ.lawNorm p (fun i ↦ w i ω • x i)) P :=
-    ((measurable_lawNorm_smul x).comp_aemeasurable
-      (AEMeasurable.of_eval fun i ↦ (hw i).aemeasurable)).aestronglyMeasurable
+    aestronglyMeasurable_lawNorm_smul (fun i ↦ (hw i).aemeasurable) x
   calc μ.lawNorm p (c • x)
       ≤ μ.lawNorm p (fun i ↦ (∫ ω, w i ω ∂P) • x i) := lawNorm_smul_mono hμ.symmetricLaw hp hwc x
     _ ≤ eLpNorm (fun u : ι → 𝕜 ↦ eLpNorm (fun ω ↦ ∑ i, u i • w i ω • x i) p P) p
@@ -257,6 +258,21 @@ theorem eLpNorm_one_mul_lawNorm_le (hμ : IsUnitLaw μ)
     |>.lawNorm_smul_le_eLpNorm_sum_smul (fun i ↦ hν.of_identDistrib (hev i)) hμ hp
       (c := fun _ ↦ ((∫ z, ‖z‖ ∂ν : ℝ) : 𝕜))
       (fun i ↦ hc.trans_le (hev i).norm.integral_eq.ge) x
+
+/-- **Unit sums are controlled by Gaussian sums.** In every normed space and at every moment
+`s ≥ 1`, including infinity, unit sums are bounded by Gaussian sums with one finite multiplier for
+all finite tuples. The reciprocal of the first absolute moment of the Gaussian law is such a
+multiplier. -/
+theorem exists_lawNorm_le_mul_of_isStandardGaussianLaw {g : Measure 𝕜}
+    (hg : IsStandardGaussianLaw g)
+    (hu : IsUnitLaw μ) {s : ℝ≥0∞} (hs : 1 ≤ s) :
+    ∃ B : NNReal, ∀ (n : ℕ) (x : Fin n → E), lawNorm μ s x ≤ B * lawNorm g s x := by
+  have := hg.isProbabilityMeasure
+  have h₀ : eLpNorm id 1 g ≠ 0 := hg.eLpNorm_id_ne_zero one_ne_zero
+  refine ⟨(eLpNorm id 1 g)⁻¹.toNNReal, fun n x ↦ ?_⟩
+  rw [ENNReal.coe_toNNReal (ENNReal.inv_ne_top.2 h₀)]
+  exact (ENNReal.mul_le_iff_le_inv h₀ (hg.memLp_id ENNReal.one_ne_top).eLpNorm_ne_top).1
+    (eLpNorm_one_mul_lawNorm_le hu hg.symmetricLaw hs x)
 
 /-- The lower comparison by the first absolute moment extends to moments below one at
 the cost of a multiplier from the requested moment to the first under the symmetric law. -/

@@ -6,6 +6,7 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.RingTheory.Bialgebra.Equiv
+import TauCeti.Algebra.Bialgebra.Hom.Basic
 
 /-!
 # Bialgebra equivalences
@@ -29,8 +30,11 @@ whole condition. This is the common form of the statement that an affine group i
 
 ## Main results
 
+* `BialgEquiv.symm_symm` and `BialgEquiv.refl_symm`: taking the inverse is involutive and fixes the
+  identity.
 * `BialgEquiv.symm_trans_apply`: the inverse of a composite applies the two inverses in reverse
   order.
+* `BialgEquiv.toBialgHom_comp_inj`: composition with an equivalence can be cancelled on the left.
 * `BialgEquiv.arrowCongr_apply` and `BialgEquiv.arrowCongr_symm_apply`: it and its inverse are
   conjugation by the two equivalences.
 * `Bialgebra.counitBialgEquivOfSurjective_apply` and
@@ -41,6 +45,23 @@ whole condition. This is the common form of the statement that an affine group i
 public section
 
 namespace BialgEquiv
+
+section Symm
+
+variable {R A B : Type*} [CommSemiring R] [Semiring A] [Semiring B] [Algebra R A] [Algebra R B]
+  [CoalgebraStruct R A] [CoalgebraStruct R B]
+
+/-- The inverse of the inverse of a bialgebra equivalence is the equivalence. -/
+@[simp]
+theorem symm_symm (e : A ≃ₐc[R] B) : e.symm.symm = e :=
+  (rfl)
+
+/-- The inverse of the identity bialgebra equivalence is the identity. -/
+@[simp]
+theorem refl_symm : (refl R A).symm = refl R A :=
+  (rfl)
+
+end Symm
 
 section Trans
 
@@ -54,6 +75,12 @@ theorem symm_trans_apply (e₁ : A ≃ₐc[R] B) (e₂ : B ≃ₐc[R] C) (z : C)
     (e₁.trans e₂).symm z = e₁.symm (e₂.symm z) := by
   apply EquivLike.injective (e₁.trans e₂)
   rw [apply_symm_apply, trans_apply, apply_symm_apply, apply_symm_apply]
+
+/-- Composition with a bialgebra equivalence can be cancelled on the left. -/
+@[simp]
+theorem toBialgHom_comp_inj (e : B ≃ₐc[R] C) {f g : A →ₐc[R] B} :
+    e.toBialgHom.comp f = e.toBialgHom.comp g ↔ f = g :=
+  BialgHom.cancel_left (by rw [coe_toBialgHom]; exact e.injective)
 
 end Trans
 

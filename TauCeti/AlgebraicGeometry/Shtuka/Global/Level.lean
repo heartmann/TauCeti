@@ -9,8 +9,8 @@ public import Mathlib.AlgebraicGeometry.Morphisms.Finite
 public import TauCeti.AlgebraicGeometry.Shtuka.Global.NoLeg
 public import TauCeti.CategoryTheory.Aut.Torsor
 public import TauCeti.CategoryTheory.Comma.Over.Pullback
+public import TauCeti.CategoryTheory.Comma.StructuredArrow.Core
 import TauCeti.AlgebraicGeometry.Morphisms.Finite.Basic
-import TauCeti.AlgebraicGeometry.VectorBundle.Affine.Semilocal
 
 /-!
 # Level structures on global shtukas
@@ -55,7 +55,8 @@ structure is a torsor under the finite group `GL_n(Γ(N, 𝒪_N))`.
   `TauCeti.AlgebraicGeometry.GlobalShtuka.LevelStructure.card_eq`: existence and number of level
   structures over a separably closed field;
 * `TauCeti.AlgebraicGeometry.GlobalShtuka.LevelStructure.finite`: over a connected `Spec Ω` there
-  are only finitely many level structures if `N` is finite over `k`.
+  are only finitely many level structures if `N` is finite over `k`;
+* `TauCeti.AlgebraicGeometry.GlobalShtuka.WithLevel`: the groupoid of shtukas with level structure.
 
 ## References
 
@@ -98,6 +99,11 @@ for a morphism `i'` which is equal to the composite. -/
 lemma levelMap_comp {i : N ⟶ Over.mk f} {i' : N' ⟶ Over.mk f} {u : N' ⟶ N} (hu : u ≫ i = i') :
     levelMap S u ≫ levelMap S i = levelMap S i' := by
   rw [← hu, levelMap, levelMap, levelMap, Over.pullbackLeftMap_comp]
+
+/-- The morphism `id_S × i` lies over `i`. -/
+lemma levelMap_commSq (S : Over (Spec (.of k))) (i : N ⟶ Over.mk f) :
+    CommSq (levelMap S i) (pullback.snd S.hom N.hom) (pullback.snd S.hom f) i.left :=
+  ⟨Over.pullbackLeftMap_snd S.hom i⟩
 
 /-- The morphisms `id × i` commute with base change along `ψ : S' ⟶ S`. -/
 lemma levelMap_comp_baseChangeMap (i : N ⟶ Over.mk f) (ψ : S' ⟶ S) :
@@ -757,10 +763,6 @@ instance finite [PreconnectedSpace (PrimeSpectrum Ω)] [IsFinite N.hom] (h : Leg
   let : Algebra k Γ(N.left, ⊤) := ((Scheme.ΓSpecIso (.of k)).inv ≫ N.hom.appTop).hom.toAlgebra
   have : Module.Finite k Γ(N.left, ⊤) := N.hom.moduleFinite_appTop rfl
   have : Finite Γ(N.left, ⊤) := Module.finite_of_finite k
-  have := full_ofBundle (ha := ha) (n := n) (f := N.hom)
-    (c := (PEmpty.elim : PEmpty.{1} → Fin m))
-    (y := (PEmpty.elim : PEmpty.{1} → (Over.mk (Spec.algebraMap k Ω) ⟶ Over.mk N.hom)))
-    fun _ ↦ inferInstance
   let t := ofBundleFreeIso ha (PEmpty.elim : PEmpty.{1} → Fin m) n
     (PEmpty.elim : PEmpty.{1} → (Over.mk (Spec.algebraMap k Ω) ⟶ Over.mk N.hom))
   -- The endomorphisms of the trivial shtuka come from the matrices of functions on `N`, and two
@@ -785,17 +787,8 @@ variable {Ω : Type u} [Field Ω] [IsSepClosed Ω] [Algebra k Ω] [IsFinite N.ho
 /-- **Existence.** Let `N` be finite over `k` and let `Ω` be a separably closed extension of `k`.
 Every global shtuka over `Spec Ω` whose legs avoid `N` has a level structure along `N`. -/
 instance nonempty (h : LegsAvoid c y i) (E : GlobalShtuka ha c n y) :
-    Nonempty (LevelStructure h E) := by
-  have := essSurj_ofBundle (ha := ha) (n := n) (f := N.hom)
-    (c := (PEmpty.elim : PEmpty.{1} → Fin m))
-    (y := (PEmpty.elim : PEmpty.{1} → (Over.mk (Spec.algebraMap k Ω) ⟶ Over.mk N.hom)))
-    fun _ ↦ legsCompl_eq_top _ isEmptyElim
-  let : N.left.Over (Spec (.of k)) := ⟨N.hom⟩
-  have : IsFinite (N.left ↘ Spec (.of k)) := ‹IsFinite N.hom›
-  let E' := (restrictLevel i h).obj E
-  obtain ⟨e⟩ := FixedRank.nonempty_iso_free_of_isFinite k ((ofBundle ha _ n _).objPreimage E')
-  exact ⟨((ofBundle ha _ n _).objObjPreimageIso E').symm ≪≫ (ofBundle ha _ n _).mapIso e ≪≫
-    ofBundleFreeIso _ _ _ _⟩
+    Nonempty (LevelStructure h E) :=
+  nonempty_iso_trivial (fun _ ↦ legsCompl_eq_top _ isEmptyElim) _
 
 /-- Let `N` be finite over `k` and let `Ω` be a separably closed extension of `k`. A global shtuka
 over `Spec Ω` whose legs avoid `N` has as many level structures along `N` as there are elements of
@@ -809,6 +802,33 @@ theorem card_eq (h : LegsAvoid c y i) (E : GlobalShtuka ha c n y) :
 end SepClosed
 
 end LevelStructure
+
+section WithLevel
+
+variable (ha n) in
+/-- The groupoid of **global shtukas with full level structure** along `i : N ⟶ X`: pairs of a
+global shtuka whose legs avoid `N` and a level structure on it, with the isomorphisms of shtukas
+that are compatible with the level structures. Instance search finds from
+`CostructuredArrow.isGroupoid` that it is a groupoid. Objects and morphisms are constructed by
+`CostructuredArrow.coreMk`, `CostructuredArrow.coreHomMk` and `CostructuredArrow.coreIsoMk`. -/
+abbrev WithLevel (h : LegsAvoid c x i) : Type _ :=
+  CostructuredArrow (restrictLevel (ha := ha) (n := n) i h).core
+    (Core.mk (trivial ha (PEmpty.elim : PEmpty.{1} → Fin m) n
+      (PEmpty.elim : PEmpty.{1} → (S ⟶ Over.mk N.hom))))
+
+namespace WithLevel
+
+variable {h : LegsAvoid c x i}
+
+/-- The shtuka underlying a shtuka with level structure. -/
+abbrev shtuka (E : WithLevel ha n h) : GlobalShtuka ha c n x := E.left.of
+
+/-- The level structure of a shtuka with level structure. -/
+abbrev levelStructure (E : WithLevel ha n h) : LevelStructure h E.shtuka := E.hom.iso
+
+end WithLevel
+
+end WithLevel
 
 end GlobalShtuka
 end

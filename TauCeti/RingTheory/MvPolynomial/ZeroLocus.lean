@@ -7,12 +7,15 @@ module
 
 public import Mathlib.Algebra.MvPolynomial.Equiv
 public import Mathlib.LinearAlgebra.AffineSpace.AffineSubspace.Defs
+public import Mathlib.RingTheory.MvPolynomial.Ideal
 public import Mathlib.RingTheory.Nullstellensatz
 public import TauCeti.RingTheory.MvPolynomial.LinearSubst
 import Mathlib.Algebra.Module.LinearMap.DivisionRing
 import Mathlib.Algebra.MvPolynomial.Funext
 import TauCeti.Algebra.MvPolynomial.Degrees
 import TauCeti.LinearAlgebra.AffineSpace.AffineMap
+import TauCeti.RingTheory.MvPolynomial.Ideal
+import TauCeti.LinearAlgebra.AffineSpace.FiniteDimensional
 import TauCeti.RingTheory.MvPolynomial.Line.Restriction
 
 /-!
@@ -33,6 +36,9 @@ the univariate polynomial `uniqueAlgEquiv K σ f`.
 Over an infinite field `K`, the affine line through `p` in the direction `v` lies in the zero set
 of a polynomial `P` exactly when the restriction `P(p + t v)` is the zero polynomial; so it lies in
 the zero set of a product `P Q` exactly when it lies in the zero set of `P` or in that of `Q`.
+For an extension `K` of an infinite field `k`, a line of `σ → K` spanned by a line of `σ → k` lies
+in the zero set of a polynomial over `K` as soon as the polynomial vanishes at the points of the
+line of `σ → k`.
 Likewise a polynomial `L` of total degree one divides `P` exactly when `P` vanishes on the
 hyperplane `L = 0`.
 
@@ -49,6 +55,8 @@ hyperplane `L = 0`.
   descriptions of the level-set zero locus.
 * `TauCeti.affineZeroLocus_map_eq_zeroLocus`: the level-set zero locus in `K^σ` of a family of
   polynomials over `k` is the zero locus of the ideal it generates.
+* `TauCeti.zeroLocus_subset_singleton_zero_of_pow_idealOfVars_le`: if an ideal contains a power
+  of the ideal of the variables, every common zero over any field extension is zero.
 * `Ideal.card_algHom_quotient_eq_ncard_zeroLocus`: the algebra maps from the quotient by `I` with a
   property of their values are counted by the points of `I` whose evaluation has it.
 * `Ideal.finite_zeroLocus`: an ideal with finite-dimensional quotient has finitely many points.
@@ -62,6 +70,9 @@ hyperplane `L = 0`.
 * `MvPolynomial.line_subset_zeroLocus_iff`, `MvPolynomial.line_subset_zeroLocus_mul_iff`: an
   affine line lies in a zero set exactly when the restriction to it vanishes, and it lies in the
   zero set of a product exactly when it lies in the zero set of a factor.
+* `MvPolynomial.mk'_algebraMap_comp_subset_zeroLocus_iff`: over an extension of an infinite field
+  `k`, a line spanned by a line of `σ → k` lies in a zero set exactly when its points with
+  coordinates in `k` do.
 * `MvPolynomial.zeroLocus_span_singleton_subset_iff_dvd`: over an infinite field, a polynomial of
   total degree at most one divides `P` exactly when its zero set lies in that of `P`.
 -/
@@ -135,6 +146,20 @@ theorem affineZeroLocus_map_eq_zeroLocus {k K σ ι : Type*} [Field k] [Field K]
   rw [zeroLocus_span]
   ext x
   simp [aeval_def, eval_map]
+
+/-- If an ideal contains a power of the ideal of the variables, every common zero over
+any field extension is zero. -/
+theorem zeroLocus_subset_singleton_zero_of_pow_idealOfVars_le
+    {k σ K : Type*} [Field k] [Field K] [Algebra k K]
+    {I : Ideal (MvPolynomial σ k)} {r : ℕ} (hr : idealOfVars σ k ^ r ≤ I) :
+    zeroLocus K I ⊆ {0} := by
+  intro v hv
+  refine Set.mem_singleton_iff.mpr (funext fun i ↦ ?_)
+  have hX : (X i : MvPolynomial σ k) ^ r ∈ I :=
+    hr (X_pow_mem_pow_idealOfVars_iff.mpr le_rfl)
+  have hrad : X i ∈ I.radical := ⟨r, hX⟩
+  simpa only [Pi.zero_apply, aeval_X] using
+    radical_le_vanishingIdeal_zeroLocus (K := K) I hrad v hv
 
 end TauCeti
 
@@ -308,5 +333,34 @@ theorem zeroLocus_span_singleton_subset_iff_dvd {L : MvPolynomial σ K}
     simpa [zeroLocus_span, eval_rename, Subtype.val_injective.extend_comp, hx] using
       @h (Function.extend (↑) x 0)
   exact map_dvd (rename (R := K) ((↑) : s → σ)) key
+
+end MvPolynomial
+
+namespace MvPolynomial
+
+variable {σ k K : Type*} [Field k] [Field K] [Algebra k K]
+
+/-- Let `K` be an extension of an infinite field `k`. The line of `σ → K` through the image of a
+point `p` of `σ → k`, in the direction of the image of `v`, lies in the zero set of a polynomial
+`P` over `K` exactly when `P` vanishes at the images of the points of the line of `σ → k` through
+`p` in the direction `v`. -/
+theorem mk'_algebraMap_comp_subset_zeroLocus_iff [Infinite k]
+    (P : MvPolynomial σ K) (p v : σ → k) :
+    (AffineSubspace.mk' (algebraMap k K ∘ p) (K ∙ (algebraMap k K ∘ v)) : Set (σ → K)) ⊆
+        zeroLocus K (Ideal.span {P}) ↔
+      ∀ x ∈ AffineSubspace.mk' p (k ∙ v), eval (algebraMap k K ∘ x) P = 0 := by
+  refine ⟨fun h x hx ↦ ?_, fun h ↦ ?_⟩
+  · have := h (AffineSubspace.algebraMap_comp_mem_mk'_span_singleton_iff.mpr hx)
+    simpa [zeroLocus_span] using this
+  -- The restriction of `P` to the line over `K` vanishes at the infinitely many points of `k`.
+  have : Infinite K := .of_injective _ (algebraMap k K).injective
+  rw [line_subset_zeroLocus_iff]
+  refine Polynomial.eq_zero_of_infinite_isRoot _
+    (Set.infinite_of_injective_forall_mem (algebraMap k K).injective fun s ↦ ?_)
+  have hs := h (s • v + p) (AffineSubspace.mem_mk'_span_singleton_iff.mpr ⟨s, rfl⟩)
+  rw [Set.mem_ofPred_eq, Polynomial.IsRoot, eval_aeval_C_add_C_mul_X, ← hs]
+  congr 2
+  funext i
+  simp [Algebra.smul_def, add_comm]
 
 end MvPolynomial

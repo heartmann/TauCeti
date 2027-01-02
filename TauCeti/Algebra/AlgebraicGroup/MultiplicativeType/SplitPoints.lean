@@ -5,23 +5,29 @@ Authors: The Tau Ceti contributors
 -/
 module
 
+public import Mathlib.FieldTheory.Galois.Basic
 public import Mathlib.FieldTheory.Normal.Basic
 public import Mathlib.RingTheory.Flat.FaithfullyFlat.Basic
 public import Mathlib.RingTheory.Valuation.Basic
 public import TauCeti.Algebra.AlgebraicGroup.BaseChange.Basic
 public import TauCeti.Algebra.AlgebraicGroup.DiagonalizableGroup.Basic
 public import TauCeti.Algebra.AlgebraicGroup.DiagonalizableGroup.EssentialImage
+public import TauCeti.Algebra.AlgebraicGroup.CharacterValue
 public import TauCeti.Algebra.AlgebraicGroup.FiniteType.BaseChange
 public import TauCeti.Algebra.Bialgebra.GroupLike.Evaluation
 public import TauCeti.Algebra.Bialgebra.GroupLike.ScalarAut
+public import TauCeti.Algebra.Bialgebra.GroupLike.ScalarTower
 public import TauCeti.Algebra.Group.TypeTags.IntDual
 public import TauCeti.Algebra.AlgebraicGroup.Hopf.Map
 public import TauCeti.Algebra.AlgebraicGroup.MultiplicativeType.Character.Basic
+import Mathlib.FieldTheory.Galois.IsGaloisGroup
 import Mathlib.RingTheory.Finiteness.Descent
 import TauCeti.Algebra.HopfAlgebra.GroupLike.FiniteGeneration
 import TauCeti.Algebra.AlgebraicGroup.BaseChange.Naturality
 import TauCeti.Algebra.Coalgebra.BaseChange
 import TauCeti.Algebra.Coalgebra.Cocommutative
+import TauCeti.FieldTheory.Galois.Restriction
+import TauCeti.RingTheory.Invariant.Units
 import TauCeti.RingTheory.TensorProduct.LiftEquiv
 
 /-!
@@ -53,6 +59,9 @@ with `X →* Lˣ` it acts by `b ↦ σ ∘ b ∘ σ⁻¹`.
   algebra is commutative.
 * `TauCeti.MultiplicativeType.val_splitPointsMulEquiv_apply`: the homomorphism attached to a point
   sends a character to its value at the point.
+* `TauCeti.MultiplicativeType.splitPointsMulEquiv_groupLikeBaseChange`,
+  `TauCeti.MultiplicativeType.splitPointsMulEquiv_groupLikeScalarTowerHom`: characters defined over
+  `k`, and characters extended to a larger splitting algebra.
 * `TauCeti.MultiplicativeType.exists_forall_valuation_apply_le`: every function on `Spec H` has
   bounded valuation on the points at which all characters have valuation at most `1`.
 * `TauCeti.MultiplicativeType.splitPointsMulEquiv_mapValue_apply`: a map of coefficient
@@ -67,6 +76,10 @@ with `X →* Lˣ` it acts by `b ↦ σ ∘ b ∘ σ⁻¹`.
   of an automorphism `σ` of `L` on `T(L)`.
 * `TauCeti.MultiplicativeType.splitPointsMulEquiv_mapValue_apply_eq_smul`: the action of an
   automorphism of an extension `L` of a normal splitting field.
+* `TauCeti.MultiplicativeType.val_splitPointsMulEquiv_mapValue_gal`: the action of the Galois group
+  `Gal(L/K)` of an extension of `K` that contains `M`, through its restriction to `M`.
+* `TauCeti.MultiplicativeType.exists_splitPointsMulEquiv_mapValue_toAlgHom_eq_algebraMap`: a
+  character that is fixed by `Gal(L/K)` has values in `K` at the points with values in `K`.
 -/
 
 public section
@@ -140,6 +153,27 @@ noncomputable def splitPointsMulEquiv :
 theorem val_splitPointsMulEquiv_apply (b : WithConv (H →ₐ[k] A)) (χ : CharacterGroup k L H) :
     (splitPointsMulEquiv A hsplit b χ : A) = AlgHom.liftEquiv k L H A b.ofConv χ.val := by
   simp [splitPointsMulEquiv]
+
+/-- The homomorphism attached to a point sends a character defined over `k` to its value at the
+point. -/
+@[simp]
+theorem splitPointsMulEquiv_groupLikeBaseChange (b : WithConv (H →ₐ[k] A)) (χ : GroupLike k H) :
+    splitPointsMulEquiv A hsplit b (groupLikeBaseChange χ) = χ.characterValue A b :=
+  Units.ext <| by simp
+
+/-- **Change of the splitting algebra.** Let `L'` be an algebra over `L`. The value at a point of a
+character over `L` does not change if the character is extended to `L'`. -/
+theorem splitPointsMulEquiv_groupLikeScalarTowerHom {L' : Type*} [CommRing L'] [NoZeroDivisors L']
+    [Algebra k L'] [Algebra L L'] [IsScalarTower k L L'] [Module.IsTorsionFree L' (L' ⊗[k] H)]
+    [Algebra L' A] [IsScalarTower k L' A] [IsScalarTower L L' A] (hsplit' : SplitsOver k L' H)
+    (b : WithConv (H →ₐ[k] A)) (χ : CharacterGroup k L H) :
+    splitPointsMulEquiv A hsplit' b (groupLikeScalarTowerHom χ) =
+      splitPointsMulEquiv A hsplit b χ := by
+  refine Units.ext ?_
+  rw [val_splitPointsMulEquiv_apply, val_splitPointsMulEquiv_apply, val_groupLikeScalarTowerHom]
+  induction χ.val using TensorProduct.inductionOn with
+  | add x y hx hy => simp only [map_add, hx, hy]
+  | tmul a h => simp
 
 /-- The point attached to a homomorphism `f` takes the value `f χ` at the character `χ`. -/
 @[simp]
@@ -284,6 +318,36 @@ theorem splitPointsMulEquiv_mapValue_apply_eq_smul (g : Gal(L/k)) (t : WithConv 
     fun x ↦ (AlgEquiv.restrictNormal_commutes g M x).symm]
   -- The action of `g` on units is `Units.map` of `g`, by definition.
   rfl
+
+/-- Let `L` be an extension of `K` that contains a normal splitting field `M`. For `γ ∈ Gal(L/K)`
+and a point `t` of `T(L)`, the value of a character `χ` over `M` at `γ(t)` is `γ` applied to the
+value of `γ⁻¹ χ` at `t`, where `γ` acts on characters through its restriction to `M`. -/
+theorem val_splitPointsMulEquiv_mapValue_gal {K : Type*} [Field K] [Algebra k K] [Algebra K L]
+    [IsScalarTower k K L] (γ : Gal(L/K)) (t : WithConv (H →ₐ[k] L)) (χ : CharacterGroup k M H) :
+    (splitPointsMulEquiv L hsplit (AlgHom.mapValue ((γ : L →ₐ[K] L).restrictScalars k) t) χ : L) =
+      γ (splitPointsMulEquiv L hsplit t
+        ((IntermediateField.restrictRestrictAlgEquivMapHom k M K L γ)⁻¹ • χ)) := by
+  rw [← AlgEquiv.toAlgHom_restrictScalars, splitPointsMulEquiv_mapValue_apply_eq_smul,
+    AlgEquiv.restrictNormalHom_apply_eq_restrictNormal,
+    ← IntermediateField.restrictRestrictAlgEquivMapHom_eq_restrictNormal, AlgEquiv.smul_units_def,
+    Units.coe_map, MonoidHom.coe_ofClass, AlgEquiv.coe_restrictScalars]
+
+/-- **Characters defined over `K` have values in `K`.** Let `L` be a Galois extension of `K` that
+contains a normal splitting field `M`. The value of a character `χ` over `M` which is fixed by
+`Gal(L/K)` at a point `b` with values in `K` is the image in `L` of a unit of `K`. -/
+theorem exists_splitPointsMulEquiv_mapValue_toAlgHom_eq_algebraMap {K : Type*} [Field K]
+    [Algebra k K] [Algebra K L] [IsScalarTower k K L] [IsGalois K L] (b : WithConv (H →ₐ[k] K))
+    {χ : CharacterGroup k M H}
+    (hχ : ∀ γ : Gal(L/K), IntermediateField.restrictRestrictAlgEquivMapHom k M K L γ • χ = χ) :
+    ∃ u : Kˣ, (splitPointsMulEquiv L hsplit
+      (AlgHom.mapValue (IsScalarTower.toAlgHom k K L) b) χ : L) = algebraMap K L u := by
+  set b' := AlgHom.mapValue (IsScalarTower.toAlgHom k K L) b
+  obtain ⟨u, hu⟩ := Algebra.IsInvariant.exists_unitsMap_eq (A := K) (G := Gal(L/K))
+    (u := splitPointsMulEquiv L hsplit b' χ) fun γ ↦ by
+      have h := val_splitPointsMulEquiv_mapValue_gal hsplit γ b' χ
+      rw [(AlgHom.mem_mrange_mapValue_toAlgHom_iff K).1 ⟨b, rfl⟩ γ, ← map_inv, hχ] at h
+      exact h.symm
+  exact ⟨u, congrArg Units.val hu.symm⟩
 
 end Normal
 

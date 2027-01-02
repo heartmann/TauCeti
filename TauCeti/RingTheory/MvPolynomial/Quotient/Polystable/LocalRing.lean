@@ -93,7 +93,10 @@ private theorem exists_algEquiv_localization_atPrime_of_notMem [Nonempty σ] (ϖ
   refine e.exists_algEquiv_localization_atPrime (B := T I) (B' := T J) (N I) (N J) x ?_
   apply Set.disjoint_left.mpr
   rintro _ ⟨_, ⟨r, hr, rfl⟩, rfl⟩ hr'
-  exact hr hr'
+  apply hr
+  apply (Ideal.mem_under R x.asIdeal).mpr
+  rw [IsScalarTower.algebraMap_apply R (MvPolynomial σ R), MvPolynomial.algebraMap_eq]
+  exact hr'
 
 /-- **Uniform local equation for a cylinder over a polystable block.**
 Every localization of `(R[Xᵢ]/(∏ Xᵢ - ϖ))[Yⱼ]` at a prime is isomorphic over `R` to a

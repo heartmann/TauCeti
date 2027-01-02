@@ -119,7 +119,9 @@ theorem exists_algEquiv_stalk_localization_atPrime_specialFiber_standardChainSch
     ∃ p : PrimeSpectrum (PolystableBlock (ResidueField O) (Fin h) 0),
       Nonempty (((specialFiber O (standardChainScheme O π 1 a).hom).left.presheaf.stalk x)
         ≃ₐ[ResidueField O] Localization.AtPrime p.asIdeal) := by
-  have h : algebraMap O (ResidueField O) π = 0 := (residue_eq_zero_iff π).2 hπ
+  have h : algebraMap O (ResidueField O) π = 0 := by
+    rw [ResidueField.algebraMap_eq, residue_eq_zero_iff]
+    exact hπ
   rw [← h]
   exact exists_algEquiv_stalk_localization_atPrime_of_isPullback_standardChainScheme_one
     (isPullback_specialFiber _ _) ha x

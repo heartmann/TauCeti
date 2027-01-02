@@ -170,6 +170,12 @@ theorem mapDomain_comp_frobeniusPoints {H₁ : Type*} [Semiring H₁] [_root_.Bi
       (frobeniusPoints K n).comp (BialgHom.mapDomain φ) :=
   BialgHom.mapValue_mapDomain φ _
 
+/-- The Frobenius on points is natural in the coordinate bialgebra, at a point. -/
+theorem mapDomain_frobeniusPoints_apply {H₁ : Type*} [Semiring H₁] [_root_.Bialgebra K H₁]
+    (φ : H₁ →ₐc[K] H) (n : ℕ) (x : WithConv (H →ₐ[K] A)) :
+    BialgHom.mapDomain φ (frobeniusPoints K n x) = frobeniusPoints K n (BialgHom.mapDomain φ x) :=
+  DFunLike.congr_fun (mapDomain_comp_frobeniusPoints φ n) x
+
 /-- The Frobenius on points is natural in the value algebra. -/
 theorem mapValue_comp_frobeniusPoints {B : Type*} [CommRing B] [Algebra K B] (φ : A →ₐ[K] B)
     (n : ℕ) :
@@ -178,6 +184,12 @@ theorem mapValue_comp_frobeniusPoints {B : Type*} [CommRing B] [Algebra K B] (φ
   MonoidHom.ext fun f => ofConv_injective (AlgHom.ext fun h => by
     simp only [MonoidHom.comp_apply, AlgHom.mapValue_apply, ofConv_toConv, AlgHom.comp_apply,
       frobeniusPoints_apply_apply, map_pow])
+
+/-- The Frobenius on points is natural in the value algebra, at a point. -/
+theorem mapValue_frobeniusPoints_apply {B : Type*} [CommRing B] [Algebra K B] (φ : A →ₐ[K] B)
+    (n : ℕ) (x : WithConv (H →ₐ[K] A)) :
+    AlgHom.mapValue φ (frobeniusPoints K n x) = frobeniusPoints K n (AlgHom.mapValue φ x) :=
+  DFunLike.congr_fun (mapValue_comp_frobeniusPoints φ n) x
 
 /-- **Every point over a reduced algebraic `K`-algebra is fixed by a positive iterate of the
 Frobenius.** For a bialgebra `H` of finite type over `K`, the values of a point on finitely many
@@ -244,8 +256,10 @@ by `F ^ n` are the `𝔽_{q ^ n}`-points. -/
 noncomputable def frobeniusFixedPointsMulEquiv (n : ℕ) :
     WithConv (H →ₐ[K] frobeniusFixedSubalgebra K A n) ≃*
       fixedSubgroup (frobeniusPoints K n (H := H) (A := A)) :=
-  (MonoidHom.ofInjective (AlgHom.mapValue_injective Subtype.val_injective)).trans
-    (MulEquiv.subgroupCongr (range_mapValue_val_frobeniusFixedSubalgebra K H A n))
+  AlgHom.pointsEquivFixedSubgroup (φ := (frobeniusFixedSubalgebra K A n).val)
+    Subtype.val_injective <| Set.ext fun a ↦ by
+      rw [Set.mem_ofPred_eq, frobeniusAlgHom_pow_apply, ← mem_frobeniusFixedSubalgebra,
+        Subalgebra.coe_val, Subtype.range_coe, SetLike.mem_coe]
 
 /-- The isomorphism onto the Frobenius-fixed points reads a point over the fixed subalgebra as an
 `A`-valued point. -/
@@ -253,9 +267,8 @@ noncomputable def frobeniusFixedPointsMulEquiv (n : ℕ) :
 theorem coe_frobeniusFixedPointsMulEquiv {n : ℕ}
     (f : WithConv (H →ₐ[K] frobeniusFixedSubalgebra K A n)) :
     (frobeniusFixedPointsMulEquiv K H A n f : WithConv (H →ₐ[K] A)) =
-      AlgHom.mapValue (frobeniusFixedSubalgebra K A n).val f := by
-  rw [frobeniusFixedPointsMulEquiv, MulEquiv.coe_trans, Function.comp_apply,
-    MulEquiv.subgroupCongr_apply, MonoidHom.ofInjective_apply]
+      AlgHom.mapValue (frobeniusFixedSubalgebra K A n).val f :=
+  AlgHom.coe_pointsEquivFixedSubgroup_apply _ _ f
 
 /-- The inverse isomorphism keeps the values of a Frobenius-fixed point. -/
 @[simp]
@@ -290,17 +303,18 @@ the finite field `K = 𝔽_q`, the coordinate algebra of an arbitrary `𝔽_q`-f
 image of the `K`-points: `G^F ≃ G₀(𝔽_q)`. -/
 noncomputable def rationalPointsMulEquiv :
     WithConv (H →ₐ[K] K) ≃* fixedSubgroup (frobeniusPoints K 1 (H := H) (A := L)) :=
-  (MonoidHom.ofInjective (AlgHom.mapValue_injective (algebraMap K L).injective)).trans
-    (MulEquiv.subgroupCongr (range_mapValue_ofId K H L))
+  AlgHom.pointsEquivFixedSubgroup (φ := Algebra.ofId K L) (algebraMap K L).injective <|
+    Set.ext fun a ↦ by
+      rw [Set.mem_ofPred_eq, frobeniusAlgHom_pow_apply, pow_one]
+      exact pow_natCard_eq_self_iff_mem_range_algebraMap a
 
 /-- The identification of the `K`-points with the Frobenius-fixed points composes a `K`-point
 with the structure map `K → L`. -/
 @[simp]
 theorem coe_rationalPointsMulEquiv (f : WithConv (H →ₐ[K] K)) :
     (rationalPointsMulEquiv K H L f : WithConv (H →ₐ[K] L)) =
-      AlgHom.mapValue (Algebra.ofId K L) f := by
-  rw [rationalPointsMulEquiv, MulEquiv.coe_trans, Function.comp_apply,
-    MulEquiv.subgroupCongr_apply, MonoidHom.ofInjective_apply]
+      AlgHom.mapValue (Algebra.ofId K L) f :=
+  AlgHom.coe_pointsEquivFixedSubgroup_apply _ _ f
 
 /-- The inverse identification sends a Frobenius-fixed point to the `K`-point whose values map to
 its values under the structure map `K → L`. -/

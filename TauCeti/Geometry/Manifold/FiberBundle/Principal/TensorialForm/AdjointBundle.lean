@@ -66,7 +66,8 @@ base is `TauCeti.PrincipalBundle.adTensorialFormsEquiv`.
 
 ## Main results
 
-* `TauCeti.PrincipalBundle.adjointBundleForm_apply_mfderiv`: `α(dπ v) = [x, η_x(v)]`.
+* `TauCeti.PrincipalBundle.adjointBundleForm_apply_mfderiv`,
+  `TauCeti.PrincipalBundle.adjointBundleForm_proj_apply_mfderiv`: `α(dπ v) = [x, η_x(v)]`.
 * `TauCeti.PrincipalBundle.mk_ofAdjointBundleForm_apply`: `[x, η_x(v)] = α(dπ v)` for the inverse.
 * `TauCeti.PrincipalBundle.isSmoothBundleForm_adjointBundleForm`,
   `TauCeti.PrincipalBundle.isSmoothBundleForm_ofAdjointBundleForm`,
@@ -184,6 +185,19 @@ theorem adjointBundleForm_apply_mfderiv {η : SmoothForm (IB.prod IG) (ManifoldT
   have := fun b ↦ nonempty_fiber_of_nonempty G P b
   exact (adjointBundleForm_apply η b _).trans (hη.mk_apply_eq_mk_apply _ p _ v fun i ↦
     mfderiv_proj_mfderiv_trivializationAt_symm_one (mem_baseSet_trivializationAt G P b) _)
+
+/-- `TauCeti.PrincipalBundle.adjointBundleForm_apply_mfderiv` at a point `x` of the total space:
+`α_{π x}(dπ v) = [x, η_x(v)]`. -/
+theorem adjointBundleForm_proj_apply_mfderiv
+    {η : SmoothForm (IB.prod IG) (ManifoldTotalSpace G P) EG k} (hη : IsAdTensorialForm η)
+    (x : ManifoldTotalSpace G P) (v : Fin k → TangentSpace (IB.prod IG) x) :
+    adjointBundleForm IB η (proj G P x)
+        (fun i ↦ mfderiv (IB.prod IG) IB (proj G P) x (v i)) =
+      AssociatedBundle.mk G ((homeomorph G P).symm x).snd
+        (AdjointModule.of (I := IG) (G := G) (η.val x v)) := by
+  obtain ⟨⟨b, p⟩, rfl⟩ := (homeomorph G P).surjective x
+  rw [ManifoldTotalSpace.proj_homeomorph, Homeomorph.symm_apply_apply]
+  exact adjointBundleForm_apply_mfderiv hη p v
 
 /-- **`adjointBundleForm` in a preferred chart.** Over the base set of the preferred trivialization
 of `P` at `b₀`, the `ad(P)`-valued form of a tensorial form `η` is read along the preferred section
@@ -460,6 +474,16 @@ theorem coe_adTensorialFormsEquivAdjointBundleForms (η : adTensorialForms G P I
       RoughBundleForm IB B (AdjointBundle IG G P) k) =
       adjointBundleForm IB (η : SmoothForm (IB.prod IG) (ManifoldTotalSpace G P) EG k) :=
   (rfl)
+
+/-- The section of `Λ^k T*B ⊗ ad(P)` of a difference of tensorial forms is the difference of their
+sections. -/
+theorem toContMDiffSection_adTensorialFormsEquivAdjointBundleForms_sub
+    (η η' : adTensorialForms G P IB IG k) :
+    (adTensorialFormsEquivAdjointBundleForms G P IB IG k (η - η')).toContMDiffSection =
+      (adTensorialFormsEquivAdjointBundleForms G P IB IG k η).toContMDiffSection -
+        (adTensorialFormsEquivAdjointBundleForms G P IB IG k η').toContMDiffSection := by
+  -- Instance search for the generic `map_sub` times out here, so use that of linear maps.
+  rw [← LinearEquiv.coe_toLinearMap, LinearMap.map_sub, SmoothBundleForm.sub_toContMDiffSection]
 
 /-- The inverse equivalence sends an `ad(P)`-valued form `α` to `ofAdjointBundleForm IB α`. -/
 @[simp]

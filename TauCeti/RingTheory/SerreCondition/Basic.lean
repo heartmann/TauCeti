@@ -13,6 +13,7 @@ public import Mathlib.RingTheory.Spectrum.Prime.Topology
 import TauCeti.RingTheory.CohenMacaulay.Localization
 import TauCeti.RingTheory.Ideal.AssociatedPrime.Basic
 import TauCeti.RingTheory.KrullDimension.Module
+import TauCeti.RingTheory.Localization.LocalizationLocalization
 import TauCeti.RingTheory.Localization.Module
 import TauCeti.RingTheory.RegularLocalRing.CohenMacaulay
 
@@ -235,12 +236,9 @@ theorem SatisfiesSerreR.localization (h : SatisfiesSerreR n R) (T : Submonoid R)
     [CommRing S] [Algebra R S] [IsLocalization T S] : SatisfiesSerreR n S := by
   rw [satisfiesSerreR_iff] at h ⊢
   intro Q _ hQ
-  let P := Q.comap (algebraMap R S)
-  have : IsLocalization.AtPrime (Localization.AtPrime Q) P :=
-    IsLocalization.isLocalization_isLocalization_atPrime_isLocalization T _ Q
-  have := h P ((IsLocalization.height_under T Q).trans_le hQ)
-  exact .of_ringEquiv (IsLocalization.algEquiv P.primeCompl (Localization.AtPrime P)
-    (Localization.AtPrime Q)).toRingEquiv
+  have := h (Q.under R) ((IsLocalization.height_under T Q).trans_le hQ)
+  exact .of_ringEquiv (T.algEquivAtPrimeOfLiesOver (Localization.AtPrime (Q.under R))
+    (Localization.AtPrime Q) (Q.under R) Q).toRingEquiv
 
 end Ring
 
@@ -288,9 +286,7 @@ theorem isReduced_iff_satisfiesSerreR_zero_and_satisfiesSerreS_one {R : Type u} 
   rw [Module.satisfiesSerreS_one_iff, hann]
   constructor
   · intro _
-    refine ⟨IsReduced.satisfiesSerreR_zero, Set.Subset.antisymm
-      (fun _ hp ↦ IsAssociatedPrime.mem_minimalPrimes_of_isReduced hp) (by simpa [hann]
-        using Module.associatedPrimes.minimalPrimes_annihilator_subset_associatedPrimes R R)⟩
+    exact ⟨IsReduced.satisfiesSerreR_zero, TauCeti.associatedPrimes_eq_minimalPrimes_of_isReduced R⟩
   · -- An associated prime `P ⊇ ann x` is minimal by `(S_1)`, so `R_P` is regular by `(R_0)` and
     -- the nilpotent `x` dies in `R_P`: some `s ∉ P` kills `x`, contradicting `ann x ⊆ P`.
     rintro ⟨hR, hS⟩

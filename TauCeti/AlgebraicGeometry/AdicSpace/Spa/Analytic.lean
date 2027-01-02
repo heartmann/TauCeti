@@ -44,6 +44,8 @@ This file formalizes the analytic locus of the adic spectrum `Spa(A, A⁺)`.
   `Spv A` (and hence `Spa(A, A⁺)`) is analytic.
 * `TauCeti.ValuationSpectrum.spaAnalytic_eq_spa_of_isTateRing` : **Wedhorn Remark 7.40(3)**,
   for a Tate ring `A`, the analytic locus is the entire adic spectrum.
+* `TauCeti.ValuationSpectrum.isAnalyticPoint_of_isTopologicallyNilpotent_notMem_supp` : a point with
+  a topologically nilpotent element outside its support is analytic, in every ring with a topology.
 * `TauCeti.ValuationSpectrum.isAnalyticPoint_iff_not_le_supp_of_isAdic` : in an `I`-adic ring a
   point is analytic exactly when its support does not contain `I`.
 * `TauCeti.ValuationSpectrum.isAnalyticPoint_iff_exists_isTopologicallyNilpotent_notMem_supp` :
@@ -158,6 +160,17 @@ theorem isAnalyticPoint_iff_not_le_supp_of_isAdic {I : Ideal A} (hI : IsAdic I) 
     IsAnalyticPoint v ↔ ¬ I ≤ v.supp := by
   rw [isAnalyticPoint_def, not_iff_not]
   exact hI.isOpen_iff_le_of_isRadical (Ideal.IsPrime.isRadical inferInstance)
+
+/-- **A point at which a topologically nilpotent element does not vanish is analytic**, in every
+commutative ring with a topology: an open prime ideal contains all topologically nilpotent elements.
+Over a Huber ring the converse holds too
+(`isAnalyticPoint_iff_exists_isTopologicallyNilpotent_notMem_supp`). -/
+theorem isAnalyticPoint_of_isTopologicallyNilpotent_notMem_supp {a : A}
+    (ha : IsTopologicallyNilpotent a) {v : Spv A} (hv : a ∉ v.supp) : IsAnalyticPoint v := by
+  rw [isAnalyticPoint_def]
+  intro h
+  obtain ⟨n, hn⟩ := ha.exists_pow_mem_of_mem_nhds (h.mem_nhds (zero_mem v.supp))
+  exact hv (Ideal.IsPrime.mem_of_pow_mem inferInstance n hn)
 
 /-- **Analytic points pull back along adic homomorphisms**: if `φ : A → B` is adic and `w` is an
 analytic point of `Spv B`, then its pullback to `Spv A` is analytic. -/
@@ -388,6 +401,21 @@ theorem eq_of_specializes_of_isRankLeOne_of_isAnalyticPoint [IsHuberRing A] {Apl
     rw [← hsupp, ← hp, supp_trivialSection]
     exact (trivialSection_mem_spa_iff Aplus p).mp (hp ▸ y.property)
   exact Subtype.ext (eq_of_specializes_of_isRankLeOne h' hsupp hx htriv)
+
+/-- An analytic point of the adic spectrum of a Huber ring has exactly one generization
+of rank at most one. -/
+theorem existsUnique_specializes_isRankLeOne [IsHuberRing A] {Aplus : Subring A}
+    (x : spa Aplus) (hx : IsAnalyticPoint x.val) :
+    ∃! y : spa Aplus, y ⤳ x ∧ @ValuativeRel.IsRankLeOne A _ y.val.toValuativeRel := by
+  obtain ⟨y, hy, hs, hr⟩ := exists_specializes_isRankLeOne x
+  refine ⟨y, ⟨hy, hr⟩, fun z hz ↦ ?_⟩
+  have hzx := (subtype_specializes_iff _ _).mp hz.1
+  have hzs := IsContinuous.supp_eq_of_specializes
+    ((mem_spa_iff Aplus z.val).mp z.property).1 hx hzx
+  exact Subtype.ext (hzx.eq_of_specializes_of_isRankLeOne_of_supp_eq
+    ((subtype_specializes_iff _ _).mp hy) hzs hs hz.2 hr
+    (notMem_range_trivialSection_of_supp_eq ((mem_spa_iff Aplus z.val).mp z.property).1 hx hzs)
+    (notMem_range_trivialSection_of_supp_eq ((mem_spa_iff Aplus y.val).mp y.property).1 hx hs))
 
 /-- **The maximal points of `Spa(A, A⁺)`.** An analytic point of the adic spectrum of a Huber ring
 has rank at most one exactly when it has no generization in `Spa(A, A⁺)` other than itself. Over a

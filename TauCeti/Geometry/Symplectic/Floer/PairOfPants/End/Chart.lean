@@ -9,6 +9,7 @@ public import TauCeti.Geometry.Symplectic.Floer.PairOfPants.Basic
 public import TauCeti.Geometry.Symplectic.Floer.Pullback
 public import Mathlib.Geometry.Manifold.MFDeriv.Basic
 public import TauCeti.Geometry.Manifold.Instances.AddCircle
+import TauCeti.Geometry.Manifold.ContMDiff.FiniteDimension
 import TauCeti.Geometry.Manifold.ContMDiff.Prod
 import TauCeti.Analysis.Complex.RealChart
 import TauCeti.Analysis.SpecialFunctions.Exp.Bounds
@@ -72,6 +73,8 @@ The sign-normalized charts and their Hamiltonians are developed in
 * `TauCeti.Floer.contDiffOn_uncurry_pairOfPantsPerturbation` and
   `TauCeti.Floer.contMDiffAt_uncurry_pairOfPantsPerturbation`: in real coordinates the
   perturbation has the regularity of the end Hamiltonians on vector-space and manifold targets.
+* `TauCeti.Floer.contMDiffAt_of_forall_contMDiffAt_apply`: a perturbation whose components are `Cⁿ`
+  in real coordinates is `Cⁿ` as a map into the covectors of `ℂ`.
 * `TauCeti.Floer.endChart_mem_thricePuncturedSphereReal`, `TauCeti.Floer.re_endCoord_endChart`,
   and `TauCeti.Floer.fst_positiveEndCoord_endChart_nonpos_of_ne`: the closed end maps into `S`,
   preserves its longitudinal coordinate, and has nonpositive height in each other end.
@@ -99,7 +102,9 @@ The sign-normalized charts and their Hamiltonians are developed in
   the longitudinal direction to zero
   (`TauCeti.Floer.perturbationPullback_endChart_stdComplexLineReal_of_le`)
   and the angular direction to `H_q(t)` for periodic `H_q`
-  (`TauCeti.Floer.perturbationPullback_endChart_stdComplexLineImag_of_le`).
+  (`TauCeti.Floer.perturbationPullback_endChart_stdComplexLineImag_of_le`); along the end lift
+  itself it sends `v` to `Im v · H_q(t)`
+  (`TauCeti.Floer.apply_cylindricalEndLift_of_eq_smul_endAngularForm`).
 * `TauCeti.Floer.contDiffAt_comp_positiveEndCoord`: a `Cⁿ` function on the cylinder of period one
   in `t`, read in the positive end coordinates, is `Cⁿ` away from the center of the end.
 * `TauCeti.Floer.contDiffAt_fst_positiveEndCoord`,
@@ -548,6 +553,25 @@ theorem contMDiffOn_thricePuncturedSphereReal_prod_univ_of_forall_contMDiffAt
   exact (((hK ⟨_, mem_thricePuncturedSphereReal_iff.1 hz⟩ x).comp (z, x) hφ).clm_apply
     contMDiffAt_const).contMDiffWithinAt
 
+/-- **A perturbation is smooth when its components are.** If at a point the components
+`(z, x) ↦ K(z, x)(v)` of a perturbation one-form `K` on `ℂ`, in real coordinates, are `Cⁿ` jointly
+in the domain and target points, then so is `K` as a map into the covectors of `ℂ`. -/
+theorem contMDiffAt_of_forall_contMDiffAt_apply {n : WithTop ℕ∞} {K : ℂ → M → ℂ →L[ℝ] ℝ}
+    {z : ℝ × ℝ} {x : M}
+    (hK : ∀ v : ℂ, ContMDiffAt (𝓘(ℝ, ℝ × ℝ).prod I) 𝓘(ℝ) n
+      (uncurry fun z x ↦ K (Complex.equivRealProdCLM.symm z) x v) (z, x)) :
+    ContMDiffAt (𝓘(ℝ, ℂ).prod I) 𝓘(ℝ, ℂ →L[ℝ] ℝ) n (fun p : ℂ × M ↦ K p.1 p.2)
+      (Complex.equivRealProdCLM.symm z, x) := by
+  have he : ContMDiffAt (𝓘(ℝ, ℂ).prod I) (𝓘(ℝ, ℝ × ℝ).prod I) n
+      (fun p : ℂ × M ↦ (Complex.equivRealProdCLM p.1, p.2))
+      (Complex.equivRealProdCLM.symm z, x) :=
+    ((Complex.equivRealProdCLM.contDiff.contMDiff.comp contMDiff_fst).prodMk
+      contMDiff_snd).contMDiffAt
+  refine contMDiffAt_clm_apply.2 fun v ↦ ?_
+  have h := ContMDiffAt.comp (Complex.equivRealProdCLM.symm z, x)
+    (by simpa only [ContinuousLinearEquiv.apply_symm_apply] using hK v) he
+  simpa only [comp_def, uncurry_apply_pair, ContinuousLinearEquiv.symm_apply_apply] using h
+
 /-- In the real coordinates of `S`, the components of the pair-of-pants perturbation are `Cⁿ`
 jointly in the domain point and the target point of a manifold, for `Cⁿ` Hamiltonians. -/
 theorem contMDiffAt_uncurry_pairOfPantsPerturbation {H : Puncture → ℝ → M → ℝ} {n : ℕ∞}
@@ -863,6 +887,18 @@ theorem perturbationPullback_endChart (q : Puncture) (v : ℝ × ℝ) :
   funext z x
   rw [pairOfPantsEndComponent_def, Complex.equivRealProdCLM_symm_apply, ← Complex.mk_eq_add_mul_I]
 
+/-- On an end `q` on which `K` is `h(t) dt` beyond the height `T₀`, with `h` of period one, the
+pullback of `K` along the end lift sends `v` to `Im v · h(t)`. -/
+theorem apply_cylindricalEndLift_of_eq_smul_endAngularForm {X : Type*}
+    {K : ℂ → X → ℂ →L[ℝ] ℝ} {h : ℝ → X → ℝ} {q : Puncture} {T₀ : ℝ}
+    (hK : ∀ w x, T₀ ≤ q.endSign * (q.endCoord w).re →
+      K w x = h (q.endCoord w).im x • q.endAngularForm w)
+    (hh : Periodic h 1) {z : ℂ} (hz : T₀ ≤ q.endSign * z.re) (x : X) (v : ℂ) :
+    K (q.cylindricalEndLift z) x (deriv q.cylindricalEndLift z * v) = v.im * h z.im x := by
+  rw [hK _ x (by rwa [re_endCoord_cylindricalEndLift]), smul_apply,
+    endAngularForm_cylindricalEndLift, apply_im_endCoord_cylindricalEndLift hh, smul_eq_mul,
+    mul_comm]
+
 /-- Where `K = H_q(t) dt` on the end `q`, its pullback along the end chart sends `∂_t` to
 `H_q(t)`. -/
 theorem perturbationPullback_endChart_stdComplexLineImag_of_le {X : Type*}
@@ -878,12 +914,9 @@ theorem perturbationPullback_endChart_stdComplexLineImag_of_le {X : Type*}
     apply Complex.ext <;> simp [stdComplexLineImag_eq]
   rw [perturbationPullback_endChart_eq_cylindricalEndLift K, hI]
   beta_reduce
-  obtain ⟨k, hk⟩ := q.exists_endCoord_cylindricalEndLift (Complex.equivRealProdCLM.symm ζ)
-  have hre : (q.endCoord (q.cylindricalEndLift (Complex.equivRealProdCLM.symm ζ))).re = ζ.1 := by
-    simp [hk]
-  rw [hKH _ x (by rwa [hre]), smul_apply, endAngularForm_cylindricalEndLift,
-    hk, smul_eq_mul, Complex.I_im, mul_one]
-  simpa using congrFun (hH.int_mul k ζ.2) x
+  rw [apply_cylindricalEndLift_of_eq_smul_endAngularForm hKH hH
+    (by simpa [Complex.equivRealProdCLM_symm_apply] using hζ), Complex.I_im, one_mul]
+  simp [Complex.equivRealProdCLM_symm_apply]
 
 /-- Where `K = H_q(t) dt` on the end `q`, its pullback along the end chart sends `∂_s` to `0`. -/
 theorem perturbationPullback_endChart_stdComplexLineReal_of_le {X : Type*}

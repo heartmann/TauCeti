@@ -5,9 +5,11 @@ Authors: The Tau Ceti contributors
 -/
 module
 
+public import TauCeti.Geometry.Manifold.Curve.AbsolutelyContinuous
 public import TauCeti.Geometry.Manifold.Lorentzian.Curve.Lipschitz.Basic
 public import TauCeti.Geometry.Manifold.Lorentzian.Curve.Piecewise
 import TauCeti.Order.Interval.Set.OrdConnected
+import TauCeti.Order.Interval.Set.Piecewise
 import TauCeti.Topology.Order.Interval.Basic
 
 /-!
@@ -38,6 +40,10 @@ In the namespace `TauCeti.Manifold.LorentzianMetric.TimeOrientation`:
   `IsFutureTimelikeCurveOn.isFutureCausalCurveOn`: timelike curves are causal, on closed and on
   arbitrary intervals.
 * `IsFutureTimelikeCurveOn.continuousOn` and `IsFutureCausalCurveOn.continuousOn`: continuity.
+* `IsFutureCausalCurveOn.isLocallyAbsolutelyContinuousCurveOn`,
+  `IsFutureCausalCurveOn.ae_isFutureCausal_curveVelocity` and
+  `IsFutureCausalCurveOn.ae_mdifferentiableAt`: causal curves are locally absolutely continuous and
+  differentiable with causal velocity at almost every parameter.
 * `IsFutureTimelikeCurveOn.if_le` and `IsFutureCausalCurveOn.if_le`: concatenation.
 * `isFutureTimelikeCurveOn_comp_iff` and `isFutureCausalCurveOn_comp_iff`: changes of parameter.
 * `isFutureTimelikeCurveOn_neg_comp_neg_iff` and `isFutureCausalCurveOn_neg_comp_neg_iff`: reversal.
@@ -133,35 +139,33 @@ theorem IsFutureCausalCurveOn.continuousOn (h : τ.IsFutureCausalCurveOn γ s) :
   continuousOn_of_forall_Icc fun c hc d hd hcd ↦
     (h c hc d hd hcd).isLocallyLipschitzCurveOn.continuousOn
 
+/-- A future-directed causal curve on a parameter set is locally absolutely continuous there. -/
+theorem IsFutureCausalCurveOn.isLocallyAbsolutelyContinuousCurveOn
+    (h : τ.IsFutureCausalCurveOn γ s) : IsLocallyAbsolutelyContinuousCurveOn I γ s :=
+  .of_forall_Icc fun a ha b hb hab ↦
+    (isFutureCausalCurveOn_iff.1 h a ha b hb hab).isLocallyLipschitzCurveOn
+      |>.isLocallyAbsolutelyContinuousCurveOn
+
+/-- Almost all velocities of a future-directed causal curve on a parameter set are future-directed
+causal. -/
+theorem IsFutureCausalCurveOn.ae_isFutureCausal_curveVelocity (h : τ.IsFutureCausalCurveOn γ s) :
+    ∀ᵐ t, t ∈ s → τ.IsFutureCausal (curveVelocity I γ t) :=
+  ae_of_mem_of_ae_of_mem_inter_Ioo fun a b ha hb hab ↦
+    ((ae_restrict_iff' measurableSet_Icc).1
+      (isFutureCausalCurve_iff.1 (isFutureCausalCurveOn_iff.1 h a ha b hb hab)).2.2).mono
+      fun _ ht hmem ↦ ht (Ioo_subset_Icc_self hmem.2)
+
+/-- A future-directed causal curve on a parameter set is differentiable at almost every parameter,
+because its velocity is nonzero there. -/
+theorem IsFutureCausalCurveOn.ae_mdifferentiableAt (h : τ.IsFutureCausalCurveOn γ s) :
+    ∀ᵐ t, t ∈ s → MDifferentiableAt 𝓘(ℝ, ℝ) I γ t :=
+  h.ae_isFutureCausal_curveVelocity.mono fun _ ht hts ↦
+    mdifferentiableAt_of_curveVelocity_ne_zero (ht hts).ne_zero
+
 /-- A future-directed timelike curve is continuous on its parameter interval. -/
 theorem IsFutureTimelikeCurveOn.continuousOn (h : τ.IsFutureTimelikeCurveOn γ s) :
     ContinuousOn γ s :=
   h.isFutureCausalCurveOn.continuousOn
-
-omit [TopologicalSpace M] in
-/-- Concatenation on arbitrary intervals, for a property of curves on closed intervals that depends
-only on the values there and is preserved by concatenation. -/
-private theorem forall_if_le {P : (ℝ → M) → ℝ → ℝ → Prop}
-    (hcongr : ∀ {γ δ : ℝ → M} {c d : ℝ}, P γ c d → EqOn δ γ (Icc c d) → P δ c d)
-    (hif : ∀ {γ δ : ℝ → M} {a b c : ℝ}, P γ a b → P δ b c → γ b = δ b →
-      P (fun x ↦ if x ≤ b then γ x else δ x) a c)
-    (hγ : ∀ c ∈ s, ∀ d ∈ s, c < d → P γ c d) (hδ : ∀ c ∈ t, ∀ d ∈ t, c < d → P δ c d)
-    (hs : IsGreatest s b) (ht : IsLeast t b) (hb : γ b = δ b) :
-    ∀ c ∈ s ∪ t, ∀ d ∈ s ∪ t, c < d → P (fun x ↦ if x ≤ b then γ x else δ x) c d := by
-  have hmem_s : ∀ x ∈ s ∪ t, x ≤ b → x ∈ s := fun x hx hxb ↦
-    hx.elim id fun hxt ↦ le_antisymm hxb (ht.2 hxt) ▸ hs.1
-  have hmem_t : ∀ x ∈ s ∪ t, b ≤ x → x ∈ t := fun x hx hbx ↦
-    hx.elim (fun hxs ↦ le_antisymm hbx (hs.2 hxs) ▸ ht.1) id
-  intro c hc d hd hcd
-  rcases le_or_gt d b with hdb | hbd
-  · exact hcongr (hγ c (hmem_s c hc (hcd.le.trans hdb)) d (hmem_s d hd hdb) hcd)
-      fun x hx ↦ ite_eq_left (hx.2.trans hdb)
-  rcases le_or_gt b c with hbc | hcb
-  · refine hcongr (hδ c (hmem_t c hc hbc) d (hmem_t d hd hbd.le) hcd) fun x hx ↦ ?_
-    rcases (hbc.trans hx.1).eq_or_lt with rfl | hbx
-    · simpa using hb
-    · exact ite_eq_right hbx.not_ge
-  · exact hif (hγ c (hmem_s c hc hcb.le) b hs.1 hcb) (hδ b ht.1 d (hmem_t d hd hbd.le) hbd) hb
 
 /-- **Concatenation** of a future-directed timelike curve on an interval ending at `b` with one on
 an interval beginning at `b`. -/
@@ -169,7 +173,7 @@ theorem IsFutureTimelikeCurveOn.if_le (hγ : τ.IsFutureTimelikeCurveOn γ s)
     (hδ : τ.IsFutureTimelikeCurveOn δ t) (hs : IsGreatest s b) (ht : IsLeast t b)
     (hb : γ b = δ b) :
     τ.IsFutureTimelikeCurveOn (fun x ↦ if x ≤ b then γ x else δ x) (s ∪ t) :=
-  forall_if_le (fun h he ↦ h.congr he) (fun h h' hb ↦ h.if_le h' hb) hγ hδ hs ht hb
+  forall_Icc_ite_le (fun h he ↦ h.congr he) (fun h h' hb ↦ h.if_le h' hb) hγ hδ hs ht hb
 
 /-- **Concatenation** of a future-directed causal curve on an interval ending at `b` with one on an
 interval beginning at `b`. -/
@@ -177,7 +181,7 @@ theorem IsFutureCausalCurveOn.if_le (hγ : τ.IsFutureCausalCurveOn γ s)
     (hδ : τ.IsFutureCausalCurveOn δ t) (hs : IsGreatest s b) (ht : IsLeast t b)
     (hb : γ b = δ b) :
     τ.IsFutureCausalCurveOn (fun x ↦ if x ≤ b then γ x else δ x) (s ∪ t) :=
-  forall_if_le (fun h he ↦ h.congr he) (fun h h' hb ↦ h.if_le h' hb) hγ hδ hs ht hb
+  forall_Icc_ite_le (fun h he ↦ h.congr he) (fun h h' hb ↦ h.if_le h' hb) hγ hδ hs ht hb
 
 /-- **Change of parameter** of a future-directed timelike curve on an interval, by a function that
 is a piecewise `C¹` change of parameter on every closed subinterval. -/

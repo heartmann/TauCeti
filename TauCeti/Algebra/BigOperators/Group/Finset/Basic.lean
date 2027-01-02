@@ -6,12 +6,13 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+public import Mathlib.Algebra.Group.Idempotent
 
 /-!
 # Basic identities for finite products and sums in monoids and groups
 
-This file complements `Mathlib.Algebra.BigOperators.Group.Finset.Basic` with three identities over
-arbitrary finsets:
+This file complements `Mathlib.Algebra.BigOperators.Group.Finset.Basic` with identities for finite
+products and sums.
 
 * `Finset.mul_prod_congr` (`Finset.add_sum_congr`): if `a * f i = a * g i` for every `i ∈ s`, then
   `a * ∏ i ∈ s, f i = a * ∏ i ∈ s, g i`.
@@ -21,6 +22,14 @@ arbitrary finsets:
 * `Finset.prod_div_prod_eq_prod_div` (`Finset.sum_sub_sum_eq_sum_sub`): if two functions `a` and `b`
   into a commutative group agree on the symmetric difference of two finsets `s` and `t`, then
   `(∏ i ∈ t, b i) / (∏ i ∈ t, a i) = ∏ i ∈ s, (b i / a i)`.
+* `Finset.prod_pair_of_isIdempotentElem`: if `f a` is idempotent, then
+  `∏ i ∈ {a, b}, f i = f a * f b`, also when `a = b`.
+* `Finset.prod_const_mul_pow_mul` (`Finset.sum_const_add_nsmul_add`): a constant factor contributes
+  once per index, and the exponents of a fixed base add across the product.
+* `Finset.sum_count_eq_countP_mem`: the multiplicities in a list of the elements of a finset `s` add
+  up to the number of entries of the list lying in `s`. In Mathlib's
+  `Finset.sum_filter_count_eq_countP` the sum is over the entries of the list which satisfy a
+  predicate.
 -/
 
 public section
@@ -64,5 +73,31 @@ theorem prod_div_prod_eq_prod_div {ι G : Type*} [CommGroup G] {a b : ι → G}
     (fun i hi his ↦ by rw [ht i hi his, div_self'])
     (fun i hi hit ↦ by rw [hs i hi hit, div_self'])
     fun _ _ _ ↦ rfl
+
+/-- If `f a` is idempotent, the product of `f` over `{a, b}` is `f a * f b`, also when `a = b`. For
+`a ≠ b` this is `Finset.prod_pair`, which needs no idempotence. -/
+theorem prod_pair_of_isIdempotentElem {ι M : Type*} [CommMonoid M] [DecidableEq ι] {f : ι → M}
+    {a : ι} (ha : IsIdempotentElem (f a)) (b : ι) : ∏ i ∈ {a, b}, f i = f a * f b := by
+  obtain rfl | hab := eq_or_ne a b
+  · rw [pair_eq_singleton, prod_singleton, ha.eq]
+  · exact prod_pair hab
+
+/-- In a product of factors `c * q ^ (e i) * v i`, the constants multiply to `c ^ #s`
+and the powers of `q` combine by adding their exponents. -/
+@[to_additive
+  /-- In a sum of terms `c + e i • q + v i`, the constants add up to `#s • c` and the multiples of
+  `q` combine by adding their coefficients. -/]
+theorem prod_const_mul_pow_mul {ι M : Type*} [CommMonoid M] (s : Finset ι) (c q : M)
+    (e : ι → ℕ) (v : ι → M) :
+    ∏ i ∈ s, c * q ^ (e i) * v i = c ^ #s * q ^ (∑ i ∈ s, e i) * ∏ i ∈ s, v i := by
+  rw [prod_mul_distrib, prod_mul_distrib, prod_const, prod_pow_eq_pow_sum]
+
+/-- The multiplicities in a list `l` of the elements of a finset `s` add up to the number of
+entries of `l` lying in `s`. -/
+theorem sum_count_eq_countP_mem {ι : Type*} [DecidableEq ι] (s : Finset ι) (l : List ι) :
+    ∑ x ∈ s, l.count x = l.countP (· ∈ s) := by
+  rw [← sum_filter_count_eq_countP]
+  refine (sum_subset (fun x hx ↦ (mem_filter.mp hx).2) fun x hx hxl ↦ ?_).symm
+  exact List.count_eq_zero.mpr fun h ↦ hxl (mem_filter.mpr ⟨List.mem_toFinset.mpr h, hx⟩)
 
 end Finset

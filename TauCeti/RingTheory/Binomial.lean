@@ -13,6 +13,7 @@ public import TauCeti.LinearAlgebra.Finsupp.LinearCombination
 import Mathlib.Algebra.Algebra.Operations
 import Mathlib.Data.Nat.Multiplicity
 import TauCeti.Algebra.Module.Submodule.Lattice
+import TauCeti.Data.Nat.Cast.Basic
 import TauCeti.RingTheory.Polynomial.Pochhammer
 -- Proof-only: modules over `ℚ` are torsion-free.
 import Mathlib.Algebra.Module.Torsion.Field
@@ -101,8 +102,14 @@ span. This gives independence of integral toral constructions from a choice of l
   characteristic zero.
 * `TauCeti.Ring.multichoose_inv_two`: the multiset coefficients of one half are the normalized
   central binomial coefficients `(2n choose n) / 4 ^ n`, the coefficients of `(1 - y) ^ (-1/2)`.
+* `TauCeti.Ring.multichoose_two_right`: `Ring.multichoose x 2 = x (x + 1) / 2` over a division
+  semiring of characteristic zero.
 * `Nat.add_multichoose_eq`: the Chu--Vandermonde identity for the multichoose numbers of natural
   numbers.
+* `Nat.sum_range_centralBinom_mul_centralBinom`: the central binomial coefficients convolve
+  to `4 ^ n`.
+* `Nat.sum_range_centralBinom_div_four_pow_mul_centralBinom_div_four_pow`: in a division semiring
+  where `2 ≠ 0`, the normalized central binomial coefficients convolve to `1`.
 
 ## References
 
@@ -498,6 +505,11 @@ The identity combines them without division, which is the integral step needed i
   and `s`, obtained from `Ring.add_choose_eq` at `-r` and `-s` by upper negation.
 * `TauCeti.Ring.multichoose_natCast`: the multiset coefficients of a natural number are its
   `Nat.multichoose` numbers.
+* `TauCeti.Ring.sum_range_multichoose`: the partial sums of the multiset coefficients of `r` are
+  the multiset coefficients of `r + 1`.
+* `TauCeti.Ring.multichoose_nonneg`: the multiset coefficients of a nonnegative element of a
+  linearly ordered binomial semiring are nonnegative, and `TauCeti.Ring.multichoose_pos`: those of
+  a positive element are positive.
 * `TauCeti.ringChooseSpan_neg`: negation leaves the integral span unchanged.
 * `TauCeti.Ring.mul_weighted_choose_add_mul_choose`: a scalar-weighted Pascal identity.
 * `TauCeti.Ring.choose_mul_add_one_eq`: the analogue `(r choose k) (r + 1) =
@@ -600,6 +612,24 @@ theorem add_one_nsmul_multichoose_add_one {R : Type*} [Semiring R] [BinomialRing
   simp only [_root_.Ring.factorial_nsmul_multichoose_eq_ascPochhammer,
     Polynomial.ascPochhammer_smeval_eq_eval, ascPochhammer_succ_eval]
 
+/-- The product recursion for multiset coefficients that lowers the argument:
+
+```text
+(k + 1) (r multichoose (k + 1)) = r (r + 1 multichoose k).
+```
+
+It splits the first factor, rather than the last one, off the ascending Pochhammer evaluation
+`r (r + 1) ⋯ (r + k)`; compare `add_one_nsmul_multichoose_add_one`. -/
+theorem add_one_nsmul_multichoose_add_one_eq_mul {R : Type*} [NonAssocSemiring R] [Pow R ℕ]
+    [NatPowAssoc R] [BinomialRing R] (r : R) (k : ℕ) :
+    (k + 1) • _root_.Ring.multichoose r (k + 1) = r * _root_.Ring.multichoose (r + 1) k := by
+  have := BinomialRing.toHasUniqueDiv (R := R)
+  rw [← nsmul_right_inj (Nat.factorial_ne_zero k), smul_smul, ← mul_smul_comm, mul_comm,
+    ← Nat.factorial_succ]
+  simp only [_root_.Ring.factorial_nsmul_multichoose_eq_ascPochhammer,
+    ascPochhammer_succ_left, Polynomial.smeval_X_mul, Polynomial.smeval_comp]
+  simp
+
 /-- Over a division semiring of characteristic zero, `Ring.multichoose x n` equals
 `(n!)⁻¹ * (ascPochhammer R n).eval x`. -/
 theorem multichoose_eq_inv_factorial_mul_eval_ascPochhammer {R : Type*} [DivisionSemiring R]
@@ -608,6 +638,15 @@ theorem multichoose_eq_inv_factorial_mul_eval_ascPochhammer {R : Type*} [Divisio
   have h := _root_.Ring.factorial_nsmul_multichoose_eq_ascPochhammer x n
   rw [nsmul_eq_mul, Polynomial.ascPochhammer_smeval_eq_eval] at h
   rw [← h, inv_mul_cancel_left₀ (Nat.cast_ne_zero.mpr n.factorial_ne_zero)]
+
+/-- Over a division semiring of characteristic zero, `Ring.multichoose x 2 = x (x + 1) / 2`. -/
+theorem multichoose_two_right {R : Type*} [DivisionSemiring R] [CharZero R] (x : R) :
+    _root_.Ring.multichoose x 2 = x * (x + 1) / 2 := by
+  have h := add_one_nsmul_multichoose_add_one x 1
+  rw [_root_.Ring.multichoose_one_right, Nat.cast_one, one_add_one_eq_two, nsmul_eq_mul,
+    Nat.cast_ofNat] at h
+  rw [← h, ← Nat.cast_ofNat (R := R), (Nat.cast_commute 2 _).eq,
+    mul_div_cancel_right₀ _ (Nat.cast_ne_zero.2 two_ne_zero)]
 
 /-- Over a field of characteristic zero, `Ring.choose x n` equals
 `(n!)⁻¹ * (descPochhammer R n).eval x`. -/
@@ -704,6 +743,42 @@ theorem multichoose_natCast {R : Type*} [NonAssocSemiring R] [Pow R ℕ] [NatPow
     | succ k ihk =>
       rw [Nat.cast_succ, _root_.Ring.multichoose_succ_succ, ← Nat.cast_succ, ihn, ihk,
         Nat.multichoose_succ_succ, Nat.cast_add]
+
+/-- The partial sums of the multiset coefficients of `r` are the multiset coefficients of `r + 1`:
+`∑_{k ≤ n} (r multichoose k) = (r + 1 multichoose n)`. -/
+theorem sum_range_multichoose {R : Type*} [NonAssocSemiring R] [Pow R ℕ] [NatPowAssoc R]
+    [BinomialRing R] (r : R) (n : ℕ) :
+    ∑ k ∈ range (n + 1), _root_.Ring.multichoose r k = _root_.Ring.multichoose (r + 1) n := by
+  induction n with
+  | zero => simp
+  | succ n ih => rw [sum_range_succ, ih, _root_.Ring.multichoose_succ_succ, add_comm]
+
+/-- The multiset coefficients of a nonnegative element of a linearly ordered binomial semiring are
+nonnegative. -/
+theorem multichoose_nonneg {R : Type*} [Semiring R] [LinearOrder R] [IsOrderedRing R]
+    [BinomialRing R] {r : R} (hr : 0 ≤ r) (n : ℕ) : 0 ≤ _root_.Ring.multichoose r n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [← nsmul_nonneg_iff n.succ_ne_zero, Nat.succ_eq_add_one, add_one_nsmul_multichoose_add_one]
+    exact mul_nonneg ih (add_nonneg hr n.cast_nonneg)
+
+/-- The multiset coefficients of a positive element of a linearly ordered binomial semiring are
+positive. -/
+theorem multichoose_pos {R : Type*} [Semiring R] [LinearOrder R] [IsOrderedRing R]
+    [BinomialRing R] {r : R} (hr : 0 < r) (n : ℕ) : 0 < _root_.Ring.multichoose r n := by
+  induction n with
+  | zero =>
+    have := nontrivial_of_lt 0 r hr
+    simp
+  | succ n ih =>
+    refine (multichoose_nonneg hr.le _).lt_of_ne' fun h ↦ ?_
+    have h' := add_one_nsmul_multichoose_add_one r n
+    rw [h, nsmul_zero, mul_add, ← nsmul_eq_mul'] at h'
+    refine h'.not_lt ?_
+    rcases eq_or_ne n 0 with rfl | hn
+    · simpa using hr
+    · exact (nsmul_pos ih hn).trans_le (le_add_of_nonneg_left (mul_nonneg ih.le hr.le))
 
 /-! ## The coefficients of zero -/
 
@@ -1022,6 +1097,49 @@ theorem add_multichoose_eq (a b k : ℕ) :
   rw [← Nat.cast_add] at h
   simp only [TauCeti.Ring.multichoose_natCast] at h
   exact_mod_cast h
+
+/-- The sum of `C(2i, i) * C(2(n - i), n - i)` over `0 ≤ i ≤ n` is `4 ^ n`. -/
+theorem sum_range_centralBinom_mul_centralBinom (n : ℕ) :
+    ∑ i ∈ Finset.range (n + 1), i.centralBinom * (n - i).centralBinom = 4 ^ n := by
+  have h := TauCeti.Ring.add_multichoose_eq (r := (2⁻¹ : ℚ)) (s := 2⁻¹) n
+    (Commute.refl _)
+  rw [show (2⁻¹ : ℚ) + 2⁻¹ = 1 by norm_num, _root_.Ring.multichoose_one,
+    Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk] at h
+  simp only [TauCeti.Ring.multichoose_inv_two] at h
+  have hcast : ∑ i ∈ Finset.range (n + 1),
+      (i.centralBinom : ℚ) * (n - i).centralBinom = (4 : ℚ) ^ n := by
+    calc
+      _ = (∑ i ∈ Finset.range (n + 1),
+          (i.centralBinom : ℚ) / 4 ^ i * ((n - i).centralBinom / 4 ^ (n - i))) * 4 ^ n := by
+        rw [Finset.sum_mul]
+        refine Finset.sum_congr rfl fun i hi => ?_
+        rw [_root_.div_mul_div_comm, ← pow_add,
+          Nat.add_sub_of_le (Finset.mem_range_succ_iff.mp hi), div_mul_cancel₀ _ (by positivity)]
+      _ = _ := by rw [← h, one_mul]
+  exact_mod_cast hcast
+
+/-- In a division semiring where `2 ≠ 0`, the normalized central binomial coefficients
+`C(2n, n) / 4 ^ n` convolve to `1`. -/
+theorem sum_range_centralBinom_div_four_pow_mul_centralBinom_div_four_pow
+    {K : Type*} [DivisionSemiring K] [NeZero (2 : K)] (n : ℕ) :
+    ∑ i ∈ Finset.range (n + 1),
+      (i.centralBinom : K) / 4 ^ i * ((n - i).centralBinom / 4 ^ (n - i)) = 1 := by
+  have h4 : (4 : K) ≠ 0 := mt TauCeti.four_eq_zero_iff_two_eq_zero.1 two_ne_zero
+  have hsum : ∑ i ∈ Finset.range (n + 1),
+      (i.centralBinom : K) * (n - i).centralBinom = (4 : K) ^ n := by
+    simpa only [Nat.cast_sum, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat] using
+      congrArg (Nat.cast : ℕ → K) (sum_range_centralBinom_mul_centralBinom n)
+  calc
+    _ = ∑ i ∈ Finset.range (n + 1),
+        (i.centralBinom : K) * (n - i).centralBinom / 4 ^ n := by
+      refine Finset.sum_congr rfl fun i hi => ?_
+      have hc : Commute ((4 : K) ^ i)⁻¹ ((n - i).centralBinom : K) := by
+        simpa only [Nat.cast_pow, Nat.cast_ofNat] using
+          (Nat.cast_commute (α := K) (4 ^ i) (n - i).centralBinom).inv_left₀
+      rw [((Commute.refl (4 : K)).pow_pow i (n - i)).div_mul_div_comm hc,
+        ← pow_add, Nat.add_sub_of_le (Finset.mem_range_succ_iff.mp hi)]
+    _ = 1 := by
+      simp only [div_eq_mul_inv, ← Finset.sum_mul, hsum, mul_inv_cancel₀ (pow_ne_zero _ h4)]
 
 end Nat
 

@@ -65,8 +65,9 @@ after smooth base change.
 The native Hom section between two pullbacks by the same map is `Cⁿ` at a point exactly when its
 original Hom field along that map is `Cⁿ` there, provided the map is `Cⁿ` at that point
 (`Bundle.Pullback.contMDiffAt_hom_section_iff`, with the global form
-`Bundle.Pullback.contMDiff_hom_section_iff`). This dictionary requires neither finite rank nor a
-smooth bundle structure on the fibres.
+`Bundle.Pullback.contMDiff_hom_section_iff`), and likewise for differentiability at a point
+(`Bundle.Pullback.mdifferentiableAt_hom_section_iff`). This dictionary requires neither finite rank
+nor a smooth bundle structure on the fibres.
 
 A family of linear maps `A x : G → E (g x)` from a fixed finite-dimensional space is a section of
 the Hom bundle from the trivial bundle with fibre `G` to `g *ᵖ E`; it is `Cⁿ` exactly when
@@ -352,7 +353,8 @@ theorem Bundle.Pullback.contMDiffAt_hom_section_iff (f : K) {x : X}
       (fun y ↦ ContinuousLinearMap.inCoordinates F ((f : X → B) *ᵖ V)
         G ((f : X → B) *ᵖ W) x y x y (A y)) =ᶠ[nhds x]
       (fun y ↦ ContinuousLinearMap.inCoordinates F V G W (f x) (f y) (f x) (f y) (A y)) :=
-    (Bundle.Pullback.eventually_inCoordinates_pullback_eq f x).mono fun y h ↦ h (A y)
+    Filter.Eventually.of_forall fun y ↦
+      ContinuousLinearMap.inCoordinates_pullback f f x y x y (A y)
   rw [contMDiffAt_hom_bundle, contMDiffAt_hom_bundle]
   exact ⟨fun h ↦ ⟨hf, h.2.congr_of_eventuallyEq heq.symm⟩,
     fun h ↦ ⟨contMDiffAt_id, h.2.congr_of_eventuallyEq heq⟩⟩
@@ -368,6 +370,25 @@ theorem Bundle.Pullback.contMDiff_hom_section_iff (f : K) (hf : ContMDiff IX IB 
         (fun x ↦ TotalSpace.mk' (F →L[𝕜] G)
           (E := fun b ↦ V b →L[𝕜] W b) (f x) (A x)) :=
   forall_congr' fun x ↦ Bundle.Pullback.contMDiffAt_hom_section_iff f (hf x) A
+
+/-- A section of Hom between two pullbacks is differentiable at a point where the base map is
+differentiable exactly when its field of maps along the base map is differentiable there in the
+original hom bundle. -/
+theorem Bundle.Pullback.mdifferentiableAt_hom_section_iff (f : K) {x : X}
+    (hf : MDifferentiableAt IX IB f x) (A : ∀ x, V (f x) →L[𝕜] W (f x)) :
+    MDifferentiableAt IX (IX.prod 𝓘(𝕜, F →L[𝕜] G))
+        (fun x ↦ TotalSpace.mk' (F →L[𝕜] G)
+          (E := fun x ↦ ((f : X → B) *ᵖ V) x →L[𝕜] ((f : X → B) *ᵖ W) x) x (A x)) x ↔
+      MDifferentiableAt IX (IB.prod 𝓘(𝕜, F →L[𝕜] G))
+        (fun x ↦ TotalSpace.mk' (F →L[𝕜] G)
+          (E := fun b ↦ V b →L[𝕜] W b) (f x) (A x)) x := by
+  have heq :
+      (fun y ↦ ContinuousLinearMap.inCoordinates F ((f : X → B) *ᵖ V)
+        G ((f : X → B) *ᵖ W) x y x y (A y)) =
+      (fun y ↦ ContinuousLinearMap.inCoordinates F V G W (f x) (f y) (f x) (f y) (A y)) :=
+    funext fun y ↦ ContinuousLinearMap.inCoordinates_pullback f f x y x y (A y)
+  rw [mdifferentiableAt_hom_bundle, mdifferentiableAt_hom_bundle]
+  exact ⟨fun h ↦ ⟨hf, heq ▸ h.2⟩, fun h ↦ ⟨mdifferentiableAt_id, heq ▸ h.2⟩⟩
 
 end HomSection
 
@@ -457,14 +478,8 @@ theorem Bundle.Pullback.contMDiffAt_inCoordinates_of_contMDiffAt (f : K) (g : L)
   have hsec := (TauCeti.contMDiffAt_hom_bundle_iff ϕ x₀).2 fun v ↦
     (Bundle.Pullback.contMDiffAt_iff g hg).2 ⟨contMDiffAt_proj _, hA v⟩
   rw [contMDiffAt_hom_bundle] at hsec
-  refine hsec.2.congr_of_eventuallyEq ?_
-  filter_upwards [(map_continuous f).continuousAt.preimage_mem_nhds
-      ((trivializationAt F V (f x₀)).open_baseSet.mem_nhds
-        (FiberBundle.mem_baseSet_trivializationAt F V (f x₀))),
-    (map_continuous g).continuousAt.preimage_mem_nhds
-      ((trivializationAt G W (g x₀)).open_baseSet.mem_nhds
-        (FiberBundle.mem_baseSet_trivializationAt G W (g x₀)))] with y hyV hyW
-  exact (ContinuousLinearMap.inCoordinates_pullback_of_mem f g x₀ y (A y) hyV hyW).symm
+  exact hsec.2.congr_of_eventuallyEq <| .of_forall fun y ↦
+    (ContinuousLinearMap.inCoordinates_pullback f g x₀ y x₀ y (A y)).symm
 
 end HomAlongMaps
 

@@ -21,7 +21,8 @@ import TauCeti.GroupTheory.Perm.Basic
 /-!
 # Finite simple graphs
 
-A nonempty graph with finitely many edges has an edge minimizing any linearly ordered weight.
+A nonempty graph with finitely many edges has an edge minimizing any linearly ordered weight, and
+an oriented edge maximizing any linearly ordered weight on ordered pairs.
 
 On a finite vertex set, `G ↦ G.edgeFinset` maps the graphs between `F` and `H` bijectively onto
 the finsets of pairs between `F.edgeFinset` and `H.edgeFinset`. Consequently a product or sum over
@@ -37,6 +38,8 @@ an interval of the Boolean lattice `Finset (Sym2 V)`, where the finset interval 
 * `SimpleGraph.card_commonNeighbors_eq_one_iff` — two vertices have exactly one common neighbour
   if and only if exactly one vertex is adjacent to both.
 * `SimpleGraph.exists_minimum_weight_edge` — a finite nonempty edge set has a minimum-weight edge.
+* `SimpleGraph.exists_adj_forall_adj_le` — a finite nonempty edge set has an oriented edge
+  maximizing a weight on ordered pairs.
 * `SimpleGraph.Iso.sum_neighborFinset_comp` — neighbour sums commute with graph isomorphisms.
 * `SimpleGraph.Iso.map_degree_univ` — graph isomorphisms preserve the multiset of degrees.
 * `SimpleGraph.sum_neighborFinset_comm` — swapping the order of summation in a double sum over
@@ -60,6 +63,10 @@ an interval of the Boolean lattice `Finset (Sym2 V)`, where the finset interval 
   lowers each degree by the degree in the graph that these edges form.
 * `SimpleGraph.sum_ncard_edgeSet_induce_compl_singleton` — summing edge counts over vertex
   deletions counts each edge once for every vertex other than its two endpoints.
+* `SimpleGraph.card_edgeFinset_inter_sym2_insert` — a new vertex `x` adds to the edges inside a
+  finset `B` of vertices as many edges as `x` has neighbours in `B`.
+* `SimpleGraph.card_filter_exists_adj_add_card_filter_adj` — how the number of vertices of a finset
+  `B` with a neighbour in a set `T` changes when a vertex moves from `B` to `T`.
 * `SimpleGraph.card_edgeFinset_top_inter_sym2` — the complete graph has `(#s).choose 2` edges
   inside a finset `s` of vertices.
 * `SimpleGraph.card_edgeFinset_eq_card_choose_two_iff` — a graph on `n` vertices is complete
@@ -133,6 +140,20 @@ theorem exists_minimum_weight_edge (G : SimpleGraph V) [Finite G.edgeSet] (hG : 
   induction e using Sym2.inductionOn with
   | _ u v =>
     exact ⟨u, v, G.mem_edgeSet.1 (mem_edgeFinset.1 he), fun e he' ↦ hmin e (mem_edgeFinset.2 he')⟩
+
+/-- A graph with a finite nonempty edge set has an edge `xy`, taken with an orientation, that
+maximizes a weight `f x y` on ordered pairs among all edges. -/
+theorem exists_adj_forall_adj_le (G : SimpleGraph V) [Finite G.edgeSet] (hG : G ≠ ⊥)
+    [LinearOrder K] (f : V → V → K) : ∃ x y, G.Adj x y ∧ ∀ a b, G.Adj a b → f a b ≤ f x y := by
+  -- Maximize the symmetric weight `max (f a b) (f b a)`, then orient the edge found.
+  obtain ⟨u, v, huv, hmax⟩ := G.exists_minimum_weight_edge hG (K := Kᵒᵈ)
+    (Sym2.lift ⟨fun a b ↦ OrderDual.toDual (max (f a b) (f b a)),
+      fun a b ↦ by simp only [max_comm]⟩)
+  have key (a b : V) (hab : G.Adj a b) : f a b ≤ max (f u v) (f v u) :=
+    (le_max_left _ _).trans (OrderDual.toDual_le_toDual.1 (hmax s(a, b) hab))
+  rcases le_total (f v u) (f u v) with h | h
+  · exact ⟨u, v, huv, fun a b hab ↦ (key a b hab).trans_eq (max_eq_left h)⟩
+  · exact ⟨v, u, huv.symm, fun a b hab ↦ (key a b hab).trans_eq (max_eq_right h)⟩
 
 /-- Summing a pulled-back function over neighbours commutes with a graph isomorphism. -/
 theorem Iso.sum_neighborFinset_comp {W R : Type*} [Fintype V] [Fintype W]
@@ -354,6 +375,43 @@ theorem card_vertexBoundary_singleton [DecidableEq V] (G : SimpleGraph V) [G.Loc
   rw [vertexBoundary_singleton, card_neighborFinset_eq_degree]
 
 end VertexBoundary
+
+/-- For `x ∉ B`, the edges inside `insert x B` are those inside `B` and those joining `x` to `B`. -/
+theorem card_edgeFinset_inter_sym2_insert {G : SimpleGraph V} [DecidableEq V]
+    [DecidableRel G.Adj] [Fintype G.edgeSet] {x : V} {B : Finset V} (hx : x ∉ B) :
+    #(G.edgeFinset ∩ (insert x B).sym2) = #(G.edgeFinset ∩ B.sym2) + #{y ∈ B | G.Adj x y} := by
+  simp only [inter_comm G.edgeFinset, ← filter_mem_eq_inter]
+  rw [← cons_eq_insert x B hx, sym2_cons]
+  simp [filter_disjUnion, filter_map, filter_insert, add_comm, -disjUnion_eq_union]
+
+/-- Moving a vertex `x ∈ B` with a neighbour in `T` from `B` to `T`: the set of vertices of `B` with
+a neighbour in `T` loses `x` and gains exactly those neighbours of `x` in `B` that had no neighbour
+in `T`. The last summand on the right counts the neighbours of `x` in `B` that already had one. -/
+theorem card_filter_exists_adj_add_card_filter_adj {G : SimpleGraph V} [DecidableEq V]
+    [DecidableRel G.Adj] {x : V} {B : Finset V} {T : Set V}
+    [DecidablePred fun y ↦ ∃ u ∈ T, G.Adj u y] [DecidablePred fun y ↦ ∃ u ∈ insert x T, G.Adj u y]
+    (hxB : x ∈ B) (hxT : ∃ u ∈ T, G.Adj u x) :
+    #{y ∈ B | ∃ u ∈ T, G.Adj u y} + #{y ∈ B.erase x | G.Adj x y} =
+      #{y ∈ B.erase x | ∃ u ∈ insert x T, G.Adj u y} + 1 +
+        #{y ∈ B | (∃ u ∈ T, G.Adj u y) ∧ G.Adj x y} := by
+  have hunion : {y ∈ B.erase x | ∃ u ∈ insert x T, G.Adj u y} =
+      {y ∈ B | ∃ u ∈ T, G.Adj u y}.erase x ∪ {y ∈ B.erase x | G.Adj x y} := by
+    ext y
+    simp only [mem_filter, mem_erase, mem_union, Set.exists_mem_insert]
+    rw [and_or_left, or_comm, and_assoc]
+  have hinter : {y ∈ B | ∃ u ∈ T, G.Adj u y}.erase x ∩ {y ∈ B.erase x | G.Adj x y} =
+      {y ∈ B | (∃ u ∈ T, G.Adj u y) ∧ G.Adj x y} := by
+    ext y
+    have hne : G.Adj x y → y ≠ x := fun h ↦ h.ne'
+    simp only [mem_inter, mem_filter, mem_erase]
+    tauto
+  have hcard := card_union_add_card_inter ({y ∈ B | ∃ u ∈ T, G.Adj u y}.erase x)
+    {y ∈ B.erase x | G.Adj x y}
+  have hx : x ∈ ({y ∈ B | ∃ u ∈ T, G.Adj u y} : Finset V) := mem_filter.2 ⟨hxB, hxT⟩
+  have herase := card_erase_add_one hx
+  rw [hinter] at hcard
+  rw [hunion]
+  omega
 
 variable [Fintype V] [DecidableEq V]
 

@@ -9,6 +9,8 @@ public import Mathlib.CategoryTheory.Galois.Decomposition
 public import Mathlib.CategoryTheory.Galois.IsFundamentalgroup
 public import TauCeti.CategoryTheory.Galois.Connected
 public import TauCeti.CategoryTheory.Galois.Topology
+import TauCeti.CategoryTheory.Galois.FiberFunctorIso
+import TauCeti.GroupTheory.GroupAction.Stabilizer.Supplement
 
 /-!
 # Surjectivity, injectivity and image of homomorphisms of fundamental groups
@@ -51,8 +53,19 @@ of the identity. If `τ` preserves the fibre of the connected component `Z` of `
 `y`, then some `σ` in `Aut F`, acting transitively on that fibre, moves `y` to `τ • y`, so the
 image of `σ` lies in `τ • V`, a contradiction.
 
+The same stabilisers give the following complement: for an open subgroup `U` of `Aut F` there is one
+connected object `Y` such that every subgroup of `Aut F` acting transitively on the fibre of `Y`
+generates `Aut F` together with `U`. So if the image of a homomorphism to `Aut F` acts transitively
+on the fibre of `Y`, that image and `U` together generate `Aut F`.
+
 ## Main results
 
+* `CategoryTheory.PreGaloisCategory.FiberFunctor.eq_one_of_forall_exists`: an automorphism of a
+  fibre functor is the identity if every connected object is a quotient of a subobject of an object
+  on whose fibre it acts trivially.
+* `CategoryTheory.PreGaloisCategory.exists_isConnected_forall_codisjoint`: a connected object `Y`
+  such that every subgroup of `Aut F` transitive on the fibre of `Y` generates `Aut F` together with
+  a given open subgroup.
 * `CategoryTheory.PreGaloisCategory.mapAut_whiskeringLeft_surjective_iff`: the homomorphism
   `Aut F →* Aut (P ⋙ F)` is surjective if and only if `P` preserves connectedness.
 * `CategoryTheory.PreGaloisCategory.mapAut_whiskeringLeft_injective_iff`: the homomorphism
@@ -79,6 +92,20 @@ namespace PreGaloisCategory
 open Limits
 
 variable {C : Type u₁} [Category.{u₂} C] {D : Type u₃} [Category.{u₄} D]
+
+/-- An automorphism `σ` of a fibre functor is the identity if every connected object is a quotient
+of a subobject of an object on whose fibre `σ` acts trivially. -/
+theorem FiberFunctor.eq_one_of_forall_exists [PreGaloisCategory C] (F : C ⥤ FintypeCat.{w})
+    [FiberFunctor F] {σ : Aut F} (h : ∀ (A : C) [IsConnected A], ∃ (X Z : C) (i : Z ⟶ X)
+      (p : Z ⟶ A), Mono i ∧ Epi p ∧ ∀ x : F.obj X, σ • x = x) : σ = 1 := by
+  have := FiberFunctor.galoisCategory F
+  refine IsFundamentalGroup.non_trivial F σ fun Y y ↦ ?_
+  obtain ⟨A, j, a, rfl, _, _⟩ := fiber_in_connected_component F Y y
+  obtain ⟨X, Z, i, p, _, _, hX⟩ := h A
+  obtain ⟨z, rfl⟩ := surjective_on_fiber_of_epi F p a
+  have hz : σ • z = z := ConcreteCategory.injective_of_mono_of_preservesPullback (F.map i)
+    (by rw [← mulAction_naturality, hX])
+  rw [mulAction_naturality, mulAction_naturality, hz]
 
 variable [GaloisCategory C] [GaloisCategory D] (P : D ⥤ C) (F : C ⥤ FintypeCat.{w})
   [FiberFunctor F]
@@ -178,21 +205,12 @@ theorem mapAut_whiskeringLeft_injective_iff [FiberFunctor (P ⋙ F)] :
       ∀ (A : C) [IsConnected A], ∃ (Y : D) (Z : C) (i : Z ⟶ P.obj Y) (p : Z ⟶ A),
         Mono i ∧ Epi p := by
   refine ⟨fun h A _ ↦ exists_mono_epi_of_mapAut_whiskeringLeft_injective P F h A, fun h ↦ ?_⟩
-  rw [← MonoidHom.ker_eq_bot_iff, eq_bot_iff]
-  intro σ hσ
+  refine (injective_iff_map_eq_one _).mpr fun σ hσ ↦ FiberFunctor.eq_one_of_forall_exists F
+    fun A _ ↦ ?_
+  obtain ⟨Y, Z, i, p, hi, hp⟩ := h A
   -- The component of `φ σ = 1` at `Y` is the action of `σ` on the fibre of `P.obj Y`.
-  have hfix (Y : D) (y : F.obj (P.obj Y)) : σ • y = y :=
-    congr_arg (fun τ : Aut (P ⋙ F) ↦ τ.asIso.hom.app Y y) (MonoidHom.mem_ker.mp hσ)
-  -- `σ` fixes the fibre of every connected object, as a quotient of a subobject of some `P.obj Y`.
-  have hconn (A : C) [IsConnected A] (a : F.obj A) : σ • a = a := by
-    obtain ⟨Y, Z, i, p, _, _⟩ := h A
-    obtain ⟨z, rfl⟩ := surjective_on_fiber_of_epi F p a
-    have hz : σ • z = z := ConcreteCategory.injective_of_mono_of_preservesPullback (F.map i)
-      (by rw [← mulAction_naturality, hfix])
-    rw [mulAction_naturality, hz]
-  ext X x
-  obtain ⟨A, i, a, rfl, _, _⟩ := fiber_in_connected_component F X x
-  exact (mulAction_naturality F σ i a).trans (congr_arg (F.map i) (hconn A a))
+  exact ⟨P.obj Y, Z, i, p, hi, hp,
+    fun y ↦ congr_arg (fun τ : Aut (P ⋙ F) ↦ τ.asIso.hom.app Y y) hσ⟩
 
 /-- **Image criterion.** If `P ⋙ F` is a fibre functor, an automorphism `τ` of `P ⋙ F` lies in the
 image of the homomorphism of fundamental groups `Aut F →* Aut (P ⋙ F)` induced by `P` if and only
@@ -222,6 +240,18 @@ theorem mem_range_mapAut_whiskeringLeft_iff [FiberFunctor (P ⋙ F)] (τ : Aut (
     exact (mulAction_naturality F σ i z).trans hz'.symm
   exact hY (show τ⁻¹ * φ σ ∈ MulAction.stabilizer _ y by
     rw [MulAction.mem_stabilizer_iff, mul_smul, hσ, inv_smul_smul]) (by simp)
+
+/-- **A connected object whose transitive subgroups generate modulo an open subgroup.** For an open
+subgroup `U` of `Aut F` there is a connected object `Y` such that every subgroup `G` of `Aut F`
+acting transitively on the fibre of `Y` satisfies `G ⊔ U = ⊤`. -/
+theorem exists_isConnected_forall_codisjoint {U : Subgroup (Aut F)}
+    (hU : IsOpen (U : Set (Aut F))) :
+    ∃ Y : C, IsConnected Y ∧ ∀ G : Subgroup (Aut F), MulAction.IsPretransitive G (F.obj Y) →
+      Codisjoint G U := by
+  obtain ⟨⟨Y, y, _⟩, -, hY⟩ :=
+    (nhds_one_has_basis_stabilizers F).mem_iff.mp (hU.mem_nhds U.one_mem)
+  exact ⟨Y, inferInstance, fun G _ ↦ codisjoint_iff.mpr <|
+    eq_top_mono (sup_le_sup_left (SetLike.coe_subset_coe.mp hY) G) (G.sup_stabilizer_eq_top y)⟩
 
 end PreGaloisCategory
 

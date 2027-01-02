@@ -144,10 +144,13 @@ Borel measurable structure on the scalar field.
   linear automorphism of `ι → 𝕜`.
 * `LinearEquiv.toEuclideanIsometry`: a linear automorphism of `ι → 𝕜` preserving the Euclidean
   norm, as a linear isometric automorphism of `EuclideanSpace 𝕜 ι`.
+* `PiLp.norm_sq_toLp_mul_le`: if `‖xᵢ‖ ≤ Xᵢ` for all `i`, then `(wᵢ xᵢ)ᵢ` has squared `L²` norm
+  at most `∑ i, ‖wᵢ‖² Xᵢ²`.
 * `PiLp.inner_single_left`, `PiLp.inner_single_right`: the inner product against `PiLp.single 2 i v`
   extracts the `i`-th coordinate inner product.
 * `PiLp.norm_sq_eq_sum_inner`: the squared norm of an element of a finite Hilbert sum is the sum
   of the inner products of its components with themselves.
+* `PiLp.norm_sum_inner_le`: the Cauchy-Schwarz inequality for two finite families of vectors.
 * `PiLp.adjoint_singleCLM`, `PiLp.adjoint_proj`: the coordinate inclusion into a Hilbert sum and
   the coordinate projection are adjoint to each other.
 * `LinearIsometry.adjoint_piLpExtendByZero_apply`: the adjoint of the zero extension along an
@@ -1223,6 +1226,17 @@ end LinearEquiv
 
 namespace PiLp
 
+/-- **Weighted box bound for the `L²` norm.** If `‖xᵢ‖ ≤ Xᵢ` for all `i`, then the vector
+`(wᵢ xᵢ)ᵢ` has squared `L²` norm at most `∑ i, ‖wᵢ‖² Xᵢ²`. -/
+theorem norm_sq_toLp_mul_le {ι 𝕜 : Type*} [Fintype ι] [NonUnitalSeminormedRing 𝕜]
+    {w x : ι → 𝕜} {X : ι → ℝ} (h : ∀ i, ‖x i‖ ≤ X i) :
+    ‖WithLp.toLp 2 (fun i ↦ w i * x i)‖ ^ 2 ≤ ∑ i, ‖w i‖ ^ 2 * X i ^ 2 := by
+  rw [norm_sq_eq_of_L2]
+  gcongr with i
+  rw [← mul_pow]
+  gcongr
+  exact (norm_mul_le _ _).trans (mul_le_mul_of_nonneg_left (h i) (norm_nonneg _))
+
 open scoped InnerProductSpace
 
 variable {ι 𝕜 : Type*} [Fintype ι] [DecidableEq ι] [RCLike 𝕜] {F : ι → Type*}
@@ -1244,6 +1258,15 @@ omit [DecidableEq ι] in
 components with themselves: `‖x‖² = ∑ᵢ ⟪xᵢ, xᵢ⟫`. -/
 theorem norm_sq_eq_sum_inner (x : PiLp 2 F) : (‖x‖ : 𝕜) ^ 2 = ∑ i, ⟪x i, x i⟫_𝕜 :=
   (inner_self_eq_norm_sq_to_K x).symm.trans (PiLp.inner_apply x x)
+
+omit [DecidableEq ι] in
+/-- The Cauchy-Schwarz inequality for finite families of vectors:
+`‖∑ᵢ ⟪uᵢ, vᵢ⟫‖ ≤ (∑ᵢ ‖uᵢ‖²)^(1/2) (∑ᵢ ‖vᵢ‖²)^(1/2)`, where the right side is written with the norms
+of `u` and `v` in the finite Hilbert sum. -/
+theorem norm_sum_inner_le (u v : ∀ i, F i) :
+    ‖∑ i, ⟪u i, v i⟫_𝕜‖ ≤ ‖WithLp.toLp 2 u‖ * ‖WithLp.toLp 2 v‖ := by
+  simpa only [PiLp.inner_apply] using
+    norm_inner_le_norm (𝕜 := 𝕜) (WithLp.toLp 2 u) (WithLp.toLp 2 v)
 
 section Adjoint
 

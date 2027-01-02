@@ -22,6 +22,7 @@ complements Mathlib's `BialgHom.toAlgHom_toLinearMap`, which concerns the algebr
 `BialgHom.id_toRingHom` and `BialgHom.comp_toRingHom` identify the direct ring-homomorphism
 coercions of the identity and composition. They complement Mathlib's `BialgHom.id_toAlgHom`
 and `BialgHom.comp_toAlgHom`, which concern the algebra-homomorphism coercions.
+`BialgHom.cancel_left` cancels an injective morphism on the left of a composite.
 
 The ordinary kernel of a bialgebra morphism is killed by the counit, and its comultiplication
 lies in the kernel of the tensor-square map. These facts require only the algebra and coalgebra
@@ -33,6 +34,9 @@ in `ker f ⊗ A + A ⊗ ker f`
 homomorphism as vanishing under the bialgebra morphism.
 
 `Bialgebra.unitBialgHom_apply` evaluates Mathlib's unit bialgebra morphism as the structure map.
+The composite of the unit with the counit is the trivial morphism, and its composites with other
+bialgebra morphisms are trivial (`BialgHom.comp_unitBialgHom_comp_counitBialgHom`,
+`BialgHom.unitBialgHom_comp_counitBialgHom_comp`).
 `BialgHom.comulAlgHom_apply_map` evaluates the comultiplication at the image of a bialgebra
 morphism.
 
@@ -54,6 +58,8 @@ theorem id_toRingHom : (BialgHom.id R A : A →+* A) = RingHom.id A := rfl
 
 variable {R A}
 /-- Forget the coalgebra structure of bialgebra endomorphisms, preserving composition. -/
+-- Twisting modules by a group action needs the underlying algebra map by definition.
+@[expose]
 def toAlgHomMonoidHom : (A →ₐc[R] A) →* (A →ₐ[R] A) where
   toFun := BialgHom.toAlgHom
   map_one' := rfl
@@ -92,6 +98,12 @@ theorem comp_toRingHom {C : Type*} [Semiring C] [Algebra R C] [CoalgebraStruct R
     (g.comp f : A →+* C) = (g : B →+* C).comp (f : A →+* B) := by
   ext x
   simp only [RingHom.coe_coe, BialgHom.coe_comp, RingHom.coe_comp, Function.comp_apply]
+
+/-- Composition with an injective bialgebra morphism can be cancelled on the left. -/
+theorem cancel_left {C : Type*} [Semiring C] [Algebra R C] [CoalgebraStruct R C]
+    {g₁ g₂ : A →ₐc[R] B} {f : B →ₐc[R] C} (hf : Function.Injective f) :
+    f.comp g₁ = f.comp g₂ ↔ g₁ = g₂ := by
+  simp only [BialgHom.ext_iff, comp_apply, hf.eq_iff]
 
 /-- The tensor-square map sends the comultiplication of an element in the kernel of a
 bialgebra morphism to zero. -/
@@ -154,6 +166,30 @@ namespace BialgHom
 
 variable {R A B : Type*} [CommSemiring R] [Semiring A] [Bialgebra R A] [Semiring B]
   [Bialgebra R B]
+
+section Trivial
+
+variable {C : Type*} [Semiring C] [Bialgebra R C]
+
+/-- The composite of the trivial morphism `C → A` with a morphism `A → B` is trivial. -/
+@[simp]
+theorem comp_unitBialgHom_comp_counitBialgHom (f : A →ₐc[R] B) :
+    f.comp ((Bialgebra.unitBialgHom R A).comp (Bialgebra.counitBialgHom R C)) =
+      (Bialgebra.unitBialgHom R B).comp (Bialgebra.counitBialgHom R C) := by
+  -- There is only one morphism from `R` to a bialgebra.
+  rw [← comp_assoc]
+  exact congrArg (BialgHom.comp · _) ext_of_ring
+
+/-- The composite of a morphism `C → A` with the trivial morphism `A → B` is trivial. -/
+@[simp]
+theorem unitBialgHom_comp_counitBialgHom_comp (f : C →ₐc[R] A) :
+    ((Bialgebra.unitBialgHom R B).comp (Bialgebra.counitBialgHom R A)).comp f =
+      (Bialgebra.unitBialgHom R B).comp (Bialgebra.counitBialgHom R C) := by
+  -- There is only one morphism from a bialgebra to `R`.
+  rw [comp_assoc]
+  exact congrArg _ (Subsingleton.elim _ _)
+
+end Trivial
 
 /-- The comultiplication of `B` at `f a` is `(f ⊗ f) (Δ a)`. -/
 theorem comulAlgHom_apply_map (f : A →ₐc[R] B) (a : A) :

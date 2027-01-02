@@ -26,7 +26,7 @@ elementary functions. This file proves those reductions.
   `E(φ, 1) = sin φ`; hence `E(1) = 1`. The complete integral of the first kind has no finite value
   at `k = 1`: `K(k) → +∞` as `k → 1⁻`. At every fixed `|φ| < π / 2`, however,
   `F(φ, k) → artanh (sin φ)` as `k → 1⁻`.
-* **Third kind** (DLMF 19.6.11, 19.6.13). For `α2 < 1` and `|φ| < π / 2`,
+* **Third kind** (DLMF 19.6.12, 19.6.13). For `α2 < 1` and `|φ| < π / 2`,
   `Π(φ, 0, α²) = arctan (√(1 - α²) tan φ) / √(1 - α²)`, hence `Π(0, α²) = π / (2 √(1 - α²))`;
   and for `k ^ 2 < 1`,
   `Π(φ, k, k²) = (E(φ, k) - k² sin φ cos φ / √(1 - k² sin² φ)) / (1 - k²)`.
@@ -37,7 +37,8 @@ definitions, in `TauCeti/Analysis/SpecialFunctions/EllipticIntegral/Legendre.lea
 ## Main statements
 
 * `TauCeti.Real.legendreF_one_modulus`, `TauCeti.Real.legendreE_one_modulus` and
-  `TauCeti.Real.legendreEc_one`: the integrals at modulus `1`.
+  `TauCeti.Real.legendreEc_one`, together with `TauCeti.Real.legendreK_one`:
+  the integrals at modulus `1`.
 * `TauCeti.Real.tendsto_legendreK_nhdsLT_one`: `K(k) → +∞` as `k → 1⁻`.
 * `TauCeti.Real.legendrePi_zero_modulus`, `TauCeti.Real.legendrePic_zero_modulus` and
   `TauCeti.Real.legendrePi_modulus_sq`: the elementary reductions of the third kind.
@@ -55,6 +56,21 @@ open _root_.Real Filter intervalIntegral Set
 open scoped Topology
 
 /-! ### Modulus one -/
+
+/-- The integral `K(1)` diverges, so `legendreK 1` has the junk value `0`. -/
+@[simp] theorem legendreK_one : legendreK 1 = 0 := by
+  rw [Real.legendreK_def, Real.legendreF_def]
+  refine intervalIntegral.integral_undef (not_intervalIntegrable_of_sub_inv_isBigO_punctured
+    (c := π / 2) (Asymptotics.IsBigO.of_bound 1 ?_) (by positivity) right_mem_uIcc)
+  have hcos : ∀ᶠ θ in 𝓝[≠] (π / 2), 0 < |Real.cos θ| :=
+    ((Real.hasDerivAt_cos (π / 2)).eventually_ne (c := 0) (by simp)).mono fun _ h ↦ abs_pos.2 h
+  filter_upwards [hcos] with θ hθ
+  rw [legendreF_integrand_eq_inv_sqrt]
+  simp only [one_pow, one_mul, ← cos_sq', sqrt_sq_eq_abs,
+    norm_inv, norm_eq_abs, abs_abs]
+  refine inv_anti₀ hθ ?_
+  rw [← Real.sin_pi_div_two_sub, abs_sub_comm θ]
+  exact Real.abs_sin_le_abs
 
 /-- **The integral of the first kind at modulus one**: for `|φ| < π / 2`,
 `F(φ, 1) = ∫₀^φ sec θ dθ = artanh (sin φ)`. -/
@@ -191,8 +207,9 @@ theorem tendsto_legendreK_nhdsLT_one : Tendsto legendreK (𝓝[<] 1) atTop := by
 
 /-! ### Elementary reductions of the third kind -/
 
-/-- **The integral of the third kind at modulus zero** (DLMF 19.6.11): for `α2 < 1` and
-`|φ| < π / 2`, `Π(φ, 0, α²) = arctan (√(1 - α²) tan φ) / √(1 - α²)`. -/
+/-- **The integral of the third kind at modulus zero** (the first formula of DLMF 19.6.12,
+stated there with `R_C`): for `α2 < 1` and `|φ| < π / 2`,
+`Π(φ, 0, α²) = arctan (√(1 - α²) tan φ) / √(1 - α²)`. -/
 theorem legendrePi_zero_modulus {φ α2 : ℝ} (hα : α2 < 1) (hφ : |φ| < π / 2) :
     legendrePi φ 0 α2 = arctan (√(1 - α2) * tan φ) / √(1 - α2) := by
   set c := √(1 - α2)

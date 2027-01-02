@@ -11,6 +11,7 @@ public import Mathlib.Data.Set.Card
 public import Mathlib.InformationTheory.Hamming
 public import Mathlib.LinearAlgebra.Pi
 public import Mathlib.Topology.MetricSpace.Bounded
+public import TauCeti.Data.Fintype.Pi
 import Mathlib.Algebra.BigOperators.Fin
 import Mathlib.Algebra.Notation.Indicator
 import TauCeti.Algebra.BigOperators.Finset.Fiber.Basic
@@ -42,9 +43,10 @@ Two words that agree on a finite set `s` of coordinates are at distance at most
 
 The file also records that Hamming weight and distance on a function whose domain is a disjoint
 union split as sums over the two coordinate types, and that on `Fin (n + 1)` they split off the
-first coordinate (`TauCeti.hammingNorm_cons`, `TauCeti.hammingDist_cons`). Weight also splits
-over a retained coordinate set and its complement. These identities let constructions assembled
-from independent coordinate blocks reduce their Hamming data to the data of the blocks.
+first coordinate (`TauCeti.hammingNorm_cons`, `TauCeti.hammingDist_cons`). Weight is additive on
+concatenated words (`TauCeti.hammingNorm_append`), and also splits over a retained coordinate set
+and its complement. These identities let constructions assembled from independent coordinate blocks
+reduce their Hamming data to the data of the blocks.
 On a product of finite types, the weight is the sum of the row weights
 (`Function.hammingNorm_eq_sum_curry`). A lower bound on each nonzero row thus gives a
 lower bound on the total weight (`Function.card_filter_mul_le_hammingNorm_of_forall_curry`).
@@ -54,7 +56,9 @@ coordinate type along an equivalence, and evaluates a product with one factor fo
 and another for disagreements (`TauCeti.prod_ite_eq_pow_mul_pow_hammingDist`). Comparing a word
 to zero gives the factorization of weight monomials `X^(n - wt x) Y^(wt x)` over the coordinates.
 For set indicators, weight is cardinality and distance is the cardinality of the symmetric
-difference; the restriction `(B : Set ι).indicator x` of a word to a finite set `B` has weight at
+difference; likewise the graph of `x` has `hammingDist x y` elements outside the graph of `y`
+(`Function.card_finsetGraph_sdiff`).
+The restriction `(B : Set ι).indicator x` of a word to a finite set `B` has weight at
 most `#B`, and `Pi.single i a` has at most one nonzero coordinate, so its weight is at most `1`.
 The words of weight `1` are the words `Pi.single i a` with `a ≠ 0`
 (`TauCeti.hammingNorm_eq_one_iff_exists_eq_single`).
@@ -131,6 +135,25 @@ theorem hammingDist_indicator_one [DecidableEq ι] (s t : Finset ι) :
       NeZero.ne' (1 : A)]
 
 end Finset
+
+/-- The elements of the graph of `f` outside the graph of `g` are as many as the coordinates in
+which `f` and `g` differ. -/
+@[simp]
+theorem Function.card_finsetGraph_sdiff {ι A : Type*} [Fintype ι] [DecidableEq ι] [DecidableEq A]
+    (f g : ι → A) : (f.finsetGraph \ g.finsetGraph).card = hammingDist f g := by
+  symm
+  refine Finset.card_nbij' (fun i ↦ (i, f i)) Prod.fst ?_ ?_ ?_ ?_ <;>
+    simp +contextual [Set.MapsTo, Set.LeftInvOn, Prod.ext_iff, eq_comm]
+
+/-- The Hamming weight of the indicator of the range of an injective family of coordinates is the
+number of members of the family. -/
+@[simp]
+theorem Function.Injective.hammingNorm_indicator_range_one {κ ι A : Type*} [Fintype κ] [Fintype ι]
+    [Zero A] [One A] [NeZero (1 : A)] [DecidableEq A] {v : κ → ι} (hv : Function.Injective v) :
+    hammingNorm ((Set.range v).indicator (1 : ι → A)) = Fintype.card κ := by
+  classical
+  rw [← Set.image_univ, ← Finset.coe_univ, ← Finset.coe_image, Finset.hammingNorm_indicator_one,
+    Finset.card_image_of_injective _ hv, Finset.card_univ]
 
 namespace TauCeti
 
@@ -409,6 +432,12 @@ theorem hammingNorm_cons {n : ℕ} {X : Fin (n + 1) → Type*} [∀ i, Zero (X i
     hammingNorm (Fin.cons a x : ∀ i, X i) = hammingNorm x + if a = 0 then 0 else 1 := by
   simp only [hammingNorm, Finset.card_filter, Fin.sum_univ_succ, Fin.cons_zero, Fin.cons_succ]
   by_cases h : a = 0 <;> simp [h, add_comm]
+
+/-- The Hamming weight of a concatenation of two words is the sum of their weights. -/
+@[simp]
+theorem hammingNorm_append {A : Type*} [Zero A] [DecidableEq A] {m n : ℕ} (x : Fin m → A)
+    (y : Fin n → A) : hammingNorm (Fin.append x y) = hammingNorm x + hammingNorm y := by
+  simp [hammingNorm, Finset.card_filter, Fin.sum_univ_add]
 
 /-- Hamming weight splits over a retained coordinate set and its complement. -/
 theorem hammingNorm_eq_domRestrict_add_domRestrict_compl {A : ι → Type*} [Fintype ι]

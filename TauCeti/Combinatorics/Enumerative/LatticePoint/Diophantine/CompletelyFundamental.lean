@@ -5,7 +5,7 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import TauCeti.Algebra.Group.Submonoid.NSMulSaturation
+public import TauCeti.Algebra.Group.Submonoid.CompletelyFundamental
 public import TauCeti.Combinatorics.Enumerative.LatticePoint.Diophantine.Monoid
 public import TauCeti.Combinatorics.GraverBasis
 import Mathlib.Data.Set.Card
@@ -14,13 +14,12 @@ import TauCeti.Data.Nat.MinRatio
 /-!
 # Completely fundamental solutions of a linear homogeneous Diophantine system
 
-An element `β` of a subset `F` of an additive monoid is *completely fundamental* in `F` if it is
-nonzero and the only ways to write a positive multiple `n • β` as a sum of two elements of `F` are
-the sums `i • β + (n - i) • β`. In Stanley's theory of the monoid `E_Φ` of natural solutions of
-`Φ α = 0`, these elements are the primitive generators of the rays of the solution cone, and the
-product of the factors `1 - x^β` over them is the least denominator of the generating function of
-`E_Φ` (Stanley's denominator theorem); the finiteness proved here is what makes that product
-meaningful.
+In Stanley's theory of the monoid `E_Φ` of natural solutions of `Φ α = 0`, the completely
+fundamental elements of `E_Φ` (`TauCeti.IsCompletelyFundamental`) are the primitive generators of
+the rays of the solution cone
+(`Matrix.isCompletelyFundamental_solutionMonoid_iff_exists_primitiveGenerator_eq`), and the product
+of the factors `1 - x^β` over them is the least denominator of the generating function of `E_Φ`
+(Stanley's denominator theorem); the finiteness proved here is what makes that product meaningful.
 
 This file characterizes the completely fundamental elements of `E_Φ` without reference to the
 cone. They are the nonzero solutions of minimal support among the nonzero solutions that are not a
@@ -32,22 +31,16 @@ smaller support.
 Hence every solution has a positive multiple that is a sum of completely fundamental solutions:
 they generate `E_Φ` up to saturation.
 
-## Main definitions
-
-* `TauCeti.IsCompletelyFundamental F β`: `β` is completely fundamental in `F`.
-
 ## Main statements
 
-* `TauCeti.isCompletelyFundamental_image_iff`: injective additive homomorphisms preserve and
-  reflect completely fundamental elements.
-* `TauCeti.isCompletelyFundamental_addEquiv_apply_iff`: so do additive equivalences between
-  submonoids, such as `Matrix.slackEquiv`.
 * `Matrix.isCompletelyFundamental_solutionMonoid_iff`: the completely fundamental elements of
   `E_Φ` are its nonzero elements of minimal support that are not a proper multiple of a solution.
 * `Matrix.isCompletelyFundamental_solutionMonoid_iff_natCast_mem_circuits`: they are the circuits
   of `Φ` with nonnegative entries.
 * `Matrix.exists_eq_nsmul_of_isCompletelyFundamental`: a solution supported in the support of a
   completely fundamental solution `β` is a multiple of `β`.
+* `Matrix.eq_of_isCompletelyFundamental_of_support_subset`: distinct completely fundamental
+  solutions have incomparable supports.
 * `Matrix.finite_setOf_isCompletelyFundamental_solutionMonoid`: there are finitely many of them.
 * `Matrix.exists_isCompletelyFundamental_support_subset`: every nonzero solution has support
   containing that of a completely fundamental one.
@@ -57,82 +50,14 @@ they generate `E_Φ` up to saturation.
 ## References
 
 * R. P. Stanley, *Enumerative Combinatorics*, Volume 1, 2nd ed., Cambridge University Press, 2012,
-  §4.5, the definition before Proposition 4.5.10 and the equivalence of its items (i) and (ii).
+  §4.5, the equivalence of the items (i) and (iv) of Proposition 4.5.10.
 * R. P. Stanley, *Linear homogeneous Diophantine equations and magic labelings of graphs*, Duke
   Math. J. 40 (1973), 607–632.
 -/
 
 public section
 
-open Function
-
-namespace TauCeti
-
-/-- An element `β` of a subset `F` of an additive monoid is *completely fundamental* in `F` if it
-is nonzero and whenever a positive multiple `n • β` is a sum `a + a'` of two elements of `F`, the
-summands are the multiples `a = i • β` and `a' = (n - i) • β` for some `i ≤ n`. -/
-structure IsCompletelyFundamental {M : Type*} [AddMonoid M] (F : Set M) (β : M) : Prop where
-  mem : β ∈ F
-  ne_zero : β ≠ 0
-  exists_eq_nsmul ⦃n : ℕ⦄ (hn : 0 < n) ⦃a a' : M⦄ (ha : a ∈ F) (ha' : a' ∈ F)
-    (h : n • β = a + a') : ∃ i ≤ n, a = i • β ∧ a' = (n - i) • β
-
-/-- In a torsion-free additive monoid, a completely fundamental element of a submonoid is not a
-proper multiple of an element of the submonoid. -/
-theorem IsCompletelyFundamental.eq_one_of_eq_nsmul {M : Type*} [AddMonoid M]
-    [IsAddTorsionFree M] {S : AddSubmonoid M} {β β' : M} {m : ℕ}
-    (hβ : IsCompletelyFundamental (S : Set M) β) (hβ' : β' ∈ S) (h : β = m • β') : m = 1 := by
-  have hm : m ≠ 0 := by rintro rfl; exact hβ.ne_zero (by simp [h])
-  -- Split `β = m • β'` as `β' + (m - 1) • β'`: then `β'` is `0` or `β`.
-  obtain ⟨i, hi1, hi, hi'⟩ := hβ.exists_eq_nsmul one_pos hβ' (S.nsmul_mem hβ' (m - 1)) (by
-    rw [one_nsmul, h, ← succ_nsmul', Nat.sub_add_cancel (Nat.one_le_iff_ne_zero.2 hm)])
-  obtain rfl | rfl := Nat.le_one_iff_eq_zero_or_eq_one.1 hi1
-  · exact absurd (by rw [h, hi, zero_nsmul, nsmul_zero]) hβ.ne_zero
-  · rw [one_nsmul] at hi
-    rw [hi, Nat.sub_self, zero_nsmul, nsmul_eq_zero_iff_left hβ.ne_zero] at hi'
-    omega
-
-section Map
-
-variable {M N : Type*} [AddMonoid M] [AddMonoid N]
-
-/-- An injective additive homomorphism preserves and reflects completely fundamental elements. -/
-theorem isCompletelyFundamental_image_iff {G : Type*} [FunLike G M N] [AddMonoidHomClass G M N]
-    {f : G} (hf : Injective f) {F : Set M} {β : M} :
-    IsCompletelyFundamental (f '' F) (f β) ↔ IsCompletelyFundamental F β := by
-  refine ⟨fun h => ⟨hf.mem_set_image.1 h.mem, fun h0 => h.ne_zero (by rw [h0, map_zero]),
-    fun n hn a a' ha ha' hsum => ?_⟩, fun h => ⟨Set.mem_image_of_mem f h.mem,
-    (map_ne_zero_iff f hf).2 h.ne_zero, ?_⟩⟩
-  · obtain ⟨i, hi, h₁, h₂⟩ := h.exists_eq_nsmul hn (Set.mem_image_of_mem f ha)
-      (Set.mem_image_of_mem f ha') (by rw [← map_nsmul, hsum, map_add])
-    exact ⟨i, hi, hf (by rw [h₁, map_nsmul]), hf (by rw [h₂, map_nsmul])⟩
-  · rintro n hn _ _ ⟨a, ha, rfl⟩ ⟨a', ha', rfl⟩ hsum
-    obtain ⟨i, hi, rfl, rfl⟩ := h.exists_eq_nsmul hn ha ha'
-      (hf (by rw [map_nsmul, hsum, map_add]))
-    exact ⟨i, hi, map_nsmul f i β, map_nsmul f (n - i) β⟩
-
-/-- An additive equivalence between two submonoids, such as `Matrix.slackEquiv`, preserves and
-reflects their completely fundamental elements. -/
-@[simp]
-theorem isCompletelyFundamental_addEquiv_apply_iff {S : AddSubmonoid M} {T : AddSubmonoid N}
-    (e : S ≃+ T) {x : S} :
-    IsCompletelyFundamental (T : Set N) (e x : N) ↔
-      IsCompletelyFundamental (S : Set M) (x : M) := by
-  -- Both sides say that the element is completely fundamental in the whole submonoid.
-  have hS := isCompletelyFundamental_image_iff (f := S.subtype) S.subtype_injective
-    (F := Set.univ) (β := x)
-  have hT := isCompletelyFundamental_image_iff (f := T.subtype) T.subtype_injective
-    (F := Set.univ) (β := e x)
-  have he := isCompletelyFundamental_image_iff (f := e) e.injective (F := Set.univ) (β := x)
-  simp only [Set.image_univ, AddSubmonoid.coe_subtype, Subtype.range_coe_subtype,
-    SetLike.setOfPred_mem_eq, EquivLike.range_eq_univ] at hS hT he
-  rw [hT, he, hS]
-
-end Map
-
-end TauCeti
-
-open TauCeti
+open Function TauCeti
 
 namespace Matrix
 
@@ -244,7 +169,7 @@ private theorem natCast_mem_circuits_of_minimal {β : ι → ℕ} (hβ : β ∈ 
   obtain ⟨i, hi⟩ := exists_eq_nsmul_of_natCast_mem_circuits hγ hβ (hmin γ hγE hγ0 hγβ).ge
   rwa [hi, hprim i γ hγE hi, one_nsmul]
 
-/-- **Completely fundamental solutions** (EC1 Proposition 4.5.10, (i) ⇔ (ii)): a vector is
+/-- **Completely fundamental solutions** (EC1 Proposition 4.5.10, (i) ⇔ (iv)): a vector is
 completely fundamental in the solution monoid if and only if it is a nonzero solution of minimal
 support among the nonzero solutions that is not a multiple `m • β'` of a solution `β'` with
 `m ≠ 1`. -/
@@ -274,6 +199,15 @@ theorem exists_eq_nsmul_of_isCompletelyFundamental {β a : ι → ℕ}
     (ha : a ∈ Φ.solutionMonoid) (hsupp : support a ⊆ support β) : ∃ i : ℕ, a = i • β :=
   exists_eq_nsmul_of_natCast_mem_circuits
     (isCompletelyFundamental_solutionMonoid_iff_natCast_mem_circuits.1 hβ) ha hsupp
+
+/-- Distinct completely fundamental solutions have incomparable supports. In particular, a
+completely fundamental solution is determined by its support. -/
+theorem eq_of_isCompletelyFundamental_of_support_subset {β γ : ι → ℕ}
+    (hβ : IsCompletelyFundamental (Φ.solutionMonoid : Set (ι → ℕ)) β)
+    (hγ : IsCompletelyFundamental (Φ.solutionMonoid : Set (ι → ℕ)) γ)
+    (hsupp : support γ ⊆ support β) : γ = β := by
+  obtain ⟨n, hn⟩ := exists_eq_nsmul_of_isCompletelyFundamental hβ hγ.mem hsupp
+  rwa [hγ.eq_one_of_eq_nsmul hβ.mem hn, one_nsmul] at hn
 
 /-- A solution monoid has only finitely many completely fundamental elements. -/
 theorem finite_setOf_isCompletelyFundamental_solutionMonoid (Φ : Matrix κ ι ℤ) :

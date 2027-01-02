@@ -89,14 +89,17 @@ private theorem poisson_laplace_simple [IsFiniteMeasure Λ]
     ← Finset.sum_coe_sort f.range (fun t => (1 - (ENNReal.expNeg t : ℝ≥0∞)) * Λ (f ⁻¹' {t}))]
   exact Finset.sum_congr rfl fun _ _ => mul_comm _ _
 
-private theorem poisson_laplace_monotone [IsProbabilityMeasure P]
-    (hN : Measurable N) {f : ℕ → X → ℝ≥0∞} (hf : ∀ n, Measurable (f n))
+/-- The Poisson Laplace formula passes from an increasing sequence of measurable tests
+to their pointwise supremum. -/
+theorem laplaceFunctional_iSup_eq_expNeg_of_monotone
+    {f : ℕ → X → ℝ≥0∞} (hf : ∀ n, Measurable (f n))
     (hmono : Monotone f)
     (hformula : ∀ n, P.laplaceFunctional N (f n) =
       (ENNReal.expNeg (∫⁻ x, 1 - (ENNReal.expNeg (f n x) : ℝ≥0∞) ∂Λ) : ℝ≥0∞)) :
     P.laplaceFunctional N (fun x => ⨆ n, f n x) =
       (ENNReal.expNeg (∫⁻ x, 1 - (ENNReal.expNeg (⨆ n, f n x) : ℝ≥0∞) ∂Λ) : ℝ≥0∞) := by
-  have hl := Measure.tendsto_laplaceFunctional_iSup (P := P) hN hf hmono
+  have hl := Measure.tendsto_laplaceFunctional_iSup (P := P) (N := N) hf hmono
+    (by rw [hformula]; exact ENNReal.coe_ne_top)
   simp_rw [hformula] at hl
   apply tendsto_nhds_unique hl
   apply ENNReal.continuous_coe.continuousAt.tendsto.comp
@@ -115,9 +118,8 @@ private theorem poisson_laplace_finite [IsFiniteMeasure Λ]
     (h : IsPoissonRandomMeasure P N Λ) {f : X → ℝ≥0∞} (hf : Measurable f) :
     P.laplaceFunctional N f =
       (ENNReal.expNeg (∫⁻ x, 1 - (ENNReal.expNeg (f x) : ℝ≥0∞) ∂Λ) : ℝ≥0∞) := by
-  let := h.isProbabilityMeasure
   simpa only [SimpleFunc.iSup_eapprox_apply hf] using
-    poisson_laplace_monotone h.measurable (fun n => (SimpleFunc.eapprox f n).measurable)
+    laplaceFunctional_iSup_eq_expNeg_of_monotone (fun n => (SimpleFunc.eapprox f n).measurable)
       (SimpleFunc.monotone_eapprox f) (fun n => poisson_laplace_simple h (SimpleFunc.eapprox f n))
 
 private theorem poisson_laplace_infinite_level
@@ -152,7 +154,6 @@ theorem IsPoissonRandomMeasure.laplaceFunctional_eq_expNeg
     P.laplaceFunctional N f =
       (ENNReal.expNeg (∫⁻ x, 1 - (ENNReal.expNeg (f x) : ℝ≥0∞) ∂Λ) : ℝ≥0∞) := by
   classical
-  let := h.isProbabilityMeasure
   let A (n : ℕ) := {x | (n + 1 : ℝ≥0∞)⁻¹ ≤ f x}
   have hA (n : ℕ) : MeasurableSet (A n) := measurableSet_le measurable_const hf
   by_cases hfin : ∀ n, Λ (A n) < ∞
@@ -163,7 +164,7 @@ theorem IsPoissonRandomMeasure.laplaceFunctional_eq_expNeg
   let g (n : ℕ) := (A n).indicator f
   have hg (n : ℕ) : Measurable (g n) := hf.indicator (hA n)
   rw [← ENNReal.iSup_indicator_inv_natCast_add_one_le f]
-  apply poisson_laplace_monotone h.measurable hg
+  apply laplaceFunctional_iSup_eq_expNeg_of_monotone hg
     (ENNReal.monotone_indicator_inv_natCast_add_one_le f)
   intro n
   let : IsFiniteMeasure (Λ.restrict (A n)) := isFiniteMeasure_restrict.mpr (hfin n).ne
@@ -188,21 +189,27 @@ theorem IsPoissonRandomMeasure.measure_apply_eq_zero_eq_expNeg
   funext x
   by_cases hx : x ∈ A <;> simp [hx]
 
+/-- **Occupation probabilities of a Poisson random measure**: a measurable set `A` receives a point
+with probability `1 - exp (-Λ A)`, which is `1` when `A` has infinite intensity. -/
+theorem IsPoissonRandomMeasure.measure_apply_ne_zero_eq_one_sub_expNeg
+    (h : IsPoissonRandomMeasure P N Λ) {A : Set X} (hA : MeasurableSet A) :
+    P {ω | N ω A ≠ 0} = 1 - ENNReal.expNeg (Λ A) := by
+  have := h.isProbabilityMeasure
+  rw [← h.measure_apply_eq_zero_eq_expNeg hA]
+  exact prob_compl_eq_one_sub
+    (((Measure.measurable_coe hA).comp h.measurable) (measurableSet_singleton 0))
+
 /-- A Poisson random measure charges a set `A` with probability at most `Λ A`. The set need not be
 measurable. -/
 theorem IsPoissonRandomMeasure.measure_apply_ne_zero_le
     (h : IsPoissonRandomMeasure P N Λ) (A : Set X) : P {ω | N ω A ≠ 0} ≤ Λ A := by
-  have := h.isProbabilityMeasure
   let B := toMeasurable Λ A
-  have hB : MeasurableSet B := measurableSet_toMeasurable Λ A
-  have hm : MeasurableSet {ω | N ω B = 0} :=
-    (Measure.measurable_coe hB).comp h.measurable (measurableSet_singleton 0)
   calc P {ω | N ω A ≠ 0}
       ≤ P {ω | N ω B ≠ 0} :=
         measure_mono fun _ hω h0 ↦ hω (measure_mono_null (subset_toMeasurable Λ A) h0)
-    _ = 1 - P {ω | N ω B = 0} := prob_compl_eq_one_sub hm
-    _ = 1 - ENNReal.expNeg (Λ B) := by rw [h.measure_apply_eq_zero_eq_expNeg hB]
-    _ ≤ Λ B := (ENNReal.one_sub_expNeg_le_min _).trans (min_le_left _ _)
+    _ = 1 - ENNReal.expNeg (Λ B) :=
+        h.measure_apply_ne_zero_eq_one_sub_expNeg (measurableSet_toMeasurable Λ A)
+    _ ≤ Λ B := ENNReal.one_sub_expNeg_le _
     _ = Λ A := measure_toMeasurable A
 
 /-- A measurable set `A` of finite intensity receives no point of a Poisson random measure with

@@ -74,7 +74,7 @@ finite type statement also holds.
 ## References
 
 * S. Bosch, W. Lütkebohmert, M. Raynaud, *Néron Models*, §7.6.
-* B. Conrad, *Weil and Grothendieck approaches to adelic points*, Exercise 2.4.
+* B. Conrad, *Weil and Grothendieck approaches to adelic points*, Example 2.4.
 * F. Bruhat, J. Tits, *Groupes réductifs sur un corps local II*, Publ. Math. IHÉS 60 (1984), §1.5.
 * [The Stacks Project, Section 05Y8](https://stacks.math.columbia.edu/tag/05Y8) (restriction of
   scalars), and [Lemma 05YC](https://stacks.math.columbia.edu/tag/05YC) (base change).
@@ -130,7 +130,7 @@ private lemma Coords.sum_tmul_coord (K : Coords A B) (z : B ⊗[A] T) :
     ∑ j, K.b j ⊗ₜ K.coord T j z = z := by
   simp_rw [K.coord_eq_tensorComponent]
   apply (TensorProduct.comm A B T).injective
-  simpa using LinearMap.sum_tensorComponent_tmul K.b K.φ K.sum_smul
+  simpa using LinearMap.sum_tensorComponent_tmul Finset.univ K.b K.φ K.sum_smul
     (TensorProduct.comm A B T z)
 
 -- The family `i ↦ ∑ j, b j ⊗ X (i, j)` in `B ⊗[A] A[X]`, where `A[X]` is the polynomial ring in
@@ -663,8 +663,8 @@ coordinate functional of `b`. -/
 theorem sum_tmul_universalCoefficient {ι : Type*} [Fintype ι] (b : Module.Basis ι A B) (c : C) :
     ∑ i, b i ⊗ₜ[A] universalCoefficient (b.coord i) c = universalPoint A B C c := by
   -- contracting the second factor of the commuted point against the dual basis recovers it
-  have h := LinearMap.sum_tensorComponent_tmul (M := TauCeti.Algebra.WeilRestriction A B C) b
-    b.coord (fun x ↦ by simp) (TensorProduct.comm A B _ (universalPoint A B C c))
+  have h := LinearMap.sum_tensorComponent_tmul (M := TauCeti.Algebra.WeilRestriction A B C)
+    Finset.univ b b.coord (fun x ↦ by simp) (TensorProduct.comm A B _ (universalPoint A B C c))
   apply_fun TensorProduct.comm A _ B at h
   simpa [universalCoefficient_def] using h
 

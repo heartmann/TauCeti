@@ -52,6 +52,14 @@ values at most `M` at the nodes has absolute value at most `(d + 1) M η⁻¹ ^ 
 
 * `TauCeti.lebesgueFunction`: the Lebesgue function `x ↦ ∑ᵢ |ℓᵢ(x)|` of the nodes.
 * `TauCeti.lebesgueFunction_le_of_abs_sub_le` compares values by distances to the nodes.
+* `TauCeti.lebesgueFunction_mul_add`: invariance under nonconstant affine maps of the nodes and the
+  point.
+* `TauCeti.lebesgueFunction_zero`: the explicit value `∑ᵢ ∏_{j ≠ i} |vⱼ| / |vⱼ - vᵢ|` at `0`.
+* `TauCeti.norm_eval_sq_le_lebesgueFunction_mul_sum`: `|p(x)|² ≤ λ(x) ∑ᵢ |ℓᵢ(x)| |p(vᵢ)|²` for
+  distinct nodes and polynomials `p` of degree less than the number of nodes.
+* `TauCeti.exists_degree_lt_eval_eq_one_abs_eval_le_inv`: for a nonempty set of distinct nodes,
+  some polynomial `p` of degree less than the number of nodes has `p(x) = 1` and
+  `|p(vᵢ)| ≤ 1 / λ(x)` at every node.
 * `TauCeti.lebesgueConstant`: its supremum `Λ` over `[a, b]`.
 * `TauCeti.one_le_lebesgueFunction`, `TauCeti.one_le_lebesgueConstant`: for distinct nodes the
   Lebesgue function is at least `1`, with equality at the nodes
@@ -59,6 +67,8 @@ values at most `M` at the nodes has absolute value at most `(d + 1) M η⁻¹ ^ 
 * `TauCeti.norm_interpolate_toContinuousMapOn_le`: `‖I g‖ ≤ Λ ‖g‖` for interpolation `I` at nodes
   of `[a, b]`.
 * `TauCeti.norm_sub_interpolate_le`: Lebesgue's inequality `‖f - p‖ ≤ (1 + Λ) Eₙ(f)`.
+* `TauCeti.norm_sub_C_le_two_mul_bestApproxError_zero`: its case of one node `c`,
+  `‖f - f c‖ ≤ 2 E₀(f)`.
 * `TauCeti.norm_interpolate_le_and_exists_eq`: `Λ` is the norm of the interpolation operator on
   `C(Set.Icc a b, ℝ)`.
 * `TauCeti.abs_eval_le_lebesgueConstant_mul_sum_abs_eval`: a polynomial of degree less than the
@@ -150,6 +160,41 @@ theorem abs_eval_interpolate_le {r : ι → ℝ} {C : ℝ} (hr : ∀ i ∈ s, |r
   rw [eval_mul, eval_C, abs_mul, mul_comm]
   exact mul_le_mul_of_nonneg_left (hr i hi) (abs_nonneg _)
 
+/-- The Lebesgue function is invariant under a nonconstant affine map of the nodes and the point. -/
+theorem lebesgueFunction_mul_add {c : ℝ} (hc : c ≠ 0) (d : ℝ) (s : Finset ι) (v : ι → ℝ) (x : ℝ) :
+    lebesgueFunction s (fun i ↦ c * v i + d) (c * x + d) = lebesgueFunction s v x := by
+  simp only [lebesgueFunction_def, Lagrange.eval_basis, add_sub_add_right_eq_sub, ← mul_sub,
+    mul_div_mul_left _ _ hc]
+
+/-- The Lebesgue function at the origin is `∑ᵢ ∏_{j ≠ i} |vⱼ| / |vⱼ - vᵢ|`. -/
+theorem lebesgueFunction_zero (s : Finset ι) (v : ι → ℝ) :
+    lebesgueFunction s v 0 = ∑ i ∈ s, ∏ j ∈ s.erase i, |v j| / |v j - v i| := by
+  simp only [lebesgueFunction_def, Lagrange.eval_basis, Finset.abs_prod, abs_div, zero_sub,
+    abs_neg, abs_sub_comm (v _) (v _)]
+
+/-- **The mean-square bound for values of polynomials.** Let `p` be a real or complex polynomial of
+degree less than the number of the distinct real nodes `v i`, `i ∈ s`. Then
+`|p(x)|² ≤ λ(x) ∑ᵢ |ℓᵢ(x)| |p(vᵢ)|²` at every real `x`, where `ℓᵢ` are the Lagrange basis
+polynomials and `λ = ∑ᵢ |ℓᵢ|` is the Lebesgue function. -/
+theorem norm_eval_sq_le_lebesgueFunction_mul_sum {𝕜 : Type*} [RCLike 𝕜] (hv : InjOn v s) {p : 𝕜[X]}
+    (hp : p.degree < s.card) (x : ℝ) :
+    ‖p.eval (x : 𝕜)‖ ^ 2 ≤ lebesgueFunction s v x *
+      ∑ i ∈ s, |(Lagrange.basis s v i).eval x| * ‖p.eval (v i : 𝕜)‖ ^ 2 := by
+  have hv' : InjOn (fun i ↦ (v i : 𝕜)) s := fun i hi j hj h ↦ hv hi hj (RCLike.ofReal_injective h)
+  have hle : ‖p.eval (x : 𝕜)‖ ≤ ∑ i ∈ s, |(Lagrange.basis s v i).eval x| * ‖p.eval (v i : 𝕜)‖ := by
+    have hsum := Lagrange.sum_aeval_basis_mul_algebraMap_eval hv' hp (x : 𝕜)
+    simp only [coe_aeval_eq_eval, Algebra.algebraMap_self_apply] at hsum
+    rw [← hsum]
+    refine (norm_sum_le _ _).trans_eq (Finset.sum_congr rfl fun i _ ↦ ?_)
+    have h := Lagrange.eval_map_basis (algebraMap ℝ 𝕜) s v i x
+    simp only [RCLike.algebraMap_eq_ofReal] at h
+    rw [h, norm_mul, RCLike.norm_ofReal]
+  calc ‖p.eval (x : 𝕜)‖ ^ 2
+      ≤ (∑ i ∈ s, |(Lagrange.basis s v i).eval x| * ‖p.eval (v i : 𝕜)‖) ^ 2 :=
+        pow_le_pow_left₀ (norm_nonneg _) hle 2
+    _ ≤ _ := Finset.sum_sq_le_sum_mul_sum_of_sq_le_mul s (fun _ _ ↦ abs_nonneg _)
+        (fun _ _ ↦ by positivity) fun _ _ ↦ (by ring : _ = _).le
+
 /-! ### The Lebesgue constant -/
 
 /-- The Lebesgue constant `Λ` of the nodes `v i`, `i ∈ s`, on `[a, b]`: the supremum of the
@@ -234,62 +279,68 @@ theorem abs_eval_le_lebesgueConstant_mul_sum_abs_eval (hv : InjOn v s) (hab : a 
 
 /-! ### Lebesgue's inequality -/
 
-/-- Interpolation at nodes of `[a, b]` has norm at most the Lebesgue constant as an operator on
-`C(Set.Icc a b, ℝ)`: the interpolating polynomial `I g` of `g` satisfies `‖I g‖ ≤ Λ ‖g‖`. -/
-theorem norm_interpolate_toContinuousMapOn_le {v : ι → Icc a b} (g : C(Icc a b, ℝ)) :
-    ‖(Lagrange.interpolate s (fun i ↦ (v i : ℝ)) (fun i ↦ g (v i))).toContinuousMapOn
-        (Icc a b)‖ ≤ lebesgueConstant a b s (fun i ↦ (v i : ℝ)) * ‖g‖ := by
+/-- Interpolation at nodes `v i`, `i ∈ s`, of `[a, b]` has norm at most the Lebesgue constant as an
+operator on `C(Set.Icc a b, ℝ)`: the interpolating polynomial `I g` of `g` satisfies
+`‖I g‖ ≤ Λ ‖g‖`. Labels outside `s` may name points outside `[a, b]`. -/
+theorem norm_interpolate_toContinuousMapOn_le (hmem : ∀ i ∈ s, v i ∈ Icc a b) (g : C(Icc a b, ℝ))
+    {r : ι → ℝ} (hr : ∀ i (hi : i ∈ s), r i = g ⟨v i, hmem i hi⟩) :
+    ‖(Lagrange.interpolate s v r).toContinuousMapOn (Icc a b)‖ ≤
+      lebesgueConstant a b s v * ‖g‖ := by
   refine (ContinuousMap.norm_le _ (mul_nonneg lebesgueConstant_nonneg (norm_nonneg g))).mpr
     fun x ↦ ?_
   rw [toContinuousMapOn_apply, Real.norm_eq_abs]
-  refine (abs_eval_interpolate_le (fun i _ ↦ ?_) x).trans
+  refine (abs_eval_interpolate_le (fun i hi ↦ ?_) x).trans
     (mul_le_mul_of_nonneg_right (lebesgueFunction_le_lebesgueConstant x.property) (norm_nonneg g))
-  simpa [Real.norm_eq_abs] using g.norm_coe_le_norm (v i)
+  rw [hr i hi]
+  exact g.norm_coe_le_norm _
 
-/-- Interpolation at the distinct nodes `v i`, `i ∈ s`, of `[a, b]` is within the factor `1 + Λ`
-of the distance from `f` to any polynomial `q` of degree less than `#s`. -/
-theorem norm_sub_interpolate_le_mul_norm_sub {v : ι → Icc a b}
-    (hv : InjOn (fun i ↦ (v i : ℝ)) s) (f : C(Icc a b, ℝ)) {q : ℝ[X]} (hq : q.degree < s.card) :
-    ‖f - (Lagrange.interpolate s (fun i ↦ (v i : ℝ)) (fun i ↦ f (v i))).toContinuousMapOn
-        (Icc a b)‖ ≤
-      (1 + lebesgueConstant a b s (fun i ↦ (v i : ℝ))) *
-        ‖f - q.toContinuousMapOn (Icc a b)‖ := by
-  set g := f - q.toContinuousMapOn (Icc a b)
-  -- Interpolation reproduces `q`, so `I f = I g + q` and `f - I f = g - I g`.
-  have hI : Lagrange.interpolate s (fun i ↦ (v i : ℝ)) (fun i ↦ f (v i)) =
-      Lagrange.interpolate s (fun i ↦ (v i : ℝ)) (fun i ↦ g (v i)) + q := by
-    have hg : (fun i ↦ g (v i)) = (fun i ↦ f (v i)) - fun i ↦ q.eval (v i : ℝ) := by
-      ext i
-      simp [g]
-    rw [hg, map_sub, ← Lagrange.eq_interpolate hv hq, sub_add_cancel]
-  have hsub : f - (Lagrange.interpolate s (fun i ↦ (v i : ℝ)) (fun i ↦ f (v i))).toContinuousMapOn
-      (Icc a b) =
-      g - (Lagrange.interpolate s (fun i ↦ (v i : ℝ)) (fun i ↦ g (v i))).toContinuousMapOn
-        (Icc a b) := by
+/-- Interpolation of `f` at the distinct nodes `v i`, `i ∈ s`, of `[a, b]` is within the factor
+`1 + Λ` of the distance from `f` to any polynomial `q` of degree less than `#s`. Labels outside `s`
+may name points outside `[a, b]`. -/
+theorem norm_sub_interpolate_le_mul_norm_sub (hv : InjOn v s) (hmem : ∀ i ∈ s, v i ∈ Icc a b)
+    (f : C(Icc a b, ℝ)) {r : ι → ℝ} (hr : ∀ i (hi : i ∈ s), r i = f ⟨v i, hmem i hi⟩) {q : ℝ[X]}
+    (hq : q.degree < s.card) :
+    ‖f - (Lagrange.interpolate s v r).toContinuousMapOn (Icc a b)‖ ≤
+      (1 + lebesgueConstant a b s v) * ‖f - q.toContinuousMapOn (Icc a b)‖ := by
+  set g := f - q.toContinuousMapOn (Icc a b) with hg
+  -- Interpolation reproduces `q`, so the interpolant of `f` is that of `g` plus `q`.
+  have hI : Lagrange.interpolate s v r =
+      Lagrange.interpolate s v (r - fun i ↦ q.eval (v i)) + q := by
+    rw [map_sub, ← Lagrange.eq_interpolate hv hq, sub_add_cancel]
+  have hsub : f - (Lagrange.interpolate s v r).toContinuousMapOn (Icc a b) =
+      g - (Lagrange.interpolate s v (r - fun i ↦ q.eval (v i))).toContinuousMapOn (Icc a b) := by
     ext x
     rw [hI]
-    simp only [g, sub_apply, toContinuousMapOn_apply, toContinuousMap_apply,
-      eval_add]
+    simp only [hg, sub_apply, toContinuousMapOn_apply, toContinuousMap_apply, eval_add]
     ring
-  have hIg := norm_interpolate_toContinuousMapOn_le (s := s) (v := v) g
-  rw [hsub]
-  linarith [norm_sub_le g
-    ((Lagrange.interpolate s (fun i ↦ (v i : ℝ)) (fun i ↦ g (v i))).toContinuousMapOn (Icc a b))]
+  have hIg := norm_interpolate_toContinuousMapOn_le hmem g (r := r - fun i ↦ q.eval (v i))
+    fun i hi ↦ by simp [hg, hr i hi]
+  rw [hsub, add_mul, one_mul]
+  exact (norm_sub_le _ _).trans (add_le_add_right hIg _)
 
 /-- **Lebesgue's inequality.** If `p` is the interpolating polynomial of `f ∈ C(Set.Icc a b, ℝ)`
 at distinct nodes `v i`, `i ∈ s`, of `[a, b]`, and there are more than `n` nodes, then
 `‖f - p‖ ≤ (1 + Λ) Eₙ(f)`, where `Λ` is the Lebesgue constant of the nodes on `[a, b]` and `Eₙ(f)`
 is the error of best uniform approximation by polynomials of degree at most `n`. With exactly
-`n + 1` nodes, `p` has degree at most `n`. -/
-theorem norm_sub_interpolate_le {n : ℕ} (hn : n < s.card) {v : ι → Icc a b}
-    (hv : InjOn (fun i ↦ (v i : ℝ)) s) (f : C(Icc a b, ℝ)) :
-    ‖f - (Lagrange.interpolate s (fun i ↦ (v i : ℝ)) (fun i ↦ f (v i))).toContinuousMapOn
-        (Icc a b)‖ ≤
-      (1 + lebesgueConstant a b s (fun i ↦ (v i : ℝ))) * bestApproxError a b n f := by
+`n + 1` nodes, `p` has degree at most `n`. Labels outside `s` may name points outside `[a, b]`. -/
+theorem norm_sub_interpolate_le {n : ℕ} (hn : n < s.card) (hv : InjOn v s)
+    (hmem : ∀ i ∈ s, v i ∈ Icc a b) (f : C(Icc a b, ℝ)) {r : ι → ℝ}
+    (hr : ∀ i (hi : i ∈ s), r i = f ⟨v i, hmem i hi⟩) :
+    ‖f - (Lagrange.interpolate s v r).toContinuousMapOn (Icc a b)‖ ≤
+      (1 + lebesgueConstant a b s v) * bestApproxError a b n f := by
   obtain ⟨q, hq, hqE⟩ := exists_norm_sub_eq_bestApproxError (n := n) f
   rw [← hqE]
-  exact norm_sub_interpolate_le_mul_norm_sub hv f
+  exact norm_sub_interpolate_le_mul_norm_sub hv hmem f hr
     (degree_le_natDegree.trans_lt (by exact_mod_cast hq.trans_lt hn))
+
+/-- Lebesgue's inequality for the single node `c`: on `[a, b]` a continuous function differs from
+its value at `c` by at most twice the error of the best constant. -/
+theorem norm_sub_C_le_two_mul_bestApproxError_zero (c : Icc a b) (f : C(Icc a b, ℝ)) :
+    ‖f - (C (f c)).toContinuousMapOn (Icc a b)‖ ≤ 2 * bestApproxError a b 0 f := by
+  have h := norm_sub_interpolate_le (n := 0) (s := {()}) (v := fun _ ↦ (c : ℝ)) (r := fun _ ↦ f c)
+    (by simp) (by simp) (fun _ _ ↦ c.property) f fun _ _ ↦ rfl
+  rwa [Lagrange.interpolate_singleton,
+    lebesgueConstant_singleton _ _ (c.property.1.trans c.property.2), one_add_one_eq_two] at h
 
 /-! ### The Lebesgue constant is the norm of interpolation -/
 
@@ -316,6 +367,22 @@ private theorem signAt_mul_eval_basis (s : Finset ι) (v : ι → ℝ) (x : ℝ)
       simp [Lagrange.basis_eq_zero_iff.2 ⟨j, hj, hji', hji⟩]
   · push Not at h
     rw [one_mul, abs_of_nonneg (h i hi rfl)]
+
+/-- For a nonempty set of distinct nodes, some polynomial of degree less than the number of nodes
+has value `1` at `x` and absolute value at most `1 / λ(x)` at the nodes, where `λ` is the Lebesgue
+function. No smaller bound at the nodes is possible, by `TauCeti.abs_eval_interpolate_le`. -/
+theorem exists_degree_lt_eval_eq_one_abs_eval_le_inv (hv : InjOn v s) (hs : s.Nonempty) (x : ℝ) :
+    ∃ p : ℝ[X], p.degree < s.card ∧ p.eval x = 1 ∧
+      ∀ i ∈ s, |p.eval (v i)| ≤ (lebesgueFunction s v x)⁻¹ := by
+  have hpos : 0 < lebesgueFunction s v x := one_pos.trans_le (one_le_lebesgueFunction hv hs x)
+  refine ⟨Lagrange.interpolate s v fun i ↦ (lebesgueFunction s v x)⁻¹ * signAt s v x (v i),
+    Lagrange.degree_interpolate_lt _ hv, ?_, fun i hi ↦ ?_⟩
+  · rw [Lagrange.interpolate_apply, eval_finsetSum]
+    simp only [eval_mul, eval_C, mul_assoc]
+    rw [← Finset.mul_sum, Finset.sum_congr rfl fun i hi ↦ signAt_mul_eval_basis s v x hi,
+      ← lebesgueFunction_def, inv_mul_cancel₀ hpos.ne']
+  · rw [Lagrange.eval_interpolate_at_node _ hv hi, abs_mul, abs_signAt, mul_one,
+      abs_of_pos (inv_pos.2 hpos)]
 
 /-- A continuous function on `[a, b]` with values in `[-1, 1]` taking the sign data at the node
 points: the interpolant of the signs at the distinct node points, clamped to `[-1, 1]`. -/
@@ -351,7 +418,8 @@ theorem norm_interpolate_le_and_exists_eq (s : Finset ι) (v : ι → Icc a b) :
     ∃ f : C(Icc a b, ℝ), ‖f‖ ≤ 1 ∧
       ‖(Lagrange.interpolate s (fun i ↦ (v i : ℝ)) (fun i ↦ f (v i))).toContinuousMapOn
           (Icc a b)‖ = lebesgueConstant a b s (fun i ↦ (v i : ℝ)) := by
-  refine ⟨fun f ↦ norm_interpolate_toContinuousMapOn_le f, ?_⟩
+  refine ⟨fun f ↦ norm_interpolate_toContinuousMapOn_le (fun i _ ↦ (v i).property) f
+    fun _ _ ↦ rfl, ?_⟩
   rcases s.eq_empty_or_nonempty with rfl | ⟨i₀, -⟩
   · exact ⟨0, by simp, by rw [lebesgueConstant_empty, norm_eq_zero]; ext; simp⟩
   -- A node lies in `[a, b]`, so the Lebesgue function attains `Λ` at some `x ∈ [a, b]`.
@@ -359,7 +427,7 @@ theorem norm_interpolate_le_and_exists_eq (s : Finset ι) (v : ι → Icc a b) :
     (v := fun i ↦ (v i : ℝ)) (nonempty_Icc.1 ⟨_, (v i₀).property⟩)
   set f := signFunction s v x
   refine ⟨f, norm_signFunction_le s v x, le_antisymm ?_ ?_⟩
-  · exact (norm_interpolate_toContinuousMapOn_le f).trans
+  · exact (norm_interpolate_toContinuousMapOn_le (fun i _ ↦ (v i).property) f fun _ _ ↦ rfl).trans
       (mul_le_of_le_one_right lebesgueConstant_nonneg (norm_signFunction_le s v x))
   -- At `x` the interpolant of the signs is `∑ᵢ |ℓᵢ(x)| = Λ`.
   have heval : (Lagrange.interpolate s (fun i ↦ (v i : ℝ)) (fun i ↦ f (v i))).eval x =

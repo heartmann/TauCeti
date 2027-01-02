@@ -71,7 +71,12 @@ It also establishes faithfulness and epimorphism preservation for the base-chang
 
 The underlying morphism of the transpose along `Over.map s ⊣ Over.pullback s` of a morphism into a
 base change is its composite with the first pullback projection
-(`CategoryTheory.Over.mapPullbackAdj_homEquiv_symm_left`). For a monomorphism `g`, the unit of
+(`CategoryTheory.Over.mapPullbackAdj_homEquiv_symm_left`). Conversely, the transpose `A ⟶ s^* B` of
+`φ : s_! A ⟶ B` has components `φ` and the structure morphism of `A`
+(`CategoryTheory.Over.mapPullbackAdj_homEquiv_left_fst`,
+`CategoryTheory.Over.mapPullbackAdj_homEquiv_left_snd`), and it is an isomorphism exactly when the
+square formed by `φ` and `s` is cartesian
+(`CategoryTheory.Over.isIso_mapPullbackAdj_homEquiv_iff`). For a monomorphism `g`, the unit of
 `Over.map g ⊣ Over.pullback g` is an isomorphism
 (`CategoryTheory.Over.isIso_mapPullbackAdj_unit_app`). Base change along `f` is bijective on
 morphisms out of `A` exactly when precomposition with the counit of `Over.map f ⊣ Over.pullback f`
@@ -87,8 +92,8 @@ forgetful functor is a left adjoint
 (`CategoryTheory.Over.isLeftAdjoint_pullback_comp_forget_of_monoidalClosed`).
 
 A morphism over `S'` to the base change of an object over `S` is determined by its composite with
-the projection (`CategoryTheory.Over.hom_ext_of_isPullback`). A morphism `t : T ⟶ S'` lifts to the
-base change of `X` along `p : S' ⟶ S` exactly when `t ≫ p` lifts to `X`
+the projection (`CategoryTheory.Over.hom_ext_of_isPullback`). A morphism
+`t : T ⟶ S'` lifts to the base change of `X` along `p : S' ⟶ S` exactly when `t ≫ p` lifts to `X`
 (`CategoryTheory.Over.exists_comp_pullback_obj_hom_eq_iff`).
 
 Finally, `CategoryTheory.IsPullback.overPullbackCompMapIso` is the Beck–Chevalley isomorphism of a
@@ -101,7 +106,11 @@ exactly when base change along `g` is bijective on morphisms `f_! B ⟶ A`
 
 The map `CategoryTheory.Over.pullbackLeftMap` gives the underlying map of a base change written
 with the new base as the first factor. `CategoryTheory.Over.pullbackLeftMapIso` specializes
-this comparison to an isomorphism over the base.
+this comparison to an isomorphism over the base. The isomorphism
+`CategoryTheory.Over.pullbackLeftIso` exchanges the factors in the slice, naturally in the family
+(`CategoryTheory.Over.pullbackLeftHom_comp_pullbackLeftIso_hom` and
+`CategoryTheory.Over.pullback_map_comp_pullbackLeftIso_inv`). It generalizes exchanges for schemes
+from #20291, #47401, #51372 and #65152.
 
 An arrow over `S` induces a natural transformation between the functors that pull back along the
 two structure maps and then map back to `Over S` (`CategoryTheory.Over.pullbackCompMapNatTrans`).
@@ -201,19 +210,20 @@ theorem isLeftAdjoint_pullback_comp_forget_of_monoidalClosed [HasPullbacks C] [H
 
 end MonoidalClosed
 
+section
+
+attribute [local instance] hasPullback_symmetry
+
 /-- Pullback symmetry identifies the pullback map with the base first and the underlying
 morphism obtained by applying `Over.pullback`. -/
 noncomputable def pullbackMapIso {S T : C} (t : T ⟶ S) [HasPullbacksAlong t]
-    {X Y : Over S} (f : X ⟶ Y) [HasPullback t X.hom] [HasPullback t Y.hom] :
+    {X Y : Over S} (f : X ⟶ Y) :
     Arrow.mk (pullback.map t X.hom t Y.hom (𝟙 T) f.left (𝟙 S) (by simp) (by simp)) ≅
       Arrow.mk ((pullback t).map f).left :=
   Arrow.isoMk (pullbackSymmetry t X.hom) (pullbackSymmetry t Y.hom) (by
     apply pullback.hom_ext <;> simp)
 
-section
-
-variable {S T : C} (t : T ⟶ S) [HasPullbacksAlong t]
-  {X Y : Over S} (f : X ⟶ Y) [HasPullback t X.hom] [HasPullback t Y.hom]
+variable {S T : C} (t : T ⟶ S) [HasPullbacksAlong t] {X Y : Over S} (f : X ⟶ Y)
 
 @[simp]
 theorem pullbackMapIso_hom_left :
@@ -341,6 +351,54 @@ theorem pullbackRightPullbackFstIso_inv_naturality
     pullbackRightPullbackFstIso_hom_naturality X.hom Y.hom g p h.left h.w
 
 end LeftOrdered
+
+section FactorExchange
+
+variable {S T : C} (g : T ⟶ S)
+
+attribute [local instance] hasPullback_symmetry
+
+variable {Z : C} (f : Z ⟶ S) [HasPullback g f]
+
+/-- Exchanging the factors identifies `T ×_S Z` and `Z ×_S T` over `T`. When pullbacks along `g`
+exist, the target is `(Over.pullback g).obj (Over.mk f)` by definition. -/
+noncomputable def pullbackLeftIso :
+    Over.mk (pullback.fst g f) ≅ Over.mk (pullback.snd f g) :=
+  Over.isoMk (pullbackSymmetry g f) (pullbackSymmetry_hom_comp_snd g f)
+
+/-- The forward map of the factor exchange over `T` is pullback symmetry. -/
+@[simp]
+theorem pullbackLeftIso_hom_left :
+    (pullbackLeftIso g f).hom.left = (pullbackSymmetry g f).hom := by
+  simp only [pullbackLeftIso, Over.isoMk_hom_left]
+
+/-- The inverse map of the factor exchange over `T` is inverse pullback symmetry. -/
+@[simp]
+theorem pullbackLeftIso_inv_left :
+    (pullbackLeftIso g f).inv.left = (pullbackSymmetry g f).inv := by
+  simp only [pullbackLeftIso, Over.isoMk_inv_left]
+
+/-- When pullbacks along `g` exist, exchanging the factors is natural in the family over `S`. -/
+@[reassoc]
+theorem pullbackLeftHom_comp_pullbackLeftIso_hom [HasPullbacksAlong g] {X Y : Over S}
+    (h : X ⟶ Y) :
+    pullbackLeftHom g h ≫ (pullbackLeftIso g Y.hom).hom =
+      (pullbackLeftIso g X.hom).hom ≫ (Over.pullback g).map h := by
+  apply Over.OverMorphism.ext
+  simpa only [Over.comp_left, pullbackLeftHom_left, pullbackLeftMap_def, pullbackLeftIso_hom_left,
+    Arrow.mk_hom, pullbackMapIso_hom_left, pullbackMapIso_hom_right] using
+      (Arrow.w (pullbackMapIso g h).hom).symm
+
+/-- When pullbacks along `g` exist, the inverse exchange of the factors is natural in the family
+over `S`. -/
+@[reassoc]
+theorem pullback_map_comp_pullbackLeftIso_inv [HasPullbacksAlong g] {X Y : Over S} (h : X ⟶ Y) :
+    (Over.pullback g).map h ≫ (pullbackLeftIso g Y.hom).inv =
+      (pullbackLeftIso g X.hom).inv ≫ pullbackLeftHom g h := by
+  rw [Iso.comp_inv_eq, Category.assoc, pullbackLeftHom_comp_pullbackLeftIso_hom,
+    Iso.inv_hom_id_assoc]
+
+end FactorExchange
 
 section RightIso
 
@@ -680,6 +738,41 @@ theorem mapPullbackAdj_homEquiv_symm_left {X Y : C} (s : Y ⟶ X) [HasPullbacksA
     (((mapPullbackAdj s).homEquiv T G).symm p).left = p.left ≫ pullback.fst G.hom s := by
   rw [Adjunction.homEquiv_counit]
   simp
+
+section Transpose
+
+variable {X Y : C} (s : Y ⟶ X) [HasPullbacksAlong s] {A : Over Y} {B : Over X}
+  (φ : (Over.map s).obj A ⟶ B)
+
+/-- The first component of the transpose `A ⟶ s^* B` of `φ : s_! A ⟶ B` is `φ`. -/
+@[reassoc (attr := simp)]
+theorem mapPullbackAdj_homEquiv_left_fst :
+    ((mapPullbackAdj s).homEquiv A B φ).left ≫ pullback.fst B.hom s = φ.left := by
+  rw [← mapPullbackAdj_homEquiv_symm_left, Equiv.symm_apply_apply]
+
+/-- The second component of the transpose `A ⟶ s^* B` of `φ : s_! A ⟶ B` is the structure morphism
+of `A`. -/
+@[reassoc (attr := simp)]
+theorem mapPullbackAdj_homEquiv_left_snd :
+    ((mapPullbackAdj s).homEquiv A B φ).left ≫ pullback.snd B.hom s = A.hom :=
+  Over.w ((mapPullbackAdj s).homEquiv A B φ)
+
+/-- The transpose `A ⟶ s^* B` of `φ : s_! A ⟶ B` is an isomorphism if and only if `φ` exhibits `A`
+as the pullback of `B` along `s`. -/
+theorem isIso_mapPullbackAdj_homEquiv_iff :
+    IsIso ((mapPullbackAdj s).homEquiv A B φ) ↔ IsPullback φ.left A.hom B.hom s := by
+  have hfst := mapPullbackAdj_homEquiv_left_fst s φ
+  have hsnd := mapPullbackAdj_homEquiv_left_snd s φ
+  refine ⟨fun _ ↦ ?_, fun h ↦ ?_⟩
+  · exact .of_iso_pullback ⟨Over.w φ⟩ (asIso ((mapPullbackAdj s).homEquiv A B φ).left) hfst hsnd
+  · have e : (Over.forget Y).map ((mapPullbackAdj s).homEquiv A B φ) = h.isoPullback.hom :=
+      pullback.hom_ext (hfst.trans h.isoPullback_hom_fst.symm)
+        (hsnd.trans h.isoPullback_hom_snd.symm)
+    have : IsIso ((Over.forget Y).map ((mapPullbackAdj s).homEquiv A B φ)) :=
+      e ▸ h.isoPullback.isIso_hom
+    exact isIso_of_reflects_iso _ (Over.forget Y)
+
+end Transpose
 
 /-- Base change `Over.pullback f : Over Y ⥤ Over X` preserves epimorphisms whenever `Over.forget Y`
 does and epimorphisms in `C` are stable under base change. -/

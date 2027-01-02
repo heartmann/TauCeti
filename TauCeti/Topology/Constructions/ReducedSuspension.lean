@@ -5,11 +5,11 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import Mathlib.Topology.Separation.CompletelyRegular
 public import Mathlib.Topology.Subpath
 public import TauCeti.Topology.Category.TopPair
 public import TauCeti.Topology.Category.TopPair.Quotient
 public import TauCeti.Topology.Homotopy.Quotient
+import TauCeti.Topology.Category.TopCat.DisjointOpens
 
 /-!
 # The reduced suspension
@@ -48,12 +48,15 @@ image of the collapsed locus. Write `[x, s]` for the image of `(x, s)`
 * The **meridian** through `x` is the loop `s ↦ [x, s]` at the basepoint
   (`TauCeti.ReducedSuspension.meridian`). It depends continuously on `x`, and the meridian through
   the basepoint is the constant loop. As a based map `X → Ω(ΣX)` it is the unit of the
-  suspension–loop adjunction. Normalized to the unit interval, the James map sends the letter `x`
-  to the meridian through `x` (`TauCeti.JamesReducedProduct.toPath_jamesMap_letter`).
+  suspension–loop adjunction. In the other direction, a based map `φ : X → Ω(Y, y)` has the adjoint
+  `ΣX → Y`, `[x, s] ↦ φ x s` (`TauCeti.ReducedSuspension.ofLoop`), and homotopic based maps have
+  homotopic adjoints (`ContinuousMap.HomotopicRel.reducedSuspensionOfLoop`). Normalized to the
+  unit interval, the James map sends the letter `x` to the meridian through `x`
+  (`TauCeti.JamesReducedProduct.toPath_jamesMap_letter`).
 * Every point `[x, s]` lies on the meridian through `x`, so the reduced suspension of any pointed
   space is path connected.
-* The reduced suspension of a completely regular `T₁` space is Hausdorff
-  (`TauCeti.ReducedSuspension.instT2Space`); this covers metric spaces and Hausdorff CW complexes.
+* The reduced suspension of a Hausdorff space is Hausdorff
+  (`TauCeti.ReducedSuspension.instT2Space`).
 
 ## References
 
@@ -250,40 +253,50 @@ end Lift
 
 section Separation
 
-variable [T35Space X]
+variable [T2Space X]
 
-/-- A point `[p]` of the reduced suspension of a completely regular `T₁` space, with `p` off the
-collapsed locus, is separated from every other point `[q]` by a continuous real function: the
-descent of a function on the cylinder equal to `1` at `p` and vanishing on the locus and at `q`. -/
-private theorem exists_continuousMap_ne {p q : X × I} (hp : p ∉ reducedSuspensionLocus X x₀)
-    (hpq : (mk p : ReducedSuspension X x₀) ≠ mk q) :
-    ∃ f : C(ReducedSuspension X x₀, ℝ), f (mk p) ≠ f (mk q) := by
-  have hK : IsClosed (reducedSuspensionLocus X x₀ ∪ {q}) :=
-    isClosed_reducedSuspensionLocus.union isClosed_singleton
-  have hpK : p ∉ reducedSuspensionLocus X x₀ ∪ {q} := by
-    rintro (h | rfl)
-    exacts [hp h, hpq rfl]
-  obtain ⟨g, hg, hgp, hgK⟩ := CompletelyRegularSpace.completely_regular p _ hK hpK
-  let φ : C(X × I, ℝ) := ⟨fun z ↦ 1 - (g z : ℝ), by fun_prop⟩
-  have hφ (z) (hz : z ∈ reducedSuspensionLocus X x₀ ∪ {q}) : φ z = 0 := by
-    simp [φ, hgK hz]
-  refine ⟨lift φ 0 fun z hz ↦ hφ z (.inl hz), ?_⟩
-  rw [lift_mk, lift_mk, hφ q (.inr rfl)]
-  simp [φ, hgp]
+/-- A point `[p]` of the reduced suspension of a Hausdorff space, with `p` off the collapsed locus,
+and every other point `[q]` have disjoint neighbourhoods: the images of disjoint open subsets of the
+cylinder, one containing `p` and the other containing both the locus and `q`. -/
+private theorem separatedNhds_mk {p q : X × I} (hp : p ∉ reducedSuspensionLocus X x₀)
+    (hpq : p ≠ q) :
+    SeparatedNhds {(mk p : ReducedSuspension X x₀)} {mk q} := by
+  simp only [mem_reducedSuspensionLocus, not_or] at hp
+  -- Separate `p` from `{x₀} × I` and from `X × {0, 1}` in the two factors of the cylinder.
+  have h₁ : SeparatedNhds {p} (Prod.fst ⁻¹' {x₀}) :=
+    ((SeparatedNhds.of_finite (Set.finite_singleton p.1) (Set.finite_singleton x₀)
+      (by simpa using hp.1)).preimage continuous_fst).mono (by simp) subset_rfl
+  have h₂ : SeparatedNhds {p} (Prod.snd ⁻¹' {0, 1}) :=
+    ((SeparatedNhds.of_finite (Set.finite_singleton p.2) (Set.toFinite {0, 1})
+      (by simpa using hp.2)).preimage continuous_snd).mono (by simp) subset_rfl
+  have h₃ : SeparatedNhds {p} {q} :=
+    .of_finite (Set.finite_singleton p) (Set.finite_singleton q) (by simpa using hpq)
+  obtain ⟨U, V, hU, hV, hpU, hqV, hUV⟩ := (h₁.union_right h₂).union_right h₃
+  have hLV : Set.range (reducedSuspensionPair X x₀).map ⊆ V :=
+    TopPair.range_ofSubset_map.subset.trans fun z hz ↦
+      hqV (.inl (by simpa using mem_reducedSuspensionLocus.1 hz))
+  -- As `V` contains the locus and `U` misses it, they are the preimages of disjoint open sets.
+  obtain ⟨W, W', hW, hW', hWW', hWU, hWV, -, -⟩ :=
+    TauCeti.TopCat.exists_disjoint_isOpen_of_isPushout
+      (reducedSuspensionPair X x₀).isPushout_ordinaryPairQuotient hU hV hUV isOpen_empty isOpen_univ
+      (Set.empty_disjoint _)
+      ((Set.preimage_eq_empty (hUV.mono_right hLV)).trans Set.preimage_empty.symm)
+      ((Set.preimage_eq_univ_iff.2 hLV).trans Set.preimage_univ.symm)
+  exact ⟨W, W', hW, hW', Set.singleton_subset_iff.2 (hWU.symm.subset (hpU rfl)),
+    Set.singleton_subset_iff.2 (hWV.symm.subset (hqV (.inr rfl))), hWW'⟩
 
-/-- The reduced suspension of a completely regular `T₁` space, for instance of a metric space or of
-a Hausdorff CW complex, is Hausdorff. -/
-instance instT2Space : T2Space (ReducedSuspension X x₀) where
-  t2 a b hab := by
-    obtain ⟨p, rfl⟩ := mk_surjective a
-    obtain ⟨q, rfl⟩ := mk_surjective b
-    by_cases hp : p ∈ reducedSuspensionLocus X x₀
-    · -- Not both points lie in the collapsed locus, which is sent to the basepoint.
-      have hq : q ∉ reducedSuspensionLocus X x₀ := fun hq ↦ hab (mk_eq_mk_iff.2 (.inr ⟨hp, hq⟩))
-      obtain ⟨f, hf⟩ := exists_continuousMap_ne hq (Ne.symm hab)
-      exact separated_by_continuous f.continuous (Ne.symm hf)
-    · obtain ⟨f, hf⟩ := exists_continuousMap_ne hp hab
-      exact separated_by_continuous f.continuous hf
+/-- The reduced suspension of a Hausdorff space is Hausdorff. -/
+instance instT2Space : T2Space (ReducedSuspension X x₀) := by
+  refine t2Space_iff_disjoint_nhds.2 fun a b hab ↦ ?_
+  obtain ⟨p, rfl⟩ := mk_surjective a
+  obtain ⟨q, rfl⟩ := mk_surjective b
+  have hpq : p ≠ q := fun h ↦ hab (congrArg mk h)
+  rw [← nhdsSet_singleton, ← nhdsSet_singleton, ← separatedNhds_iff_disjoint]
+  by_cases hp : p ∈ reducedSuspensionLocus X x₀
+  · -- Not both points lie in the collapsed locus, which is sent to the basepoint.
+    have hq : q ∉ reducedSuspensionLocus X x₀ := fun hq ↦ hab (mk_eq_mk_iff.2 (.inr ⟨hp, hq⟩))
+    exact (separatedNhds_mk hq hpq.symm).symm
+  · exact separatedNhds_mk hp hpq
 
 end Separation
 
@@ -410,6 +423,53 @@ theorem meridian_map {Y : Type v} [TopologicalSpace Y] {y₀ : Y} (f : C(X, Y)) 
         (map_basepoint f hf).symm :=
   Path.ext <| funext fun s ↦ by simp
 
+section OfLoop
+
+variable {Y : Type v} [TopologicalSpace Y] {y : Y}
+
+/-- The **adjoint of a based family of loops**: a continuous map `φ : X → Ω(Y, y)` sending the
+basepoint to the constant loop corresponds to the continuous map `ΣX → Y`, `[x, s] ↦ φ x s`. -/
+def ofLoop (φ : C(X, Path y y)) (hφ : φ x₀ = .refl y) : C(ReducedSuspension X x₀, Y) :=
+  lift ⟨fun p ↦ φ p.1 p.2, Path.continuous_uncurry_iff.2 φ.continuous⟩ y <| by
+    rintro ⟨x, s⟩ (h | h | h) <;> simp_all
+
+@[simp]
+theorem ofLoop_mk (φ : C(X, Path y y)) (hφ : φ x₀ = .refl y) (p : X × I) :
+    ofLoop φ hφ (mk p) = φ p.1 p.2 :=
+  lift_mk _ _ _ p
+
+@[simp]
+theorem ofLoop_basepoint (φ : C(X, Path y y)) (hφ : φ x₀ = .refl y) :
+    ofLoop φ hφ basepoint = y :=
+  lift_basepoint _ _ _
+
+/-- The adjoint of the meridians is the identity of the reduced suspension. -/
+@[simp]
+theorem ofLoop_meridian :
+    ofLoop (meridian : C(X, Path (basepoint : ReducedSuspension X x₀) basepoint))
+      meridian_basepoint = .id _ :=
+  continuousMap_ext fun p ↦ by simp
+
+/-- The adjoint is natural in the target: for `f : Y → Z`, the composite `f ∘ ofLoop φ` is the
+adjoint of the loops `f ∘ φ x`. For the meridians this shows that every continuous map out of `ΣX`
+is an adjoint. -/
+theorem comp_ofLoop {Z : Type w} [TopologicalSpace Z] (f : C(Y, Z)) (φ : C(X, Path y y))
+    (hφ : φ x₀ = .refl y) :
+    f.comp (ofLoop φ hφ) =
+      ofLoop ⟨fun x ↦ (φ x).map f.continuous, Path.continuous_uncurry_iff.1 <|
+        f.continuous.comp (Path.continuous_uncurry_iff.2 φ.continuous)⟩
+        (by ext; simp [hφ]) :=
+  continuousMap_ext fun p ↦ by simp
+
+/-- The adjoint is natural in the source. -/
+theorem ofLoop_comp_map {Z : Type w} [TopologicalSpace Z] {z₀ : Z} (φ : C(X, Path y y))
+    (hφ : φ x₀ = .refl y) (f : C(Z, X)) (hf : f z₀ = x₀) :
+    (ofLoop φ hφ).comp (map f hf) =
+      ofLoop (φ.comp f) (by rw [ContinuousMap.comp_apply, hf, hφ]) :=
+  continuousMap_ext fun p ↦ by simp
+
+end OfLoop
+
 /-- The reduced suspension of any pointed space is path connected: every point `[x, s]` is joined
 to the basepoint along the meridian through `x`. -/
 instance : PathConnectedSpace (ReducedSuspension X x₀) := by
@@ -468,6 +528,19 @@ theorem HomotopicRel.reducedSuspensionMap (h : f₀.HomotopicRel f₁ {x₀}) (h
     (h₁ : f₁ x₀ = y₀) :
     (map f₀ h₀).HomotopicRel (map f₁ h₁) {(basepoint : ReducedSuspension X x₀)} :=
   h.map fun F ↦ F.reducedSuspensionMap h₀ h₁
+
+/-- **Adjoints of homotopic families of loops are homotopic**, relative to the basepoint: a homotopy
+`F` between based maps `φ₀ φ₁ : X → Ω(Y, y)` relative to the basepoint gives the homotopy
+`(t, [x, s]) ↦ F (t, x) s`. -/
+theorem HomotopicRel.reducedSuspensionOfLoop {y : Y} {φ₀ φ₁ : C(X, Path y y)}
+    (h : φ₀.HomotopicRel φ₁ {x₀}) (h₀ : φ₀ x₀ = .refl y) (h₁ : φ₁ x₀ = .refl y) :
+    (ofLoop φ₀ h₀).HomotopicRel (ofLoop φ₁ h₁) {(basepoint : ReducedSuspension X x₀)} := by
+  -- The adjoint of `φ` is `Σφ` followed by the evaluation `Σ(Ω(Y, y)) → Y`, the adjoint of `id`.
+  have hφ {φ : C(X, Path y y)} (h : φ x₀ = .refl y) :
+      (ofLoop (.id (Path y y)) (ContinuousMap.id_apply _)).comp (map φ h) = ofLoop φ h :=
+    ofLoop_comp_map _ _ φ h
+  rw [← hφ h₀, ← hφ h₁]
+  exact (h.reducedSuspensionMap h₀ h₁).comp_continuousMap _
 
 end ContinuousMap
 

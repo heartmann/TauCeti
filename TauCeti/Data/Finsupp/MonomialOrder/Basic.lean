@@ -6,12 +6,16 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.Data.Finsupp.MonomialOrder
+public import Mathlib.Algebra.Group.Submonoid.Operations
 public import Mathlib.Algebra.BigOperators.Finsupp.Basic
 public import Mathlib.Logic.Small.Defs
+import TauCeti.Data.Finsupp.MonomialOrder.Reindex
 
 /-!
 # Basic facts about monomial orders
 
+* `MonomialOrder.ofLeftInverse`: the monomial order which compares exponents by their images under
+  a monotone additive map, with a left inverse, to a well-ordered additive monoid.
 * `MonomialOrder.toSyn_lt_toSyn_add`: a proper multiple of an exponent is larger in every monomial
   order.
 * `MonomialOrder.toSyn_lt_toSyn_mapDomain_swap`: exchanging the exponents of two variables so that
@@ -24,8 +28,12 @@ The last two statements are the exchange argument computing the leading exponent
 symmetric polynomials and of polynomials invariant under transpositions of variables.
 
 Finally, `MonomialOrder.single_lex_lt_single_of_lt` says that for the lexicographic order every
-power of a variable `Xⱼ` lies below every power `Xᵢ ^ d`, `d ≠ 0`, of a larger variable (`i < j`).
-By `MonomialOrder.nonempty_of_small`, a small type of variables has a monomial order.
+power of a variable `Xⱼ` lies below every power `Xᵢ ^ d`, `d ≠ 0`, of a larger variable (`i < j`),
+`MonomialOrder.coe_support_subset_of_lex_le` says that monomials supported in an upper set of
+variables form a lower set for the lexicographic order,
+`MonomialOrder.injective_of_forall_toSyn_le_iff` shows that a relabeling carrying one monomial
+order to another is injective, and by `MonomialOrder.nonempty_of_small`, a small type of variables
+has a monomial order.
 -/
 
 public section
@@ -35,6 +43,35 @@ open Finsupp
 namespace MonomialOrder
 
 variable {σ : Type*}
+
+section OfLeftInverse
+
+open scoped MonomialOrder
+
+variable {α : Type*} [AddCommMonoid α] [LinearOrder α] [IsOrderedAddMonoid α] [WellFoundedLT α]
+  (f : (σ →₀ ℕ) →+ α) (g : α → σ →₀ ℕ) (hg : Function.LeftInverse g f) (hf : Monotone f)
+
+/-- The monomial order which compares exponents by their images under a monotone additive map `f`
+to a well-ordered additive monoid. The left inverse `g` of `f` recovers an exponent from its
+image. -/
+noncomputable def ofLeftInverse : MonomialOrder σ where
+  syn := AddMonoidHom.mrange f
+  isOrderedAddMonoid_syn :=
+    { add_le_add_left := fun _ _ h c ↦ add_le_add_left (α := α) h c.val }
+  toSyn := AddEquiv.ofLeftInverse' f hg
+  toSyn_monotone := fun _ _ hab ↦ hf hab
+
+/-- The weak comparison in `MonomialOrder.ofLeftInverse`. -/
+theorem ofLeftInverse_le_iff {a b : σ →₀ ℕ} :
+    a ≼[ofLeftInverse f g hg hf] b ↔ f a ≤ f b :=
+  (Iff.rfl)
+
+/-- The strict comparison in `MonomialOrder.ofLeftInverse`. -/
+theorem ofLeftInverse_lt_iff {a b : σ →₀ ℕ} :
+    a ≺[ofLeftInverse f g hg hf] b ↔ f a < f b :=
+  (Iff.rfl)
+
+end OfLeftInverse
 
 /-- A proper multiple of an exponent is larger in every monomial order. -/
 theorem toSyn_lt_toSyn_add (m : MonomialOrder σ) (k : σ →₀ ℕ) {s : σ →₀ ℕ} (hs : s ≠ 0) :
@@ -119,6 +156,18 @@ theorem toSyn_sum_single_lt_of_card_eq (m : MonomialOrder σ) {s t u : Finset σ
     have := Finset.card_pos.2 ⟨j, hju⟩
     omega
 
+/-- A relabeling of variables which carries the monomial order `m'` to `m` is injective. -/
+theorem injective_of_forall_toSyn_le_iff {τ : Type*} {m : MonomialOrder σ} {m' : MonomialOrder τ}
+    {e : τ → σ} (hm : ∀ a b : τ →₀ ℕ, a ≼[m'] b ↔ a.mapDomain e ≼[m] b.mapDomain e) :
+    Function.Injective e := by
+  intro i j hij
+  -- The two variables `X i`, `X j` are renamed to the same variable, so neither exceeds the other.
+  have hsingle : m.toSyn ((Finsupp.single i 1).mapDomain e) =
+      m.toSyn ((Finsupp.single j 1).mapDomain e) := by
+    simp [hij]
+  have h := m'.toSyn.injective <| le_antisymm ((hm _ _).2 hsingle.le) ((hm _ _).2 hsingle.ge)
+  simpa [Finsupp.single_left_inj] using h
+
 /-- For the lexicographic order, every power of a variable `Xⱼ` lies below every power `Xᵢ ^ d`,
 `d ≠ 0`, of a larger variable `Xᵢ`, that is, one with `i < j`. -/
 theorem single_lex_lt_single_of_lt [LinearOrder σ] [WellFoundedGT σ] {i j : σ} (hij : i < j)
@@ -128,14 +177,28 @@ theorem single_lex_lt_single_of_lt [LinearOrder σ] [WellFoundedGT σ] {i j : σ
   · simp [hl.ne', (hl.trans hij).ne']
   · simpa [hij.ne'] using Nat.pos_of_ne_zero hd
 
+/-- For the lexicographic order, the monomials supported in an upper set of variables form a
+lower set: with the antitone variable convention these are the smallest variables. -/
+theorem coe_support_subset_of_lex_le [LinearOrder σ] [WellFoundedGT σ] {s : Set σ}
+    (hs : IsUpperSet s) {a b : σ →₀ ℕ} (hab : a ≼[lex] b) (hb : ↑b.support ⊆ s) :
+    ↑a.support ⊆ s := by
+  intro j hj
+  by_contra hjs
+  rcases eq_or_ne a b with rfl | hne
+  · exact hjs (hb hj)
+  -- `a < b` first differs from `b` at some `i` with `0 ≤ a i < b i`, so `i ∈ s`; since `j ∉ s`,
+  -- `j < i`, and then `a j = b j = 0`.
+  obtain ⟨i, hi, hlt⟩ := Finsupp.Lex.lt_iff.1 <| lex_lt_iff.1 <|
+    lt_of_le_of_ne hab (lex.toSyn.injective.ne hne)
+  have hbi : i ∈ s := hb (Finsupp.mem_support_iff.2 (Nat.zero_lt_of_lt hlt).ne')
+  have hji : j < i := lt_of_not_ge fun hij ↦ hjs (hs hij hbi)
+  have hbj : b j = 0 := Finsupp.notMem_support_iff.1 fun h ↦ hjs (hb h)
+  exact (Finsupp.mem_support_iff.1 hj) ((hi j hji).trans hbj)
+
 /-- A `v`-small type of variables has a monomial order with ordered type in the universe `v`. -/
 theorem nonempty_of_small.{v} [Small.{v} σ] : Nonempty (MonomialOrder.{_, v} σ) := by
   -- Transport a lexicographic order from the model `Shrink σ` of `σ` in the universe `v`.
   obtain ⟨_, _⟩ := exists_wellFoundedGT (Shrink.{v} σ)
-  have he : Monotone (Finsupp.domCongr (M := ℕ) (equivShrink σ)) := fun a b h ↦ by
-    simpa only [Finsupp.domCongr_apply, equivMapDomain_eq_mapDomain] using mapDomain_mono h
-  exact ⟨{ syn := (lex (σ := Shrink.{v} σ)).syn
-           toSyn := (Finsupp.domCongr (equivShrink σ)).trans lex.toSyn
-           toSyn_monotone := by simpa only [AddEquiv.coe_trans] using lex.toSyn_monotone.comp he }⟩
+  exact ⟨lex.reindex (equivShrink.{v} σ).symm⟩
 
 end MonomialOrder

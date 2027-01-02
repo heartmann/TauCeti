@@ -51,6 +51,10 @@ in the opposite order, so the Möbius part is a homomorphism to `GL₂(R)ᵐᵒ�
 * `Model.exists_map_transform`: every `Model.transform` is the image under a ring homomorphism of
   one over a domain of characteristic zero.
 * `CoordChange.scalar_smul`, `Model.involution_smul`: these changes of coordinates fix the model.
+* `CoordChange.two_mul_t_add_homogSubst_h`: if `(M, e, t)` fixes the model, then
+  `2t + h ∘_{g+1} M = e h`.
+* `Model.commute_involution`: the hyperelliptic involution commutes with every change of
+  coordinates fixing the model.
 
 ## Implementation notes
 
@@ -270,6 +274,10 @@ theorem scalar_mem_center (l : Rˣ) :
   · simp only [mul_t, scalar_M, scalar_t, scalar_e]
     rw [Matrix.GeneralLinearGroup.coe_scalar, homogSubst_scalar _ γ.natDegree_t_le]
     simp
+
+/-- The scalar triples form a normal subgroup, since they are central. -/
+instance normal_range_scalar : (scalar : Rˣ →* CoordChange R g).range.Normal :=
+  Subgroup.normal_of_le_center (by rintro _ ⟨l, rfl⟩; exact scalar_mem_center l)
 
 /-! ### Rescaling -/
 
@@ -511,6 +519,42 @@ noncomputable instance : MulAction (CoordChange R g) (Model R g) where
         homogSubst_mul_matrix, add_homogSubst, ofNat_mul_homogSubst, C_mul_homogSubst]
       linear_combination (2 * C ((γ₁.e⁻¹ : Rˣ) : R) * γ₁.t) * hu
 
+/-! ### The substitution identity -/
+
+/-- For a change of coordinates in any `R`-algebra, if
+`a x' + b = D m` and `D ^ (g + 1) Y = e y' + t(x')` for `D = c x' + d`, then substituting
+`x = m`, `y = Y` into the equation of `W` gives, after multiplying by `D ^ (2g + 2)`, the
+equation of `γ • W` at `(x', y')` multiplied by `e²`. -/
+theorem pow_mul_equation_eq (γ : CoordChange R g) (W : Model R g) {L : Type*}
+    [CommRing L] [Algebra R L] {x' y' m Y : L}
+    (hm : algebraMap R L ((γ.M : Matrix (Fin 2) (Fin 2) R) 0 0) * x' +
+        algebraMap R L ((γ.M : Matrix (Fin 2) (Fin 2) R) 0 1) =
+      (algebraMap R L ((γ.M : Matrix (Fin 2) (Fin 2) R) 1 0) * x' +
+        algebraMap R L ((γ.M : Matrix (Fin 2) (Fin 2) R) 1 1)) * m)
+    (hY : (algebraMap R L ((γ.M : Matrix (Fin 2) (Fin 2) R) 1 0) * x' +
+        algebraMap R L ((γ.M : Matrix (Fin 2) (Fin 2) R) 1 1)) ^ (g + 1) * Y =
+      algebraMap R L γ.e * y' + aeval x' γ.t) :
+    (algebraMap R L ((γ.M : Matrix (Fin 2) (Fin 2) R) 1 0) * x' +
+        algebraMap R L ((γ.M : Matrix (Fin 2) (Fin 2) R) 1 1)) ^ (2 * g + 2) *
+        (Y ^ 2 + aeval m W.h * Y - aeval m W.f) =
+      algebraMap R L γ.e ^ 2 * (y' ^ 2 + aeval x' (γ • W).h * y' - aeval x' (γ • W).f) := by
+  have hF := aeval_homogSubst_of_eq_mul W.natDegree_f_le _ hm
+  have hH := aeval_homogSubst_of_eq_mul W.natDegree_h_le _ hm
+  set D := algebraMap R L ((γ.M : Matrix (Fin 2) (Fin 2) R) 1 0) * x' +
+    algebraMap R L ((γ.M : Matrix (Fin 2) (Fin 2) R) 1 1)
+  set E := algebraMap R L γ.e
+  set I := algebraMap R L ((γ.e⁻¹ : Rˣ) : R)
+  set T := aeval x' γ.t
+  set F := aeval x' (W.f.homogSubst (2 * g + 2) γ.M)
+  set H := aeval x' (W.h.homogSubst (g + 1) γ.M)
+  have hEI : E * I = 1 := by rw [← map_mul, Units.mul_inv, map_one]
+  have hh : aeval x' (γ • W).h = I * (2 * T + H) := by simp [smul_h, I, T, H, map_ofNat]
+  have hf : aeval x' (γ • W).f = I ^ 2 * (F - T ^ 2 - H * T) := by simp [smul_f, I, T, H, F]
+  clear_value D E I T F H
+  rw [hh, hf]
+  linear_combination (D ^ (g + 1) * Y + E * y' + T + H) * hY -
+    D ^ (g + 1) * Y * hH + hF + (-(E * (2 * T + H) * y') + (E * I + 1) * (F - T ^ 2 - H * T)) * hEI
+
 /-! ### The Weierstrass form and base change -/
 
 /-- **The Weierstrass form after a change of coordinates.** The form `4f' + h'²` of `γ • W` is
@@ -571,7 +615,7 @@ theorem rescale_smul_h (u : Rˣ) (W : Model R g) :
   simp only [mul_zero, zero_add, map_zero, add_zero]
   rw [← mul_assoc, ← C_mul, hu]
 
-/-! ### Changes of coordinates fixing every model -/
+/-! ### Changes of coordinates fixing a model -/
 
 /-- The scalar triples `(λ, λ ^ (g + 1), 0)` act trivially on every model, so the action of
 `CoordChange R g` on models is not faithful as soon as `R` has a unit `λ ≠ 1`. -/
@@ -586,6 +630,15 @@ theorem scalar_smul (l : Rˣ) (W : Model R g) : (scalar l : CoordChange R g) •
   · simp only [smul_h, scalar_M, scalar_e, scalar_t, Matrix.GeneralLinearGroup.coe_scalar,
       homogSubst_scalar W.h W.natDegree_h_le, C_pow]
     linear_combination W.h * hl
+
+/-- A change of coordinates `(M, e, t)` fixing the model fixes `h`, which reads
+`2t + h ∘_{g+1} M = e h`. -/
+theorem two_mul_t_add_homogSubst_h {W : Model R g} {γ : CoordChange R g} (hγ : γ • W = W) :
+    2 * γ.t + W.h.homogSubst (g + 1) γ.M = C (γ.e : R) * W.h := by
+  have hh := congrArg Model.h hγ
+  rw [smul_h] at hh
+  have hu : C (γ.e : R) * C ((γ.e⁻¹ : Rˣ) : R) = 1 := by rw [← C_mul, Units.mul_inv, C_1]
+  linear_combination C (γ.e : R) * hh - (2 * γ.t + W.h.homogSubst (g + 1) γ.M) * hu
 
 end CoordChange
 
@@ -625,6 +678,18 @@ theorem involution_smul (W : Model R g) : W.involution • W = W := by
 @[simp]
 theorem involution_mul_involution (W : Model R g) : W.involution * W.involution = 1 := by
   ext : 1 <;> simp [homogSubst_one _ W.natDegree_h_le]
+
+/-- **The hyperelliptic involution commutes with every change of coordinates fixing the model.** -/
+theorem commute_involution (W : Model R g) {γ : CoordChange R g} (hγ : γ • W = W) :
+    Commute W.involution γ := by
+  -- Both products are `(M, -e, t')`; the two shears `t - e h` and `-t - h ∘ M` agree because `γ`
+  -- fixes `h` (`CoordChange.two_mul_t_add_homogSubst_h`).
+  ext : 1
+  · simp
+  · simp [mul_comm]
+  · simp only [CoordChange.mul_t, involution_t, involution_e, involution_M, Units.val_neg,
+      Units.val_one, map_neg, map_one, homogSubst_one _ γ.natDegree_t_le, neg_homogSubst]
+    linear_combination CoordChange.two_mul_t_add_homogSubst_h hγ
 
 end Model
 

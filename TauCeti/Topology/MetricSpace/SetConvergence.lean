@@ -6,19 +6,23 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.Topology.MetricSpace.ProperSpace
+public import Mathlib.Topology.MetricSpace.Thickening
 public import TauCeti.Topology.MetricSpace.Reach
 public import TauCeti.Topology.Sets.OuterInnerLimit
 
 import Mathlib.Topology.Instances.ENNReal.Lemmas
 import Mathlib.Topology.Order.LiminfLimsup
+import TauCeti.Topology.MetricSpace.HausdorffDistance
 
 /-!
 # Painlevé–Kuratowski convergence through distance functions
 
 In a metric space, the outer and inner limits of a family of sets `C i`, and its convergence in
 the sense of Painlevé and Kuratowski, are described by the extended distance functions
-`Metric.infEDist x (C i)`. The extended distance is used throughout, so that the empty set is at
-distance `⊤` from every point and empty sets and empty limits need no separate treatment.
+`Metric.infEDist x (C i)`. The extended distance is used except in the statements on the real
+distance `infDist` below, so that the empty set is at distance `⊤` from every point and empty sets
+and empty limits need no separate treatment; since `infDist x ∅ = 0`, the lower bound on `infDist`
+assumes the sets nonempty.
 
 * A point `x` lies in the inner limit exactly when `infEDist x (C i)` tends to `0`, and in the
   outer limit exactly when its lower limit is `0`
@@ -26,6 +30,15 @@ distance `⊤` from every point and empty sets and empty limits need no separate
   `TauCeti.mem_outerLimit_iff_liminf_infEDist_eq_zero`).
   The upper limit of `infEDist x (C i)` is at most the distance from `x` to the inner limit
   (`TauCeti.limsup_infEDist_le_infEDist_innerLimit`).
+* In a pseudometric space, the real distances `infDist x (C i)` from a point `x` of the inner
+  limit tend to `0` (`TauCeti.tendsto_infDist_zero_of_mem_innerLimit`), and those from the points
+  near a point outside the outer limit are eventually bounded below, if the sets are nonempty
+  (`TauCeti.exists_pos_eventually_le_infDist_of_notMem_outerLimit`). In particular both hold for
+  a point inside, respectively outside, a Kuratowski limit
+  (`TauCeti.IsKuratowskiLimit.tendsto_infDist_zero`,
+  `TauCeti.IsKuratowskiLimit.exists_pos_eventually_le_infDist`).
+* A totally bounded subset of the inner limit eventually lies in any given thickening of the sets
+  `C i` (`TotallyBounded.eventually_subset_thickening_of_subset_innerLimit`).
 * **Distance functions.** In a proper metric space, the sets `C i` converge to a closed set `D`
   exactly when `infEDist x (C i)` tends to `infEDist x D` for every `x`
   (`TauCeti.isKuratowskiLimit_iff_tendsto_infEDist`). The converse half holds in every extended
@@ -90,6 +103,15 @@ theorem limsup_infEDist_le_infEDist_innerLimit (x : X) :
   filter_upwards [hy'.eventually (gt_mem_nhds hr)] with i hi
   exact infEDist_le_infEDist_add_edist.trans_lt hi
 
+/-- **Totally bounded subsets of the inner limit are approached uniformly.** For every `ε > 0`, a
+totally bounded subset of the inner limit of `C` eventually lies in the open `ε`-neighbourhood of
+`C i`. -/
+theorem _root_.TotallyBounded.eventually_subset_thickening_of_subset_innerLimit {K : Set X}
+    (hK : TotallyBounded K) (hKC : K ⊆ innerLimit l C) {ε : ℝ} (hε : 0 < ε) :
+    ∀ᶠ i in l, K ⊆ thickening ε (C i) :=
+  (hK.eventually_forall_infEDist_lt (fun _ hz => mem_innerLimit_iff_tendsto_infEDist.1 (hKC hz))
+    (ENNReal.ofReal_pos.2 hε)).mono fun _ hi z hz => mem_thickening_iff_infEDist_lt.2 (hi z hz)
+
 /-- **Converging distance functions give a Kuratowski limit.** If `D` is closed and, for every
 `x`, the distance from `x` to `C i` tends to the distance from `x` to `D`, then `C i` converges to
 `D` in the sense of Kuratowski. -/
@@ -149,31 +171,22 @@ theorem IsKuratowskiLimit.tendsto_hausdorffEDist (h : IsKuratowskiLimit l C D) {
     let ⟨_, ⟨y, hyC, hyU⟩, hi⟩ := ((h.eventually_inter_nonempty x hx U hU).and hCK).exists
     ⟨y, hyU, hi hyC⟩
   refine ENNReal.nhds_zero_basis.tendsto_right_iff.2 fun ε hε => ?_
-  obtain ⟨δ, hδ, hδε⟩ := exists_between hε
-  have hδ2 : 0 < δ / 2 := ENNReal.half_pos hδ.ne'
-  -- The compact set `D` is covered by finitely many balls of radius `δ / 2` about points of `D`,
-  -- each of which `C i` eventually meets.
-  obtain ⟨t, htD, ht, hDt⟩ := EMetric.totallyBounded_iff'.1
-    (hK.closure.of_isClosed_subset h.isClosed hDK).totallyBounded _ hδ2
-  have hmeet : ∀ᶠ i in l, ∀ y ∈ t, (C i ∩ eball y (δ / 2)).Nonempty :=
-    (eventually_all_finite ht).2 fun y hy =>
-      h.eventually_inter_nonempty y (htD hy) _ (eball_mem_nhds y hδ2)
+  obtain ⟨δ, -, hδ, hδε⟩ := ENNReal.lt_iff_exists_real_btwn.1 hε
+  -- The compact set `D` eventually lies in the `δ`-thickening of `C i`.
+  have hDC := (hK.closure.of_isClosed_subset h.isClosed hDK).totallyBounded
+    |>.eventually_subset_thickening_of_subset_innerLimit h.innerLimit_eq.ge
+      (ENNReal.ofReal_pos.1 hδ)
   -- The points of `closure K` at distance at least `δ` from `D` form a compact set
   -- disjoint from `D`, which `C i` eventually misses.
   obtain ⟨U, hU, hCU⟩ := h.exists_mem_nhdsSet_eventually_disjoint
     (hK.closure.inter_right (isClosed_le continuous_const continuous_infEDist))
     (disjoint_left.2 fun y hy hyD =>
       hδ.ne' (nonpos_iff_eq_zero.1 (hy.2.trans_eq (infEDist_zero_of_mem hyD))))
-  filter_upwards [hmeet, hCU, hCK] with i hi hiU hiK
-  refine (hausdorffEDist_le_of_mem_edist (fun y hy => ?_) fun x hx => ?_).trans_lt hδε
-  · have hyδ : infEDist y D < δ := not_le.1 fun hyδ => disjoint_left.1 hiU hy
-      (subset_of_mem_nhdsSet hU ⟨subset_closure (hiK hy), hyδ⟩)
-    obtain ⟨z, hz, hyz⟩ := infEDist_lt_iff.1 hyδ
-    exact ⟨z, hz, hyz.le⟩
-  · obtain ⟨y, hy, hxy⟩ := mem_iUnion₂.1 (hDt hx)
-    obtain ⟨z, hzC, hzy⟩ := hi y hy
-    refine ⟨z, hzC, ((edist_triangle x y z).trans ?_).trans_eq (ENNReal.add_halves δ)⟩
-    exact add_le_add (mem_eball.1 hxy).le (mem_eball'.1 hzy).le
+  filter_upwards [hDC, hCU, hCK] with i hi hiU hiK
+  refine (hausdorffEDist_le_of_infEDist (fun y hy => ?_) fun x hx =>
+    (mem_thickening_iff_infEDist_lt.1 (hi hx)).le).trans_lt hδε
+  exact (not_le.1 fun hyδ => disjoint_left.1 hiU hy
+    (subset_of_mem_nhdsSet hU ⟨subset_closure (hiK hy), hyδ⟩)).le
 
 /-- **Pompeiu–Hausdorff criterion.** If the sets `C i` eventually lie in a compact set `K`, for
 instance in a bounded set of a proper metric space, then `C i` converges to a closed set `D` in
@@ -185,6 +198,47 @@ theorem isKuratowskiLimit_iff_tendsto_hausdorffEDist {K : Set X} (hK : IsCompact
   ⟨fun h => h.tendsto_hausdorffEDist hK hCK, isKuratowskiLimit_of_tendsto_hausdorffEDist hD⟩
 
 end PseudoEMetricSpace
+
+section PseudoMetricSpace
+
+variable [PseudoMetricSpace X]
+
+/-- The distances from a point of the inner limit to the sets tend to `0`. -/
+theorem tendsto_infDist_zero_of_mem_innerLimit {x : X} (hx : x ∈ innerLimit l C) :
+    Tendsto (fun i ↦ infDist x (C i)) l (𝓝 0) := by
+  simpa only [infDist, Function.comp_def, ENNReal.toReal_zero] using
+    (ENNReal.tendsto_toReal ENNReal.zero_ne_top).comp (mem_innerLimit_iff_tendsto_infEDist.1 hx)
+
+/-- The distances from a point of a Kuratowski limit to the sets tend to `0`. -/
+theorem IsKuratowskiLimit.tendsto_infDist_zero (h : IsKuratowskiLimit l C D) {x : X}
+    (hx : x ∈ D) : Tendsto (fun i ↦ infDist x (C i)) l (𝓝 0) :=
+  tendsto_infDist_zero_of_mem_innerLimit (mem_innerLimit_iff.2 (h.eventually_inter_nonempty x hx))
+
+/-- The distances from the points near a point outside the outer limit to the sets are eventually
+bounded below by a positive constant. The sets have to be nonempty, since `infDist x ∅ = 0`. -/
+theorem exists_pos_eventually_le_infDist_of_notMem_outerLimit (hne : ∀ᶠ i in l, (C i).Nonempty)
+    {x : X} (hx : x ∉ outerLimit l C) :
+    ∃ c > 0, ∀ᶠ y : ι × X in l ×ˢ 𝓝 x, c ≤ infDist y.2 (C y.1) := by
+  obtain ⟨U, hU, hCU⟩ : ∃ U ∈ 𝓝 x, ∀ᶠ i in l, ¬(C i ∩ U).Nonempty := by
+    simpa only [mem_outerLimit_iff, not_forall, not_frequently, exists_prop] using hx
+  obtain ⟨ε, hε, hεU⟩ := Metric.mem_nhds_iff.1 hU
+  refine ⟨ε / 2, half_pos hε, ?_⟩
+  filter_upwards [prod_mem_prod (inter_mem hCU hne) (ball_mem_nhds x (half_pos hε))]
+    with y ⟨⟨h1, h2⟩, h3⟩
+  refine (le_infDist h2).2 fun p hp ↦ not_lt.1 fun hlt ↦ h1 ⟨p, hp, hεU ?_⟩
+  have h4 := dist_triangle_left p x y.2
+  rw [mem_ball] at h3 ⊢
+  linarith
+
+/-- The distances from the points near a point outside a Kuratowski limit to the sets are eventually
+bounded below by a positive constant. The sets have to be nonempty, since `infDist x ∅ = 0`. -/
+theorem IsKuratowskiLimit.exists_pos_eventually_le_infDist (h : IsKuratowskiLimit l C D)
+    (hne : ∀ᶠ i in l, (C i).Nonempty) {x : X} (hx : x ∉ D) :
+    ∃ c > 0, ∀ᶠ y : ι × X in l ×ˢ 𝓝 x, c ≤ infDist y.2 (C y.1) :=
+  exists_pos_eventually_le_infDist_of_notMem_outerLimit hne fun hx' ↦
+    hx ((isKuratowskiLimit_iff_outerLimit_subset_and_subset_innerLimit.1 h).1 hx')
+
+end PseudoMetricSpace
 
 /-- If for each `x` some choice of nearest points in `C i` converges to a nearest point in the
 closed set `D`, then the sets converge to `D` in the sense of Kuratowski. -/

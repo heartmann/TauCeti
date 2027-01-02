@@ -5,20 +5,28 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import Mathlib.MeasureTheory.Integral.Bochner.Basic
+public import Mathlib.MeasureTheory.Integral.Bochner.Set
 import TauCeti.MeasureTheory.Integral.Bochner.Basic
 
 /-!
-# Differences of integrals under a dominated difference
+# Bounds for integrals under domination
 
 If `u` and `v` are almost everywhere strongly measurable and `‖u - v‖ ≤ g` almost everywhere with
 `g` integrable, then `‖∫ u - ∫ v‖ ≤ ∫ g`. Only the difference is dominated: `u` and `v` need not be
 integrable.
 
+If a function of two variables is bounded, for the first variable in a set `S` of finite measure, by
+an integrable function of the second variable, then its integral over `S` is an integrable function
+of the second variable as soon as it is almost everywhere strongly measurable.
+
 ## Main results
 
 * `MeasureTheory.AEStronglyMeasurable.norm_integral_sub_integral_le_of_norm_sub_le`: the bound
   above.
+* `MeasureTheory.integrable_setIntegral_of_forall_norm_le`: integrability of a dominated parametric
+  integral over a set of finite measure.
+* `MeasureTheory.norm_sub_integral_le_integral_of_ae_le`: a bound on the norm of the
+  difference from a constant integrates to a bound on the difference of the integral.
 -/
 
 public section
@@ -42,4 +50,46 @@ theorem AEStronglyMeasurable.norm_integral_sub_integral_le_of_norm_sub_le {α E 
   rw [← ofReal_norm]
   exact ENNReal.ofReal_le_ofReal hx
 
+/-- Let `H s ω` depend on a parameter `ω`, and be bounded for `s` in a set `S` of finite measure by
+an integrable function of `ω`. Then the integral of `H` over `S` is an integrable function of `ω`,
+provided it is almost everywhere strongly measurable. -/
+theorem integrable_setIntegral_of_forall_norm_le {ι Ω E : Type*} [MeasurableSpace ι]
+    [MeasurableSpace Ω] [NormedAddCommGroup E] [NormedSpace ℝ E] {P : Measure Ω} {μ : Measure ι}
+    {H : ι → Ω → E} {S : Set ι} (hS : μ S ≠ ⊤) {D : Ω → ℝ} (hD : Integrable D P)
+    (hHD : ∀ᵐ ω ∂P, ∀ s ∈ S, ‖H s ω‖ ≤ D ω)
+    (hm : AEStronglyMeasurable (fun ω ↦ ∫ s in S, H s ω ∂μ) P) :
+    Integrable (fun ω ↦ ∫ s in S, H s ω ∂μ) P :=
+  (hD.mul_const (μ.real S)).mono' hm
+    (hHD.mono fun _ h ↦ norm_setIntegral_le_of_norm_le_const hS.lt_top h)
+
 end MeasureTheory
+
+section
+open MeasureTheory Set Filter Topology
+open scoped ENNReal
+
+public section
+
+namespace MeasureTheory
+
+variable {E : Type*} [MeasurableSpace E]
+
+/-- On a probability space, take an a.e. strongly measurable function `g` with values in a
+complete real normed vector space. If an integrable function `w` bounds `‖a - g y‖` almost
+  everywhere,
+then `∫ y, w y ∂μ` bounds the distance from `a` to the integral of `g`. -/
+theorem norm_sub_integral_le_integral_of_ae_le {μ : Measure E} [IsProbabilityMeasure μ]
+    {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F] [CompleteSpace F]
+    {g : E → F} {w : E → ℝ} {a : F} (hg : AEStronglyMeasurable g μ) (hw : Integrable w μ)
+    (hgw : ∀ᵐ y ∂μ, ‖a - g y‖ ≤ w y) : ‖a - ∫ y, g y ∂μ‖ ≤ ∫ y, w y ∂μ := by
+  have hgi := integrable_of_norm_sub_le hg (integrable_const a) hw hgw
+  calc ‖a - ∫ y, g y ∂μ‖ = ‖∫ y, (a - g y) ∂μ‖ := by
+        rw [integral_sub (integrable_const a) hgi]
+        simp
+    _ ≤ ∫ y, w y ∂μ := norm_integral_le_of_norm_le hw hgw
+
+end MeasureTheory
+
+end
+
+end

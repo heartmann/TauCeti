@@ -9,6 +9,8 @@ module
 -- whose statement also needs `Matrix`, the `⊗[R]` notation and the `S`-algebra structure on
 -- `S ⊗[R] Matrix n n R`; this Mathlib file supplies all of them.
 public import Mathlib.RingTheory.MatrixAlgebra
+-- `IsBaseChange` appears in the statement of `TauCeti.Algebra.isBaseChange_mapMatrix`.
+public import Mathlib.RingTheory.IsTensorProduct
 -- `TauCeti.Algebra.TensorProduct.baseChangeTensorAlgEquiv` is one of the four steps of
 -- `TauCeti.Algebra.matrixCoeffBaseChangeAlgEquiv`, and a compiled definition may not refer to a
 -- privately imported one, hence the public import. It re-exports
@@ -29,6 +31,7 @@ public import Mathlib.LinearAlgebra.Matrix.Block
 import Mathlib.LinearAlgebra.Basis.VectorSpace
 import Mathlib.LinearAlgebra.Dimension.Constructions
 import Mathlib.LinearAlgebra.FreeModule.StrongRankCondition
+import TauCeti.RingTheory.TensorProduct.Maps
 
 /-!
 # Base change of a matrix algebra
@@ -46,11 +49,14 @@ Both directions are characterized on generators by the `simp` lemmas
 `TauCeti.Algebra.matrixBaseChangeAlgEquiv_tmul` and
 `TauCeti.Algebra.matrixBaseChangeAlgEquiv_symm_single`, so the definition need never be unfolded.
 The isomorphism is natural in `S`: an `R`-algebra map `S → S'` acts on the matrices entrywise
-(`TauCeti.Algebra.matrixBaseChangeAlgEquiv_rTensor`). Base change of the block-diagonal
+(`TauCeti.Algebra.matrixBaseChangeAlgEquiv_rTensor`). On units, with the tensor factors exchanged,
+it is `TauCeti.Algebra.matrixUnitsMulEquiv`. Base change of the block-diagonal
 representation `AlgHom.fromBlocks ρ₁ ρ₂` is block diagonal with the base changes of `ρ₁` and `ρ₂`
 as blocks (`TauCeti.Algebra.matrixBaseChangeAlgEquiv_map_fromBlocks`), and base change of a
 representation with block-triangular image is block triangular
 (`TauCeti.Algebra.blockTriangular_matrixBaseChangeAlgEquiv_map`).
+In terms of `IsBaseChange`, the entrywise map `Matrix n n R → Matrix n n S` is a base change
+(`TauCeti.Algebra.isBaseChange_mapMatrix`).
 
 The same statement with an arbitrary, possibly noncommutative, coefficient algebra `A` in place of
 `R` is `TauCeti.Algebra.matrixCoeffBaseChangeAlgEquiv`:
@@ -98,6 +104,12 @@ theorem matrixBaseChangeAlgEquiv_symm_single (i j : n) (x : S) :
     (matrixBaseChangeAlgEquiv R S n).symm (Matrix.single i j x) = x ⊗ₜ Matrix.single i j 1 := by
   simp [matrixBaseChangeAlgEquiv]
 
+/-- The entrywise map exhibits `Matrix n n S` as the base change to `S` of `Matrix n n R`. -/
+theorem isBaseChange_mapMatrix :
+    IsBaseChange S ((Algebra.ofId R S).mapMatrix (m := n)).toLinearMap :=
+  .of_equiv (matrixBaseChangeAlgEquiv R S n).toLinearEquiv fun M ↦ by
+    simpa using congrArg M.map (funext fun r ↦ (Algebra.ofId_apply S r).symm)
+
 variable {R S n} in
 /-- Extending scalars to matrices is natural in the commutative algebra: for an `R`-algebra map
 `φ : S → S'`, applying `φ` to the scalar factor of `S ⊗[R] Matrix n n R` applies it to the
@@ -110,6 +122,43 @@ theorem matrixBaseChangeAlgEquiv_rTensor {S' : Type*} [CommSemiring S'] [Algebra
   induction x using TensorProduct.inductionOn with
   | tmul s M => ext i j; simp
   | add x y hx hy => simp [hx, hy, Matrix.map_add]
+
+/-- The units of `Matrix n n R ⊗[R] S` are the invertible matrices over `S`. -/
+def matrixUnitsMulEquiv : (Matrix n n R ⊗[R] S)ˣ ≃* (Matrix n n S)ˣ :=
+  Units.mapEquiv ((Algebra.TensorProduct.comm R (Matrix n n R) S).toMulEquiv.trans
+    (matrixBaseChangeAlgEquiv R S n).toMulEquiv)
+
+variable {R S n} in
+/-- The matrix of a unit of `Matrix n n R ⊗[R] S`. -/
+@[simp]
+theorem coe_matrixUnitsMulEquiv (x : (Matrix n n R ⊗[R] S)ˣ) :
+    (matrixUnitsMulEquiv R S n x : Matrix n n S) = matrixBaseChangeAlgEquiv R S n
+      (Algebra.TensorProduct.comm R (Matrix n n R) S (x : Matrix n n R ⊗[R] S)) :=
+  (rfl)
+
+variable {R S n} in
+/-- The unit of `Matrix n n R ⊗[R] S` of an invertible matrix over `S`. -/
+@[simp]
+theorem coe_matrixUnitsMulEquiv_symm (x : (Matrix n n S)ˣ) :
+    ((matrixUnitsMulEquiv R S n).symm x : Matrix n n R ⊗[R] S) =
+      (Algebra.TensorProduct.comm R (Matrix n n R) S).symm
+        ((matrixBaseChangeAlgEquiv R S n).symm (x : Matrix n n S)) :=
+  (rfl)
+
+variable {R S n} in
+/-- The identification of the units of `Matrix n n R ⊗[R] S` with the invertible matrices over `S`
+is natural in `S`. -/
+theorem matrixUnitsMulEquiv_map {S' : Type*} [CommSemiring S'] [Algebra R S'] (φ : S →ₐ[R] S')
+    (x : (Matrix n n R ⊗[R] S)ˣ) :
+    matrixUnitsMulEquiv R S' n (Units.map
+        (Algebra.TensorProduct.map (.id R (Matrix n n R)) φ :
+          Matrix n n R ⊗[R] S →* Matrix n n R ⊗[R] S') x) =
+      Units.map (φ.mapMatrix (m := n) : Matrix n n S →* Matrix n n S')
+        (matrixUnitsMulEquiv R S n x) := by
+  ext1
+  simp only [coe_matrixUnitsMulEquiv, Units.coe_map, MonoidHom.coe_ofClass]
+  rw [Algebra.TensorProduct.comm_comp_map_apply, ← AlgHom.rTensor_toLinearMap_apply,
+    matrixBaseChangeAlgEquiv_rTensor, AlgHom.mapMatrix_apply]
 
 variable {R} in
 /-- **Scalar extension commutes with block sums**: after extending scalars to `S`, the

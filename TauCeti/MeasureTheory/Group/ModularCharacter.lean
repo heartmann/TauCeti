@@ -13,6 +13,7 @@ public import TauCeti.MeasureTheory.Measure.WithDensity
 public import TauCeti.Topology.Algebra.Group.Subgroup
 import TauCeti.MeasureTheory.Group.Measure
 import TauCeti.MeasureTheory.Measure.Count.Topology
+import TauCeti.MeasureTheory.Measure.Typeclasses.Finite
 import TauCeti.Topology.Instances.NNReal
 
 /-!
@@ -65,7 +66,7 @@ cover gives the right translation identity for every Haar measure on this group.
   homomorphism `f : G →* H`.
 * `ContinuousMulEquiv.modularCharacter_apply` gives invariance under isomorphisms.
 * `MeasureTheory.Measure.map_left_mul_eq_modularCharacter_inv_smul` describes left translation
-  of a right invariant measure.
+  of a right invariant measure finite on compact sets, on a σ-compact group.
 * `MeasureTheory.Measure.lintegral_modularCharacter_inv_mul_inv`: the inversion formula
   `∫ Δ(h⁻¹) f(h⁻¹) dμ(h) = ∫ f dμ` for a right invariant measure `μ`.
 * `TauCeti.le_ker_modularCharacter_of_isCompact` and `TauCeti.center_le_ker_modularCharacter`:
@@ -80,6 +81,8 @@ cover gives the right translation identity for every Haar measure on this group.
   its square has trivial modular character, so right translation by it preserves Haar measure.
 * `TauCeti.integral_mul_right_eq_modularCharacter_smul`: right translation of compactly
   supported integrands.
+* `TauCeti.integral_mul_mul_inv_eq_self_of_isCompact`: conjugation by an element of a compact
+  subgroup preserves the integrals of compactly supported integrands.
 * `TauCeti.integral_modularCharacter_smul_inv_eq_self` and
   `TauCeti.integral_inv_eq_integral_modularCharacter_smul`: the inversion formula on compactly
   supported integrands.
@@ -276,6 +279,16 @@ theorem integral_mul_right_eq_modularCharacter_smul {f : G → E} (hf : Continuo
     rw [map_smul, ← φ.integral_comp_comm hfi, ← φ.integral_comp_comm hgi]
     exact hreal (φ.continuous.comp hf) (hfc.comp_left φ.map_zero)
   · simp [integral_of_not_completeSpace hE]
+
+/-- **Conjugation by an element of a compact subgroup** preserves the integral of a compactly
+supported integrand against a left-invariant measure finite on compact sets, since the modular
+character is trivial on compact subgroups. The group itself need not be unimodular. -/
+theorem integral_mul_mul_inv_eq_self_of_isCompact {K : Subgroup G} (hK : IsCompact (K : Set G))
+    {k : G} (hk : k ∈ K) {f : G → E} (hf : Continuous f) (hfc : HasCompactSupport f) :
+    ∫ x, f (k * x * k⁻¹) ∂μ = ∫ x, f x ∂μ := by
+  have h := integral_mul_left_eq_self (μ := μ) (fun y ↦ f (y * k⁻¹)) k
+  rw [h, integral_mul_right_eq_modularCharacter_smul hf hfc,
+    modularCharacter_eq_one_of_mem_of_isCompact hK (K.inv_mem hk), NNReal.coe_one, one_smul]
 
 /-- The real-valued case of `integral_modularCharacter_smul_inv_eq_self` for a Haar measure:
 `∫ c(x) * F x⁻¹ dμ = ∫ F dμ` for a continuous compactly supported `F : G → ℝ`. -/
@@ -772,23 +785,36 @@ theorem _root_.Subgroup.modularCharacter_coe_subgroupOf {H K : Subgroup G} [Loca
       rw [Subgroup.subgroupOfContinuousMulEquivOfLe_apply, Subgroup.subgroupOfEquivOfLe_apply_coe]
   rw [← he, hmod, e.modularCharacter_apply]
 
-/-- A right invariant measure finite on compact sets scales under left
-translation by the modular character of the inverse. -/
-theorem Measure.map_left_mul_eq_modularCharacter_inv_smul [μ.IsMulRightInvariant]
-    [IsFiniteMeasureOnCompacts μ] (a : G) :
-    μ.map (a * ·) = Measure.modularCharacter a⁻¹ • μ := by
-  by_cases hμ : μ = 0
-  · simp [hμ]
-  have : NeZero μ.inv := ⟨(Measure.map_ne_zero_iff measurable_inv.aemeasurable).2 hμ⟩
-  have : μ.inv.IsHaarMeasure := {}
-  have he := Measure.map_right_mul_eq_modularCharacter_smul_of_regular μ.inv a⁻¹
+omit [SecondCountableTopology G] [T2Space G] in
+variable (μ) in
+/-- If right translation by `a⁻¹` scales the inverted measure `μ.inv` by the modular character, then
+left translation by `a` scales `μ` by the same factor `Δ(a⁻¹)`. -/
+theorem Measure.map_left_mul_eq_modularCharacter_inv_smul_of_inv (a : G)
+    (h : μ.inv.map (· * a⁻¹) = Measure.modularCharacter a⁻¹ • μ.inv) :
+    μ.map (a * ·) = Measure.modularCharacter a⁻¹ • μ :=
   calc
     μ.map (a * ·) = (μ.inv.map (· * a⁻¹)).inv := by
       rw [← Measure.map_inv_comp, Measure.inv_def (μ := μ.inv.map _),
         Measure.map_map measurable_inv (measurable_mul_const _)]
       simp only [Function.comp_def, mul_inv_rev, inv_inv]
-    _ = _ := by rw [he, Measure.inv_def, Measure.map_smul _ measurable_inv.aemeasurable,
+    _ = _ := by rw [h, Measure.inv_def, Measure.map_smul _ measurable_inv.aemeasurable,
       ← Measure.inv_def, Measure.inv_inv]
+
+omit [SecondCountableTopology G] [T2Space G] in
+/-- A right invariant measure finite on compact sets, on a σ-compact group, scales under left
+translation by the modular character of the inverse. For s-finite measures on second countable
+groups see `MeasureTheory.Measure.map_left_mul_eq_modularCharacter_inv_smul_of_sFinite`. -/
+theorem Measure.map_left_mul_eq_modularCharacter_inv_smul [SigmaCompactSpace G]
+    [μ.IsMulRightInvariant] [IsFiniteMeasureOnCompacts μ] (a : G) :
+    μ.map (a * ·) = Measure.modularCharacter a⁻¹ • μ := by
+  by_cases hμ : μ = 0
+  · simp [hμ]
+  obtain ⟨K, hK, hKμ⟩ := μ.inv.exists_isCompact_measure_ne_zero <|
+    (Measure.map_ne_zero_iff measurable_inv.aemeasurable).2 hμ
+  have := isOpenPosMeasure_of_mulLeftInvariant_of_compact K hK hKμ
+  have : μ.inv.IsHaarMeasure := {}
+  exact μ.map_left_mul_eq_modularCharacter_inv_smul_of_inv a <|
+    Measure.map_right_mul_eq_modularCharacter_smul_of_sigmaCompactSpace μ.inv a⁻¹
 
 /-- **The inversion formula for a right invariant measure**:
 `∫ Δ(h⁻¹) f(h⁻¹) dμ(h) = ∫ f dμ`, for every integrand. -/

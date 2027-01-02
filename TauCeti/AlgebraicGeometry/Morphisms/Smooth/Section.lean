@@ -5,16 +5,22 @@ Authors: The Tau Ceti contributors
 -/
 module
 
+public import Mathlib.AlgebraicGeometry.Geometrically.Integral
 public import Mathlib.AlgebraicGeometry.Morphisms.Smooth
 public import Mathlib.RingTheory.RegularLocalRing.Defs
-import Mathlib.AlgebraicGeometry.Morphisms.FinitePresentation
 public import Mathlib.RingTheory.Regular.RegularSequence
 import Mathlib.RingTheory.Regular.Flat
 public import TauCeti.AlgebraicGeometry.IdealSheaf.Affine
 public import TauCeti.AlgebraicGeometry.Morphisms.Smooth.StandardSmooth
 public import TauCeti.RingTheory.Smooth.Section
+import TauCeti.AlgebraicGeometry.Geometrically.Irreducible
 import TauCeti.AlgebraicGeometry.IdealSheaf.Stalk
+import TauCeti.AlgebraicGeometry.Morphisms.Smooth.GeometricallyIntegral
+import TauCeti.AlgebraicGeometry.Morphisms.Smooth.Locus.Basic
+import TauCeti.AlgebraicGeometry.Morphisms.Smooth.Locus.Dense
+import TauCeti.AlgebraicGeometry.Morphisms.StalkMap
 import TauCeti.AlgebraicGeometry.Scheme.Opens
+import TauCeti.AlgebraicGeometry.Scheme.Stalk.Section
 import TauCeti.RingTheory.Ideal.Maps
 import TauCeti.RingTheory.MvPolynomial.RegularSequence
 import TauCeti.RingTheory.RegularLocalRing.Retraction
@@ -26,14 +32,14 @@ On a standard smooth chart around a quasi-compact section, étale coordinates ge
 locally (`Scheme.Hom.exists_affineOpen_etale_mvPolynomial_ker_eq`).
 
 Let `f : X ⟶ S` be locally of finite presentation and let `σ : S ⟶ X` be a section of `f`. If
-`s` is a point of `S` such that the local rings of `S` at `s` and of `X` at `σ s` are both regular,
-then `f` is smooth at `σ s`. No flatness of `f` is assumed: the regularity of both local rings
-forces it at `σ s`.
+`s` is a point of `S` such that the local ring of `X` at `σ s` is regular, then `f` is smooth at
+`σ s`. Neither regularity of `S` at `s` nor flatness of `f` at `σ s` is assumed. Both follow, as
+the local ring of `S` at `s` is a retract of that of `X` at `σ s`.
 
-The local statement is `Algebra.IsSmoothAt.of_isRegularLocalRing`: the stalk map
-`𝒪_{S,s} → 𝒪_{X,σ s}` has the left inverse induced by `σ`, and a regular local algebra over a
-regular local ring with such a retraction is flat, with regular closed fibre whose residue field
-is that of the base.
+The local statement is `AlgHom.formallySmooth_of_isRegularLocalRing`: the stalk map
+`𝒪_{S,s} → 𝒪_{X,σ s}` has the left inverse induced by `σ`, and a regular local algebra with such a
+retraction is flat over its base, with regular closed fibre whose residue field is that of the
+base.
 
 The main application is to a regular model `X` of a curve over a discrete valuation ring `R`:
 every section of `X ⟶ Spec R`, for instance the extension of a rational point of the generic
@@ -41,14 +47,16 @@ fibre, lies in the smooth locus of the structure morphism, so the special fibre 
 it. Regularity of `X` cannot be dropped: the section `x = y = π` of the node `xy = π²` over `R`
 passes through its singular point.
 
+Over a field, an integral scheme with a rational point at which it is regular has a nonempty, hence
+dense, smooth locus, which is geometrically integral because it contains the rational point. So the
+scheme is geometrically integral, over imperfect fields too.
+
 ## Main results
 
 * `AlgebraicGeometry.Scheme.Hom.mem_smoothLocus_of_isRegularLocalRing`: a section passes through
-  the smooth locus at every point where the base and the source are regular.
-* `AlgebraicGeometry.Scheme.Hom.mem_smoothLocus_of_valuationRing`: a section passes through the
-  smooth locus at every point where the base is a valuation ring and the source is regular.
-* `AlgebraicGeometry.Scheme.Hom.range_subset_smoothLocus_of_isRegularLocalRing`: if the base and
-  the source have regular local rings, the image of every section lies in the smooth locus.
+  the smooth locus at every point where the source is regular.
+* `AlgebraicGeometry.Scheme.Hom.geometricallyIntegral_of_section_of_isRegularLocalRing`: an integral
+  scheme over a field with a rational point at which it is regular is geometrically integral.
 * `AlgebraicGeometry.Scheme.Hom.exists_isWeaklyRegular_and_ker_stalkMap_eq_ofList`: the ideal
   of a section of a smooth morphism is generated, in the local ring at a point of the section, by a
   regular sequence.
@@ -70,69 +78,46 @@ namespace AlgebraicGeometry.Scheme.Hom
 variable {X S : Scheme.{u}}
 
 /-- **A section passes through the smooth locus at its regular points.** Let `f : X ⟶ S` be
-locally of finite presentation with a section `σ`. If the local rings of `S` at `s` and of `X` at
-`σ s` are regular, then `σ s` lies in the smooth locus of `f`. -/
+locally of finite presentation with a section `σ`. If the local ring of `X` at `σ s` is regular,
+then `σ s` lies in the smooth locus of `f`. -/
 theorem mem_smoothLocus_of_isRegularLocalRing (f : X ⟶ S) [LocallyOfFinitePresentation f]
-    {σ : S ⟶ X} (hσ : σ ≫ f = 𝟙 S) (s : S) [IsRegularLocalRing (S.presheaf.stalk s)]
+    {σ : S ⟶ X} (hσ : σ ≫ f = 𝟙 S) (s : S)
     [IsRegularLocalRing (X.presheaf.stalk (σ s))] : σ s ∈ f.smoothLocus := by
-  have hfs : f (σ s) = s := by simp [← Scheme.Hom.comp_apply, hσ]
-  have : IsRegularLocalRing (S.presheaf.stalk (f (σ s))) := by rw [hfs]; infer_instance
-  -- the stalk map of `f` at `σ s` has a left inverse, induced by `σ`; `stalkMap_congr_hom`
-  -- transports `hσ` across the dependent stalk types via `stalkCongr`
-  have : IsIso (f.stalkMap (σ s) ≫ σ.stalkMap s) := by
-    rw [← Scheme.Hom.stalkMap_comp, Scheme.Hom.stalkMap_congr_hom _ _ hσ, Scheme.Hom.stalkMap_id]
-    exact IsIso.comp_isIso' (Iso.isIso_hom _) (IsIso.id _)
-  have hr : f.stalkMap (σ s) ≫ σ.stalkMap s ≫ inv (f.stalkMap (σ s) ≫ σ.stalkMap s) = 𝟙 _ := by
-    simp only [← Category.assoc, IsIso.hom_inv_id]
-  -- pass to affine charts around `s` and `σ s`
-  obtain ⟨_, ⟨U, hU, rfl⟩, hxU, -⟩ :=
-    S.isBasis_affineOpens.exists_subset_of_mem_open (Set.mem_univ (f (σ s))) isOpen_univ
-  obtain ⟨_, ⟨V, hV, rfl⟩, hxV, hVU⟩ :=
-    X.isBasis_affineOpens.exists_subset_of_mem_open hxU (U.is_open'.preimage f.continuous)
-  have := f.finitePresentation_appLE hU hV hVU
-  algebraize [(f.appLE U V hVU).hom]
-  rw [mem_smoothLocus, formallySmooth_stalkMap_iff U hU V hV hVU hxV]
-  let p := (hU.primeIdealOf ⟨f (σ s), hVU hxV⟩).asIdeal
-  let q := (hV.primeIdealOf ⟨σ s, hxV⟩).asIdeal
-  have : q.LiesOver p :=
-    ⟨congr($(IsAffineOpen.comap_primeIdealOf_appLE U hU V hV hVU hxV).asIdeal).symm⟩
-  let e := IsAffineOpen.arrowStalkMapIso f U hU V hV hVU hxV
-  have : IsRegularLocalRing (Localization.AtPrime p) :=
-    .of_ringEquiv (R := S.presheaf.stalk (f (σ s)))
-      (Arrow.leftFunc.mapIso e).commRingCatIsoToRingEquiv
-  have : IsRegularLocalRing (Localization.AtPrime q) :=
-    .of_ringEquiv (R := X.presheaf.stalk (σ s))
-      (Arrow.rightFunc.mapIso e).commRingCatIsoToRingEquiv
-  -- transport the left inverse along the identification of the stalk map with `R_p → S_q`
-  have hg := e.inv.w =≫ (σ.stalkMap s ≫ inv (f.stalkMap (σ s) ≫ σ.stalkMap s) ≫ e.hom.left)
-  simp only [Arrow.mk_hom, Category.assoc] at hg
-  rw [reassoc_of% hr, ← Arrow.comp_left, e.inv_hom_id, Arrow.id_left] at hg
-  exact Algebra.IsSmoothAt.of_isRegularLocalRing p q _ congr(($hg.symm).hom)
+  let := (f.stalkMap (σ s)).hom.toAlgebra
+  have := f.essFiniteType_stalkMap_toAlgebra (σ s)
+  -- the stalk map of `f` at `σ s` has a left inverse, induced by `σ`
+  have hr := f.stalkMap_comp_stalkMap_of_section hσ s
+  rw [← Iso.comp_inv_eq_id, Category.assoc] at hr
+  -- the algebra structure is given by the stalk map, so `hr` says that this map fixes scalars
+  let g : X.presheaf.stalk (σ s) →ₐ[S.presheaf.stalk (f (σ s))] S.presheaf.stalk (f (σ s)) :=
+    { (σ.stalkMap s ≫ (S.presheaf.stalkCongr _).inv).hom with
+      commutes' := fun r ↦ congr(($hr).hom r) }
+  exact f.mem_smoothLocus_iff_formallySmooth_stalkMap_toAlgebra.mpr
+    g.formallySmooth_of_isRegularLocalRing
 
-/-- **A section passes through the smooth locus over a valuation ring.** Let `f : X ⟶ S` be
-locally of finite presentation with a section `σ`. If the local ring of `S` at `s` is a valuation
-ring and the local ring of `X` at `σ s` is regular, then `σ s` lies in the smooth locus of `f`.
-No Noetherian hypothesis on `S` is needed: the local ring of `S` at `s` is a quotient of the
-Noetherian local ring of `X` at `σ s`, so it is a Noetherian valuation ring and hence regular. -/
-theorem mem_smoothLocus_of_valuationRing (f : X ⟶ S) [LocallyOfFinitePresentation f]
-    {σ : S ⟶ X} (hσ : σ ≫ f = 𝟙 S) (s : S) [IsDomain (S.presheaf.stalk s)]
-    [ValuationRing (S.presheaf.stalk s)] [IsRegularLocalRing (X.presheaf.stalk (σ s))] :
-    σ s ∈ f.smoothLocus := by
-  have : SurjectiveOnStalks (σ ≫ f) := by rw [hσ]; infer_instance
-  have := SurjectiveOnStalks.of_comp σ f
-  have := isNoetherianRing_of_surjective _ _ _ (σ.stalkMap_surjective s)
-  exact f.mem_smoothLocus_of_isRegularLocalRing hσ s
-
-/-- **Sections of a regular scheme over a regular base lie in the smooth locus.** If `f : X ⟶ S`
-is locally of finite presentation and all local rings of `S` and of `X` are regular, then the
-image of every section of `f` is contained in the smooth locus of `f`. -/
-theorem range_subset_smoothLocus_of_isRegularLocalRing (f : X ⟶ S)
-    [LocallyOfFinitePresentation f] {σ : S ⟶ X} (hσ : σ ≫ f = 𝟙 S)
-    [∀ s : S, IsRegularLocalRing (S.presheaf.stalk s)]
-    [∀ x : X, IsRegularLocalRing (X.presheaf.stalk x)] :
-    Set.range σ ⊆ f.smoothLocus := by
-  rintro _ ⟨s, rfl⟩
-  exact f.mem_smoothLocus_of_isRegularLocalRing hσ s
+/-- **An integral scheme over a field with a regular rational point is geometrically integral.**
+Let `X` be an integral scheme locally of finite presentation over a field `k`, with a section `σ` of
+`f : X ⟶ Spec k`. If the local ring of `X` at the image of `σ` is regular, then `X` is geometrically
+integral over `k`. The field need not be perfect. -/
+theorem geometricallyIntegral_of_section_of_isRegularLocalRing {k : Type u} [Field k]
+    (f : X ⟶ Spec (.of k)) [LocallyOfFinitePresentation f] [IsIntegral X] {σ : Spec (.of k) ⟶ X}
+    (hσ : σ ≫ f = 𝟙 _) (s : Spec (.of k)) [IsRegularLocalRing (X.presheaf.stalk (σ s))] :
+    GeometricallyIntegral f := by
+  have hs : σ s ∈ f.smoothLocus := f.mem_smoothLocus_of_isRegularLocalRing hσ s
+  have : Nonempty f.smoothLocus := ⟨⟨_, hs⟩⟩
+  have hdense : Dense (f.smoothLocus : Set X) := f.smoothLocus.isOpen.dense ⟨_, hs⟩
+  have hrange : Set.range σ ⊆ Set.range f.smoothLocus.ι := by
+    rintro _ ⟨t, rfl⟩
+    rwa [Scheme.Opens.range_ι, Subsingleton.elim t s]
+  -- The section factors through the smooth locus, which is therefore geometrically integral.
+  have : GeometricallyIntegral (f.smoothLocus.ι ≫ f) :=
+    TauCeti.AlgebraicGeometry.Smooth.geometricallyIntegral_of_section
+      (s := IsOpenImmersion.lift f.smoothLocus.ι σ hrange) (by simp [hσ])
+  have := Opens.isDominant_ι hdense
+  have := f.geometricallyReduced_of_dense_smoothLocus hdense
+  have := TauCeti.AlgebraicGeometry.GeometricallyIrreducible.of_comp_isDominant
+    f.smoothLocus.ι f
+  exact .of_geometricallyReduced_of_geometricallyIrreducible f
 
 section LocalCoordinates
 
@@ -161,7 +146,9 @@ theorem exists_affineOpen_etale_mvPolynomial_ker_eq {d : ℕ} (hs : s ≫ f = �
       { (s.appLE V W hsV.ge).hom with commutes' a := congr($hσ a) }
   let V' : X.affineOpens := ⟨X.basicOpen r, V.property.basicOpen r⟩
   have hleV : V'.val ≤ V.val := X.basicOpen_le r
-  have hsV' : s ⁻¹ᵁ V'.val = W.val := preimage_basicOpen_eq_of_appLE_eq_one s hsV hr
+  have hsV' : s ⁻¹ᵁ V'.val = W.val :=
+    ((s.preimage_mono hleV).trans_eq hsV).antisymm
+      ((s.isUnit_appLE_iff_le_preimage_basicOpen hsV.ge r).mp (hr ▸ isUnit_one))
   have := V.property.isLocalization_basicOpen r
   let := (f.appLE W.val V'.val (hleV.trans e)).hom.toAlgebra
   have : IsScalarTower Γ(S, W) Γ(X, V) Γ(X, V') := .of_algebraMap_eq' <| by
@@ -229,7 +216,7 @@ theorem exists_isWeaklyRegular_and_ker_stalkMap_eq_ofList (p : Y ⟶ X) [Smooth 
     Ideal.map_le_iff_le_comap.mpr (Ideal.span_le.mpr (Set.range_subset_iff.mpr hφX))
   -- `r` is invertible at `s x`, since its basic open contains the section over `W`.
   have hrx : IsUnit (Y.presheaf.germ V (s x) hxV r) := (Y.mem_basicOpen _ _ hxV).mp <|
-    (s.preimage_basicOpen_eq_of_appLE_eq_one hsV hr).ge hxW
+    (s.isUnit_appLE_iff_le_preimage_basicOpen hsV.ge r).mp (hr ▸ isUnit_one) hxW
   rw [← Ideal.map_ofList, ← Ideal.map_ofList, hvars,
     s.ker_stalkMap_eq_map_ker_appLE_of_surjective V.property W.property hsV.ge hsurj hxW]
   -- The algebra maps are `φ` and the germ map, by definition of the algebra structures above.

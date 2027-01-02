@@ -24,9 +24,12 @@ conjugation `a ↦ u a u` by a self-adjoint unitary `u`.
 
 ## Main declarations
 
+* `TauCeti.StarGrading.GradedDerives`: preservation of a set by the graded commutator with a
+  homogeneous element.
 * `TauCeti.StarGrading A`: a grading, an involutive `⋆`-automorphism, coerced to functions through
   `EquivLike`, `AlgEquivClass` and `StarRingEquivClass` instances; `StarGrading.trivial`, and
-  `StarGrading.op`, the grading of `Aᵐᵒᵖ` induced by a grading of `A`.
+  `StarGrading.op`, the grading of `Aᵐᵒᵖ` induced by a grading of `A`, and
+  `StarGrading.restrict`, the restriction to a `⋆`-subalgebra stable under the grading.
 * `TauCeti.StarGrading.even`, `odd`: the even `⋆`-subalgebra and the odd subspace, with the parity
   rules `mul_mem_even_of_mem_odd`, `mul_mem_odd_of_mem_even_of_mem_odd`,
   `mul_mem_odd_of_mem_odd_of_mem_even`, `star_mem_odd`.
@@ -38,7 +41,7 @@ conjugation `a ↦ u a u` by a self-adjoint unitary `u`.
   odd elements anticommute with `u` (`mem_odd_ofSelfAdjointUnitary_iff`).
 * `TauCeti.StarGrading.IsGradedHom`: star homomorphisms commuting with the gradings, with
   `isGradedHom_iff`, `IsGradedHom.map_apply`, `IsGradedHom.map_mem_even`, `map_mem_odd`,
-  `IsGradedHom.id`, `IsGradedHom.comp`.
+  `IsGradedHom.map_gradedDerives`, `IsGradedHom.id`, `IsGradedHom.comp`.
 
 ## References
 
@@ -116,6 +119,18 @@ def op : StarGrading Aᵐᵒᵖ where
 
 @[simp] theorem op_trivial : (trivial A).op = trivial Aᵐᵒᵖ := ext fun _ ↦ by simp
 
+/-- The restriction of a grading to a `⋆`-subalgebra stable under it. -/
+def restrict (B : NonUnitalStarSubalgebra ℂ A) (h : ∀ b ∈ B, γ b ∈ B) : StarGrading B :=
+  let f : B →⋆ₙₐ[ℂ] B := (γ.toStarAlgEquiv.toNonUnitalStarAlgHom.comp
+    (NonUnitalStarSubalgebraClass.subtype B)).codRestrict B fun b ↦ h b b.property
+  have hf : f.comp f = .id ℂ B :=
+    NonUnitalStarAlgHom.ext fun b ↦ Subtype.ext (γ.apply_apply (b : A))
+  { toStarAlgEquiv := StarAlgEquiv.ofNonUnitalStarAlgHom f f hf hf
+    apply_apply' b := Subtype.ext (γ.apply_apply (b : A)) }
+
+@[simp] theorem coe_restrict_apply (B : NonUnitalStarSubalgebra ℂ A) (h : ∀ b ∈ B, γ b ∈ B)
+    (b : B) : (γ.restrict B h b : A) = γ b := (rfl)
+
 /-! ### Even and odd elements -/
 
 /-- The even part `{a | γ a = a}` of a grading, a `⋆`-subalgebra: the equalizer of `γ` and the
@@ -161,6 +176,52 @@ theorem eq_zero_of_mem_even_of_mem_odd {a : A} (he : a ∈ γ.even) (ho : a ∈ 
   simpa using h2
 
 theorem mem_even_trivial (a : A) : a ∈ (trivial A).even := mem_even.mpr (trivial_apply a)
+
+section Derives
+
+variable (γ)
+
+/-- A homogeneous element `d` *graded-derives* a set `B` if the graded commutator of `d` with every
+element of `B` lies in `B`: this is `d * b - b * d` for even `d`, and `d * b - γ b * d` for odd
+`d`. -/
+def GradedDerives (B : Set A) (d : A) : Prop :=
+  d ∈ γ.even ∧ (∀ b ∈ B, d * b - b * d ∈ B) ∨ d ∈ γ.odd ∧ ∀ b ∈ B, d * b - γ b * d ∈ B
+
+variable {γ}
+
+/-- Unfolding formula for `TauCeti.StarGrading.GradedDerives`. -/
+theorem gradedDerives_iff {B : Set A} {d : A} :
+    γ.GradedDerives B d ↔
+      d ∈ γ.even ∧ (∀ b ∈ B, d * b - b * d ∈ B) ∨ d ∈ γ.odd ∧ ∀ b ∈ B, d * b - γ b * d ∈ B :=
+  Iff.rfl
+
+/-- For even elements the graded commutator is the ordinary commutator. -/
+theorem gradedDerives_iff_of_mem_even {B : Set A} {d : A} (hd : d ∈ γ.even) :
+    γ.GradedDerives B d ↔ ∀ b ∈ B, d * b - b * d ∈ B := by
+  refine ⟨fun h ↦ ?_, fun h ↦ Or.inl ⟨hd, h⟩⟩
+  rcases h with ⟨-, h⟩ | ⟨ho, h⟩
+  · exact h
+  · simpa only [eq_zero_of_mem_even_of_mem_odd hd ho, zero_mul, mul_zero] using h
+
+/-- For odd elements the second term in the graded commutator is twisted by the grading. -/
+theorem gradedDerives_iff_of_mem_odd {B : Set A} {d : A} (hd : d ∈ γ.odd) :
+    γ.GradedDerives B d ↔ ∀ b ∈ B, d * b - γ b * d ∈ B := by
+  refine ⟨fun h ↦ ?_, fun h ↦ Or.inr ⟨hd, h⟩⟩
+  rcases h with ⟨he, h⟩ | ⟨-, h⟩
+  · simpa only [eq_zero_of_mem_even_of_mem_odd he hd, zero_mul, mul_zero] using h
+  · exact h
+
+/-- Zero graded-derives every set containing zero. -/
+theorem gradedDerives_zero {B : Set A} (h : 0 ∈ B) : γ.GradedDerives B 0 :=
+  (gradedDerives_iff_of_mem_even (zero_mem _)).mpr fun _ _ ↦ by simpa using h
+
+/-- For the trivial grading, graded-deriving `B` is deriving `B`. -/
+@[simp]
+theorem gradedDerives_trivial {B : Set A} {d : A} :
+    (trivial A).GradedDerives B d ↔ ∀ b ∈ B, d * b - b * d ∈ B := by
+  exact gradedDerives_iff_of_mem_even (mem_even_trivial d)
+
+end Derives
 
 /-! ### The even/odd decomposition -/
 
@@ -302,6 +363,18 @@ theorem IsGradedHom.map_mem_even {φ : A →⋆ₙₐ[ℂ] B} (hφ : IsGradedHom
 theorem IsGradedHom.map_mem_odd {φ : A →⋆ₙₐ[ℂ] B} (hφ : IsGradedHom γ δ φ) {a : A}
     (ha : a ∈ γ.odd) : φ a ∈ δ.odd := by
   rw [mem_odd, ← hφ.map_apply, mem_odd.mp ha, map_neg]
+
+/-- A graded star homomorphism carries an element graded-deriving `s` to one graded-deriving the
+image of `s`. -/
+theorem IsGradedHom.map_gradedDerives {φ : A →⋆ₙₐ[ℂ] B} (hφ : IsGradedHom γ δ φ) {s : Set A}
+    {d : A} (hd : γ.GradedDerives s d) : δ.GradedDerives (φ '' s) (φ d) := by
+  rcases gradedDerives_iff.mp hd with ⟨hde, hds⟩ | ⟨hdo, hds⟩
+  · refine gradedDerives_iff.mpr (.inl ⟨hφ.map_mem_even hde, ?_⟩)
+    rintro _ ⟨b, hb, rfl⟩
+    exact ⟨_, hds b hb, by rw [map_sub, map_mul, map_mul]⟩
+  · refine gradedDerives_iff.mpr (.inr ⟨hφ.map_mem_odd hdo, ?_⟩)
+    rintro _ ⟨b, hb, rfl⟩
+    exact ⟨_, hds b hb, by rw [map_sub, map_mul, map_mul, hφ.map_apply]⟩
 
 variable (γ) in
 theorem IsGradedHom.id : IsGradedHom γ γ (.id ℂ A) := isGradedHom_iff.mpr fun _ ↦ rfl

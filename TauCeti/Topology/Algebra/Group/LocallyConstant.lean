@@ -8,11 +8,12 @@ module
 public import Mathlib.Algebra.Algebra.Hom
 public import Mathlib.Algebra.Group.Subgroup.Pointwise
 public import Mathlib.GroupTheory.OrderOfElement
-public import Mathlib.Topology.Algebra.ClopenNhdofOne
+public import Mathlib.Topology.Algebra.OpenSubgroup
 public import Mathlib.Topology.CompactOpen
 public import TauCeti.Topology.LocallyConstant.Basic
 public import TauCeti.Topology.LocallyConstant.Compact
 import Mathlib.Topology.Separation.Connected
+import TauCeti.Topology.Algebra.Group.OpenSubgroup.FiniteIndex
 import TauCeti.Topology.ContinuousMap.LocallyConstant
 
 /-!
@@ -24,7 +25,9 @@ additive form). Such a homomorphism whose kernel is open is locally constant, ev
 is only a `MulOneClass` (`MonoidHom.isLocallyConstant_of_isOpen_ker`, with its additive form). Open
 kernels are preserved by composition with a homomorphism out of the codomain
 (`MonoidHom.isOpen_ker_comp_left`, with its additive form) and by taking integer multiples of
-additive homomorphisms into an additive commutative group. On a compact group a homomorphism with
+additive homomorphisms into an additive commutative group. Composition with a continuous open
+homomorphism into the domain preserves and reflects open kernels (`MonoidHom.isOpen_ker_comp_iff`,
+with its additive form). On a compact group a homomorphism with
 open kernel has finite range (`MonoidHom.finite_range_of_isOpen_ker`), and when its codomain is a
 commutative monoid it has finite order (`MonoidHom.isOfFinOrder_of_isOpen_ker`). The image of a
 compact subgroup is finite when the kernel is open relative to it
@@ -102,6 +105,16 @@ that of `f`. -/]
 theorem isOpen_ker_comp_left {B : Type*} [MulOneClass A] [MulOneClass B] {f : G →* A}
     (hf : IsOpen (f.ker : Set G)) (g : A →* B) : IsOpen ((g.comp f).ker : Set G) :=
   Subgroup.isOpen_mono (fun x hx ↦ by simp [mem_ker.mp hx]) hf
+
+/-- The composite of a homomorphism `χ` with a continuous open homomorphism `f` into its domain has
+open kernel exactly when `χ` does. -/
+@[to_additive /-- The composite of an additive homomorphism `χ` with a continuous open additive
+homomorphism `f` into its domain has open kernel exactly when `χ` does. -/]
+theorem isOpen_ker_comp_iff {G' : Type*} [Group G'] [TopologicalSpace G'] [MulOneClass A]
+    (χ : G →* A) {f : G' →* G} (hf : Continuous f) (hf' : IsOpenMap f) :
+    IsOpen ((χ.comp f).ker : Set G') ↔ IsOpen (χ.ker : Set G) := by
+  rw [← comap_ker]
+  exact ⟨fun h ↦ Subgroup.isOpen_mono (Subgroup.map_comap_le _ _) (hf' _ h), fun h ↦ h.preimage hf⟩
 
 /-- A homomorphism with open kernel is locally constant. -/
 @[to_additive /-- An additive homomorphism with open kernel is locally constant. -/]
@@ -378,18 +391,18 @@ end TauCeti
 
 namespace IsLocallyConstant
 
-variable {G : Type*} [Group G] [TopologicalSpace G] [IsTopologicalGroup G] [CompactSpace G]
+variable {G : Type*} [Group G] [TopologicalSpace G] [ContinuousMul G] [CompactSpace G]
   {A : Type*}
 
-/-- A locally constant function on a compact topological group factors through the quotient by
-an open normal subgroup. -/
+/-- A locally constant function on a compact group with continuous multiplication factors through
+the quotient by an open normal subgroup. -/
 theorem exists_comp_quotientMk_eq {f : G → A} (hf : IsLocallyConstant f) :
     ∃ (U : OpenNormalSubgroup G) (g : G ⧸ U.toSubgroup → A), g ∘ (↑) = f := by
   -- The open stabilizer `S` of `f` under right translation contains an open normal subgroup.
   let S : OpenSubgroup G :=
     ⟨TauCeti.rightTranslationStabilizer f, TauCeti.isOpen_rightTranslationStabilizer hf⟩
-  obtain ⟨U, hU⟩ :=
-    IsTopologicalGroup.exist_openNormalSubgroup_sub_clopen_nhds_of_one S.isClopen S.one_mem
+  have := S.finiteIndex_toSubgroup
+  obtain ⟨U, hU, -⟩ := S.exists_openNormalSubgroup_le
   have hrel : ∀ x y : G, QuotientGroup.leftRel U.toSubgroup x y → f x = f y := fun x y hxy ↦ by
     simpa using (TauCeti.mem_rightTranslationStabilizer.mp
       (hU (QuotientGroup.leftRel_apply.mp hxy)) x).symm
@@ -399,17 +412,17 @@ end IsLocallyConstant
 
 namespace TauCeti
 
-variable {G : Type*} [Group G] [TopologicalSpace G] [IsTopologicalGroup G] [CompactSpace G]
+variable {G : Type*} [Group G] [TopologicalSpace G] [CompactSpace G]
 
-/-- A function on a compact topological group is locally constant exactly when it factors
-through the finite quotient by some open normal subgroup. -/
-theorem isLocallyConstant_iff_exists_comp_quotientMk_eq {A : Type*} {f : G → A} :
+/-- A function on a compact group with continuous multiplication is locally constant exactly when it
+factors through the finite quotient by some open normal subgroup. -/
+theorem isLocallyConstant_iff_exists_comp_quotientMk_eq [ContinuousMul G] {A : Type*} {f : G → A} :
     IsLocallyConstant f ↔ ∃ (U : OpenNormalSubgroup G) (g : G ⧸ U.toSubgroup → A), g ∘ (↑) = f := by
   refine ⟨IsLocallyConstant.exists_comp_quotientMk_eq, ?_⟩
   rintro ⟨U, g, rfl⟩
   exact (IsLocallyConstant.of_discrete g).comp_continuous QuotientGroup.continuous_mk
 
-variable [TotallyDisconnectedSpace G]
+variable [IsTopologicalGroup G] [TotallyDisconnectedSpace G]
 
 /-- **Density of cylinder functions.** On a profinite group, the continuous functions that factor
 through the quotient by some open normal subgroup are dense in `C(G, R)` for every topological

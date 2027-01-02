@@ -6,6 +6,7 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.ModelTheory.Fraisse
+public import TauCeti.ModelTheory.Basic
 import Mathlib.Data.Set.Finite.Range
 
 /-!
@@ -22,7 +23,9 @@ class is hereditary, and it has joint embedding or amalgamation exactly when the
 satisfy the corresponding condition. For heredity, the condition is that every finitely generated
 substructure of a representative is isomorphic to a representative. A countable family has
 countably many isomorphism classes in its closure. So the closure of a countable nonempty family
-satisfying these conditions is a Fraïssé class (`isFraisse_representativeClass`).
+satisfying these conditions is a Fraïssé class (`isFraisse_representativeClass`). Conversely,
+every nonempty isomorphism-invariant class with countably many isomorphism classes, in particular
+every Fraïssé class, is the closure of a sequence (`exists_representativeClass_eq`).
 
 When the age of a structure `M` lies in the closure, every finite tuple of `M`, repeated
 coordinates allowed, factors through an embedding of some representative, and injective tuples
@@ -53,6 +56,8 @@ decision procedure for isomorphism is needed, and no canonical representative is
   are equivalent to conditions on the representatives.
 * `FirstOrder.Language.representativeClass_countable_quotient`: a countable family has countably
   many isomorphism classes in its closure.
+* `FirstOrder.Language.exists_representativeClass_eq`: conversely, a nonempty
+  isomorphism-invariant class with countably many isomorphism classes is the closure of a sequence.
 * `FirstOrder.Language.isFraisse_representativeClass`: the closure of a countable nonempty family
   satisfying the representative conditions is a Fraïssé class.
 * `FirstOrder.Language.exists_factor_tuple_of_age_subset` and
@@ -167,6 +172,24 @@ theorem representativeClass_countable_quotient [Countable I] :
   rintro _ ⟨M, ⟨i, ⟨e⟩⟩, rfl⟩
   exact ⟨i, Quotient.sound ⟨e.symm⟩⟩
 
+/-- **Countable representatives.** A nonempty class of structures that is invariant under
+isomorphism and has countably many isomorphism classes is the isomorphism closure of a sequence of
+structures. -/
+theorem exists_representativeClass_eq {K : Set (Bundled.{w} L.Structure)}
+    (hK : ∀ M N : Bundled.{w} L.Structure, Nonempty (M ≃[L] N) → M ∈ K → N ∈ K)
+    (hcount : (Quotient.mk' '' K).Countable) (hne : K.Nonempty) :
+    ∃ G : ℕ → Bundled.{w} L.Structure, representativeClass G = K := by
+  -- The representatives are Mathlib's chosen representatives `Quotient.out` of the isomorphism
+  -- classes, so no decision procedure for isomorphism is involved.
+  obtain ⟨q, hq⟩ := hcount.exists_eq_range (hne.image _)
+  have hmem n : (q n).out ∈ K := by
+    obtain ⟨M, hM, hMq⟩ : q n ∈ Quotient.mk' '' K := hq ▸ Set.mem_range_self n
+    exact hK M _ (Quotient.exact (hMq.trans (q n).out_eq.symm)) hM
+  refine ⟨fun n => (q n).out, Set.Subset.antisymm (fun M ⟨n, ⟨e⟩⟩ => hK _ _ ⟨e.symm⟩ (hmem n))
+    fun M hM => ?_⟩
+  obtain ⟨n, hn⟩ : Quotient.mk' M ∈ Set.range q := hq ▸ Set.mem_image_of_mem _ hM
+  exact ⟨n, Quotient.exact (hn.symm.trans (q n).out_eq.symm)⟩
+
 /-- **Hereditary property.** The isomorphism closure is hereditary exactly when every finitely
 generated substructure of a representative is isomorphic to a representative. -/
 theorem hereditary_representativeClass_iff :
@@ -202,17 +225,14 @@ theorem amalgamation_representativeClass_iff :
   refine ⟨fun h i j k f g => ?_, fun hap => ?_⟩
   · obtain ⟨Q, a, b, ⟨l, ⟨e⟩⟩, hab⟩ := h _ _ _ f g (mem_representativeClass i)
       (mem_representativeClass j) (mem_representativeClass k)
-    refine ⟨l, e.toEmbedding.comp a, e.toEmbedding.comp b, ?_⟩
-    rw [Embedding.comp_assoc, hab, ← Embedding.comp_assoc]
+    exact ⟨l, e.toEmbedding.comp a, e.toEmbedding.comp b,
+      Embedding.comp_comp_eq_of_comp_eq e.toEmbedding hab⟩
   rintro M N P f g ⟨i, ⟨eM⟩⟩ ⟨j, ⟨eN⟩⟩ ⟨k, ⟨eP⟩⟩
   obtain ⟨l, a, b, h⟩ := hap i j k
     (eN.toEmbedding.comp (f.comp eM.symm.toEmbedding))
     (eP.toEmbedding.comp (g.comp eM.symm.toEmbedding))
-  refine ⟨F l, a.comp eN.toEmbedding, b.comp eP.toEmbedding, mem_representativeClass l, ?_⟩
-  ext x
-  have hx := congrArg (fun h : F i ↪[L] F l => h (eM x)) h
-  simpa only [Embedding.comp_apply, Language.Equiv.coe_toEmbedding,
-    Language.Equiv.symm_apply_apply] using hx
+  exact ⟨F l, a.comp eN.toEmbedding, b.comp eP.toEmbedding, mem_representativeClass l,
+    Equiv.comp_toEmbedding_comp_eq_comp_toEmbedding_comp eM eN eP h⟩
 
 variable (F) in
 /-- **Fraïssé classes from representatives.** A countable nonempty family of finitely generated

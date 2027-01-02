@@ -47,6 +47,11 @@ Monticone.
   `Πʳ i, [R i, A i]` when every `C i` is open and `A i ⊆ C i` cofinitely, and compact in
   `Πʳ i, [R i, A i]_[𝓕]` when every `C i` is compact and `C i ⊆ A i` `𝓕`-eventually, with no
   openness assumption on `A i`.
+* `RestrictedProduct.box_mul_box`: the product of two boxes is the box of coordinatewise products,
+  if `𝓕`-eventually the first factor contains `A i` and the second contains `1`.
+* `RestrictedProduct.isClopen_forall_imp_mem`: the points of `Πʳ i, [R i, A i]` whose coordinates
+  at a given set of indices lie in the reference sets form a clopen set, if these reference sets
+  are clopen.
 * `RestrictedProduct.hasBasis_nhds_open_box` and
   `RestrictedProduct.isTopologicalBasis_cofiniteOpenBoxes`: when `A i` is open for cofinitely many
   `i`, the open cofinitely-`A i` boxes form a neighbourhood basis at every point and a topological
@@ -283,6 +288,36 @@ theorem preimage_inv_box [∀ i, Inv (G i)] [∀ i, InvMemClass (S i) (G i)] (C 
     Inv.inv ⁻¹' (box C : Set (Πʳ i, [G i, B i]_[𝓕])) = box (fun i ↦ Inv.inv ⁻¹' C i) := by
   simp
 
+open scoped Pointwise in
+/-- **The product of two boxes** in a restricted product is the box of coordinatewise products, if
+the factors of the first box contain the reference sets and those of the second contain `1`, for
+`𝓕`-eventually all indices. Every point of the larger box is then the product of two elements of the
+restricted product, because at almost all indices the second factor can be chosen to be `1`. -/
+@[to_additive
+  /-- **The sum of two boxes** in a restricted product is the box of coordinatewise sums, if the
+  factors of the first box contain the reference sets and those of the second contain `0`, for
+  `𝓕`-eventually all indices. Every point of the larger box is then the sum of two elements of the
+  restricted product, because at almost all indices the second summand can be chosen to be `0`. -/]
+theorem box_mul_box [∀ i, MulOneClass (G i)] [∀ i, SubmonoidClass (S i) (G i)]
+    {C D : ∀ i, Set (G i)} (hC : ∀ᶠ i in 𝓕, (B i : Set (G i)) ⊆ C i) (hD : ∀ᶠ i in 𝓕, 1 ∈ D i) :
+    (box C * box D : Set (Πʳ i, [G i, B i]_[𝓕])) = box fun i ↦ C i * D i := by
+  refine Subset.antisymm ?_ fun x hx ↦ ?_
+  · rintro _ ⟨c, hc, d, hd, rfl⟩ i
+    exact mul_mem_mul (hc i) (hd i)
+  · have h (i : ι) : ∃ c ∈ C i, ∃ d ∈ D i, c * d = x i ∧
+        (x i ∈ C i → 1 ∈ D i → c = x i ∧ d = 1) := by
+      by_cases hi : x i ∈ C i ∧ 1 ∈ D i
+      · exact ⟨x i, hi.1, 1, hi.2, mul_one _, fun _ _ ↦ ⟨rfl, rfl⟩⟩
+      · obtain ⟨c, hc, d, hd, hcd⟩ := hx i
+        exact ⟨c, hc, d, hd, hcd, fun h₁ h₂ ↦ absurd ⟨h₁, h₂⟩ hi⟩
+    choose c hc d hd hcd h1 using h
+    have hev : ∀ᶠ i in 𝓕, c i ∈ B i ∧ d i ∈ B i := by
+      filter_upwards [hC, hD, x.eventually] with i hCi hDi hxi
+      obtain ⟨hci, hdi⟩ := h1 i (hCi hxi) hDi
+      exact ⟨hci ▸ hxi, hdi ▸ one_mem _⟩
+    exact ⟨⟨c, hev.mono fun _ h ↦ h.1⟩, hc, ⟨d, hev.mono fun _ h ↦ h.2⟩, hd,
+      RestrictedProduct.ext _ _ hcd⟩
+
 /-- Preimage of a box under scalar action in a restricted product is the box of coordinatewise
 scalar-action preimages. -/
 @[to_additive (attr := simp)
@@ -342,6 +377,24 @@ theorem isOpen_box {C : ∀ i, Set (R i)} (hC : ∀ i, IsOpen (C i))
   simp_rw +instances [topologicalSpace_eq_iSup cofinite, isOpen_iSup_iff, isOpen_coinduced,
     preimage_inclusion_box]
   exact fun _ hS ↦ isOpen_box_of_principal hS hC hAC
+
+/-- If the reference sets `A i` are clopen for all `i` satisfying `p`, the points `x` with
+`x i ∈ A i` for all such `i` form a clopen subset of the restricted product. -/
+theorem isClopen_forall_imp_mem {p : ι → Prop} (hA : ∀ i, p i → IsClopen (A i)) :
+    IsClopen {x : Πʳ i, [R i, A i] | ∀ i, p i → x i ∈ A i} := by
+  classical
+  have h : {x : Πʳ i, [R i, A i] | ∀ i, p i → x i ∈ A i} =
+      box fun i ↦ if p i then A i else univ := by
+    ext x
+    rw [mem_box]
+    refine forall_congr' fun i ↦ ?_
+    by_cases hi : p i <;> simp [hi]
+  have hC (i) : IsClopen (if p i then A i else univ) := by
+    split_ifs with hi
+    exacts [hA i hi, isClopen_univ]
+  rw [h]
+  exact ⟨isClosed_box fun i ↦ (hC i).isClosed, isOpen_box (fun i ↦ (hC i).isOpen)
+    (.of_forall fun i ↦ by split_ifs <;> simp)⟩
 
 /-- Outside a finite set of indices, all coordinates of a compact subset of a restricted
 product belong to every open set containing the corresponding reference set. -/

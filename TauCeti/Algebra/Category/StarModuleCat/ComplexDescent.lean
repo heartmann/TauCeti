@@ -205,4 +205,28 @@ includes naturality and both triangle identities. -/
 @[simp] theorem complexDescent_counitIso :
     complexDescent.counitIso = complexificationCounitIso := rfl
 
+/-- Complexification is an equivalence of categories. -/
+instance : complexificationFunctor.{u}.IsEquivalence :=
+  inferInstanceAs complexDescent.functor.IsEquivalence
+
+/-- Taking the real fixed vectors is an equivalence of categories. -/
+instance : realPointsFunctor.{u}.IsEquivalence :=
+  inferInstanceAs complexDescent.inverse.IsEquivalence
+
+/-- Taking the real fixed vectors preserves the dimension, including infinite cardinals. -/
+@[simp] theorem rank_realPointsFunctor_obj (V : StarModuleCat.{u} ℂ) :
+    Module.rank ℝ (realPointsFunctor.obj V) = Module.rank ℂ V :=
+  (starLinearEquiv_involutive V).rank_realPoints
+
+/-- The real dimension of the fixed vectors equals the complex dimension of the space. -/
+@[simp] theorem finrank_realPointsFunctor_obj (V : StarModuleCat.{u} ℂ) :
+    Module.finrank ℝ (realPointsFunctor.obj V) = Module.finrank ℂ V :=
+  finrank_realPoints (starLinearEquiv_involutive V)
+
+/-- A complex vector space with conjugation is finite-dimensional precisely when its
+real space of fixed vectors is finite-dimensional. -/
+@[simp] theorem finite_realPointsFunctor_obj_iff (V : StarModuleCat.{u} ℂ) :
+    Module.Finite ℝ (realPointsFunctor.obj V) ↔ Module.Finite ℂ V :=
+  (starLinearEquiv_involutive V).finite_realPoints_iff
+
 end TauCeti

@@ -7,6 +7,7 @@ module
 
 public import TauCeti.Algebra.AlgebraicGroup.Chevalley.BigCell.Uniqueness
 public import TauCeti.Algebra.AlgebraicGroup.Chevalley.Congruence
+import TauCeti.Algebra.AlgebraicGroup.Chevalley.BigCell.Isomorphism
 import TauCeti.Algebra.AlgebraicGroup.Chevalley.OrderedProduct
 import TauCeti.Algebra.AlgebraicGroup.Chevalley.Presentation.Subsystem
 import TauCeti.LinearAlgebra.RootSystem.SimplyConnectedRootDatum.WeightDegree
@@ -32,16 +33,18 @@ ordered root coordinates are unique over `A ⧸ I`
 
 Consequently `Ω(A) ∩ G(A, I) ⊆ E(A, I) T(A, I)`, and `Ω(A) ∩ G(A, I) ⊆ E(A, I)` when the weights of
 `D` span the full weight lattice, as for the simply connected datum, since then
-`T(A, I) ⊆ E(A, I)`. So `G(A, I) = E(A, I)` for such `D` as soon as `G(A, I) ⊆ Ω(A)`. This is the
-form in which Jacobson-radical descent compares the principal congruence subgroup with the
-relative elementary subgroup. Its remaining input, not proved in this file, is that every point
-congruent to the identity modulo an ideal inside the Jacobson radical lies in the big cell.
+`T(A, I) ⊆ E(A, I)`. So `G(A, I) = E(A, I)` for such `D` as soon as `G(A, I) ⊆ Ω(A)`. This holds
+for every ideal `I` inside the Jacobson radical, because the big cell is defined by units
+(`ChevalleyDatum.congruenceSubgroup_subset_range_bigCellMul`).
 
 ## Main results
 
 * `ChevalleyDatum.subsystemPoints_inf_congruenceSubgroup_eq_closure_of_degree`,
   `ChevalleyDatum.positivePoints_inf_congruenceSubgroup_eq_closure`,
   `ChevalleyDatum.negativePoints_inf_congruenceSubgroup_eq_closure`: `U^±(A) ⊓ G(A, I) = U^±(I)`.
+* `ChevalleyDatum.map_congruenceSubgroup_inf_subsystemPoints_of_degree`: for a ring homomorphism
+  `A → B`, the unipotent points over `B` that come from `G(A, I)` come from unipotent points in
+  `G(A, I)`.
 * `ChevalleyDatum.bigCellMul_mem_congruenceSubgroup_iff`: a big-cell product lies in `G(A, I)`
   exactly when its three factors do.
 * `ChevalleyDatum.range_bigCellMul_inter_congruenceSubgroup`:
@@ -50,6 +53,8 @@ congruent to the identity modulo an ideal inside the Jacobson radical lies in th
   `Ω(A) ∩ G(A, I) ⊆ E(A, I) T(A, I)`.
 * `ChevalleyDatum.congruenceSubgroup_eq_relativeElementarySubgroup_of_subset_range_bigCellMul`:
   for a full weight lattice, `G(A, I) = E(A, I)` whenever `G(A, I) ⊆ Ω(A)`.
+* `ChevalleyDatum.congruenceSubgroup_eq_relativeElementarySubgroup_of_le_jacobson`: for a full
+  weight lattice, `G(A, I) = E(A, I)` whenever `I` lies in the Jacobson radical.
 
 ## References
 
@@ -66,7 +71,7 @@ namespace TauCeti.DynkinType.ChevalleyDatum
 open Multiplicative
 open scoped Pointwise
 
-universe v
+universe v w
 
 variable {t : DynkinType} {ht : t.Valid} (D : ChevalleyDatum t ht)
 variable {A : Type v} [CommRing A]
@@ -124,6 +129,43 @@ theorem subsystemPoints_inf_congruenceSubgroup_eq_closure_of_degree {P : Set (Fi
   · rintro _ ⟨γ, hγ, a, ha, rfl⟩
     exact ⟨D.rootSubgroupPoints_mem_subsystemPoints A hγ _,
       D.rootSubgroupPoints_mem_congruenceSubgroup γ ha⟩
+
+/-- **Unipotent congruence points descend.** For the set `P` of roots of positive degree for a
+rational degree map and a homomorphism `f : A →+* B`, which need not be injective, the points of
+`U_P(B)` that come from `G(A, I)` come from `U_P(A) ⊓ G(A, I)`. -/
+theorem map_congruenceSubgroup_inf_subsystemPoints_of_degree {B : Type w} [CommRing B] (f : A →+* B)
+    {P : Set (Fin t.numRoots)} (degree : (Fin t.rank → ℤ) →+ ℚ)
+    (hP : ∀ γ, 0 < degree ((t.simplyConnectedRootDatum ht).root γ) ↔ γ ∈ P) (I : Ideal A) :
+    (D.congruenceSubgroup I).map ((D.pointsPresentation A).map (D.pointsPresentation B) f) ⊓
+        D.subsystemPoints P B =
+      (D.subsystemPoints P A ⊓ D.congruenceSubgroup I).map
+        ((D.pointsPresentation A).map (D.pointsPresentation B) f) := by
+  refine le_antisymm ?_ (le_inf (Subgroup.map_mono inf_le_right)
+    ((Subgroup.map_mono inf_le_left).trans (D.map_subsystemPoints_le P f)))
+  rintro _ ⟨⟨k, hk, rfl⟩, hkP⟩
+  -- Factor `f` through the quotient `q` by its kernel, followed by an injective map `f'`.
+  let q := Ideal.Quotient.mk (RingHom.ker f)
+  let f' := RingHom.kerLift f
+  have hf : f'.comp q = f := RingHom.ext fun _ ↦ RingHom.kerLift_mk f _
+  rw [← (D.pointsPresentation A).map_map_of_comp_eq (D.pointsPresentation _)
+    (D.pointsPresentation B) hf] at hkP ⊢
+  obtain ⟨u, hu, hku⟩ := D.mem_map_subsystemPoints_of_forall_apply_mem degree hP hkP fun r s ↦ by
+    rw [GeneralLinear.IntegralPointsPresentation.coe_map_apply]
+    exact ⟨_, rfl⟩
+  rw [(D.pointsPresentation _).map_injective (D.pointsPresentation B)
+    (RingHom.kerLift_injective f) hku] at hu
+  -- The image of `k` over the quotient is a product of root elements, which lift to `A`.
+  have h : D.subsystemPoints P _ ⊓ D.congruenceSubgroup (I.map q) ≤
+      (D.subsystemPoints P A ⊓ D.congruenceSubgroup I).map
+        ((D.pointsPresentation A).map (D.pointsPresentation _) q) := by
+    rw [subsystemPoints_inf_congruenceSubgroup_eq_closure_of_degree _ degree hP,
+      Subgroup.closure_le]
+    rintro _ ⟨γ, hγ, b, hb, rfl⟩
+    obtain ⟨a, ha, rfl⟩ := (Ideal.mem_map_iff_of_surjective q Ideal.Quotient.mk_surjective).mp hb
+    exact ⟨_, ⟨D.rootSubgroupPoints_mem_subsystemPoints A hγ _,
+      D.rootSubgroupPoints_mem_congruenceSubgroup γ ha⟩, D.map_rootSubgroupPoints q γ _⟩
+  obtain ⟨w, hw, hkw⟩ := h ⟨hu, D.map_congruenceSubgroup_le q I ⟨k, hk, rfl⟩⟩
+  exact ⟨w, hw, by rw [← hkw, (D.pointsPresentation A).map_map_of_comp_eq _ _ hf]⟩
 
 /-- **`U⁺(A) ⊓ G(A, I) = U⁺(I)`.** The positive points congruent to the identity modulo `I` form
 the subgroup generated by the positive root elements `x_γ(a)` with `a ∈ I`. -/
@@ -238,8 +280,8 @@ theorem range_bigCellMul_inter_congruenceSubgroup_subset_relativeElementarySubgr
 /-- **`G(A, I) = E(A, I)` once `G(A, I)` lies in the big cell.** If the weights of `D` span the
 full weight lattice and every point congruent to the identity modulo `I` lies in the big cell,
 then the principal congruence subgroup `G(A, I)` equals the relative elementary subgroup
-`E(A, I)`. By Abe and Suzuki, the containment in the big cell holds whenever `I` lies in the
-Jacobson radical of `A`. -/
+`E(A, I)`. The containment in the big cell holds whenever `I` lies in the Jacobson radical of `A`
+(`ChevalleyDatum.congruenceSubgroup_subset_range_bigCellMul`). -/
 theorem congruenceSubgroup_eq_relativeElementarySubgroup_of_subset_range_bigCellMul
     (hD : D.weightLattice = ⊤) {I : Ideal A}
     (hI : (D.congruenceSubgroup I : Set (D.points A)) ⊆ Set.range (D.bigCellMul A)) :
@@ -248,5 +290,24 @@ theorem congruenceSubgroup_eq_relativeElementarySubgroup_of_subset_range_bigCell
     (fun _ hg => D.range_bigCellMul_inter_congruenceSubgroup_subset_relativeElementarySubgroup hD I
       ⟨hI hg, hg⟩)
     (D.relativeElementarySubgroup_le_congruenceSubgroup I)
+
+/-- **`G(A, I) ⊆ Ω(A)` for `I` in the Jacobson radical.** A point congruent to the identity modulo
+an ideal inside the Jacobson radical lies in the big cell, because reduction modulo such an ideal
+detects units. -/
+theorem congruenceSubgroup_subset_range_bigCellMul {I : Ideal A} (hI : I ≤ Ring.jacobson A) :
+    (D.congruenceSubgroup I : Set (D.points A)) ⊆ Set.range (D.bigCellMul A) := by
+  intro g hg
+  have := isLocalHom_of_le_jacobson hI
+  rw [SetLike.mem_coe, congruenceSubgroup_def, MonoidHom.mem_ker] at hg
+  rw [← D.map_mem_range_bigCellMul_iff_of_isLocalHom (Ideal.Quotient.mk I), hg]
+  exact ⟨1, D.bigCellMul_one _⟩
+
+/-- **`G(A, I) = E(A, I)` for `I` in the Jacobson radical**, if the weights of `D` span the full
+weight lattice, as for the simply connected datum. -/
+theorem congruenceSubgroup_eq_relativeElementarySubgroup_of_le_jacobson
+    (hD : D.weightLattice = ⊤) {I : Ideal A} (hI : I ≤ Ring.jacobson A) :
+    D.congruenceSubgroup I = D.relativeElementarySubgroup I :=
+  D.congruenceSubgroup_eq_relativeElementarySubgroup_of_subset_range_bigCellMul hD
+    (D.congruenceSubgroup_subset_range_bigCellMul hI)
 
 end TauCeti.DynkinType.ChevalleyDatum

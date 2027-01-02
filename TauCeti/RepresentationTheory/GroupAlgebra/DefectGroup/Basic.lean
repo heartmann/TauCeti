@@ -69,6 +69,14 @@ conjugate of `P`, since by the Mackey formula the other summands of `Tr_P^G(a)` 
   conjugates of a minimal trace subgroup, are exactly the minimal trace subgroups, and are
   conjugate; `TauCeti.IsBlockIdempotent.isDefectGroup_iff_minimal` and
   `TauCeti.IsBlockIdempotent.isDefectGroup_conj` state the last two for block idempotents.
+* `TauCeti.brauerProjection_ne_zero_iff_exists_le_conj`,
+  `TauCeti.IsBlockIdempotent.brauerProjection_ne_zero_iff_exists_le_conj`: for a defect group `D`
+  of such an idempotent `e`, a `p`-subgroup `Q` has `Br_Q(e) ≠ 0` exactly when it lies in a
+  conjugate of `D`.
+* `TauCeti.IsBlockIdempotent.not_dvd_relIndex_ker_of_mapDomain_ne_zero`,
+  `TauCeti.IsBlockIdempotent.exists_sylow_eq_subgroupOf_ker_of_mapDomain_ne_zero`: if a block `b`
+  with defect group `D` has nonzero image under `f : G →* H`, then `p ∤ |ker f : D ⊓ ker f|` and
+  `D ⊓ ker f` is a Sylow `p`-subgroup of `ker f`.
 
 ## References
 
@@ -383,6 +391,17 @@ theorem isDefectGroup_conj (he : IsPrimitiveIdempotent e) {D D' : Subgroup G}
     ∃ g : G, D' = MulAut.conj g • D :=
   (isDefectGroup_iff_exists_eq_conj he ((isDefectGroup_iff_minimal he).1 hD)).1 hD'
 
+/-- **The `p`-subgroups detecting an idempotent.** Let `D` be a defect group of a primitive
+idempotent `e` of `R[G]^G = Z(R[G])`, with `R` an Artinian ring of characteristic `p`. A
+`p`-subgroup `Q` has `Br_Q(e) ≠ 0` exactly when it lies in a conjugate of `D`. -/
+theorem brauerProjection_ne_zero_iff_exists_le_conj (he : IsPrimitiveIdempotent e)
+    {D Q : Subgroup G} (hD : IsDefectGroup R p (e : MonoidAlgebra R G) D) (hQ : IsPGroup p Q) :
+    brauerProjection Q (e : MonoidAlgebra R G) ≠ 0 ↔ ∃ g : G, Q ≤ MulAut.conj g • D := by
+  refine ⟨exists_le_conj_of_mem_relTraceIdeal ((isDefectGroup_iff_minimal he).1 hD).prop hQ,
+    fun ⟨g, hg⟩ ↦ brauerProjection_ne_zero_of_le hg ?_⟩
+  exact (hD.conj (mem_conjInvariants_iff.1 e.property g
+    (Subgroup.mem_top g))).brauerProjection_ne_zero
+
 namespace IsBlockIdempotent
 
 variable {b : Subalgebra.center R (MonoidAlgebra R G)}
@@ -406,6 +425,44 @@ theorem isDefectGroup_conj (hb : IsBlockIdempotent b) {D D' : Subgroup G}
     (hD' : IsDefectGroup R p (b : MonoidAlgebra R G) D') :
     ∃ g : G, D' = MulAut.conj g • D :=
   TauCeti.isDefectGroup_conj hb.isPrimitiveIdempotent_conjInvariants hD hD'
+
+/-- **The `p`-subgroups detecting a block.** Let `D` be a defect group of a block idempotent `e_B`
+of `R[G]`, with `R` an Artinian ring of characteristic `p`. A `p`-subgroup `Q` has `Br_Q(e_B) ≠ 0`
+exactly when it lies in a conjugate of `D`. -/
+theorem brauerProjection_ne_zero_iff_exists_le_conj (hb : IsBlockIdempotent b) {D Q : Subgroup G}
+    (hD : IsDefectGroup R p (b : MonoidAlgebra R G) D) (hQ : IsPGroup p Q) :
+    brauerProjection Q (b : MonoidAlgebra R G) ≠ 0 ↔ ∃ g : G, Q ≤ MulAut.conj g • D :=
+  TauCeti.brauerProjection_ne_zero_iff_exists_le_conj hb.isPrimitiveIdempotent_conjInvariants
+    hD hQ
+
+/-- **Nonvanishing image forces `p ∤ |ker f : D ⊓ ker f|`.** If a block `b` of `R[G]` with defect
+group `D` has nonzero image under `mapDomain f`, then `p` does not divide `|ker f : D ⊓ ker f|`. -/
+theorem not_dvd_relIndex_ker_of_mapDomain_ne_zero {H : Type*} [Group H] {f : G →* H}
+    {D : Subgroup G} (hb : IsBlockIdempotent b)
+    (hD : IsDefectGroup R p (b : MonoidAlgebra R G) D)
+    (hfb : mapDomain f (b : MonoidAlgebra R G) ≠ 0) :
+    ¬ p ∣ D.relIndex f.ker := by
+  have hmem :=
+    ((TauCeti.isDefectGroup_iff_minimal hb.isPrimitiveIdempotent_conjInvariants).1 hD).prop
+  have := f.not_dvd_relIndex_ker_inf_of_mem_relTraceIdeal le_top hmem
+    (by simpa [mapDomainRingHom_apply] using hfb)
+  rwa [inf_top_eq] at this
+
+/-- **Defect groups meet the kernel in a Sylow subgroup.** If a block `b` of `R[G]` with defect
+group `D` has nonzero image under `mapDomain f`, then `D ⊓ ker f` is a Sylow `p`-subgroup of
+`ker f`. -/
+theorem exists_sylow_eq_subgroupOf_ker_of_mapDomain_ne_zero {H : Type*} [Group H] {f : G →* H}
+    {D : Subgroup G} (hb : IsBlockIdempotent b)
+    (hD : IsDefectGroup R p (b : MonoidAlgebra R G) D)
+    (hfb : mapDomain f (b : MonoidAlgebra R G) ≠ 0) :
+    ∃ S : Sylow p f.ker, (S : Subgroup f.ker) = D.subgroupOf f.ker := by
+  have hP : IsPGroup p (D.subgroupOf f.ker) := by
+    rw [← Subgroup.comap_subtype]
+    exact hD.isPGroup.comap_subtype
+  have hndvd : ¬ p ∣ (D.subgroupOf f.ker).index := by
+    rw [← Subgroup.relIndex]
+    exact hb.not_dvd_relIndex_ker_of_mapDomain_ne_zero hD hfb
+  exact ⟨hP.toSylow hndvd, hP.toSylow_coe hndvd⟩
 
 end IsBlockIdempotent
 

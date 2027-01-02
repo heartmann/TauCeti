@@ -121,8 +121,7 @@ theorem forall_apply_eq_smul_of_apply_eq_smul (f : M →ₗ⁅K,L⁆ M) {c : K} 
     (h : f m₀ = c • m₀) (m : M) : f m = c • m := by
   have hmem (y : M) : y ∈ (f - c • LieModuleHom.id).ker ↔ f y = c • y := by simp [sub_eq_zero]
   have htop : (f - c • LieModuleHom.id).ker = ⊤ :=
-    (IsSimpleOrder.eq_bot_or_eq_top _).resolve_left fun hbot ↦
-      hm₀ <| (LieSubmodule.mem_bot m₀).1 (hbot ▸ (hmem m₀).2 h)
+    (LieSubmodule.eq_top_iff_exists_mem_ne_zero _).mpr ⟨m₀, (hmem m₀).2 h, hm₀⟩
   exact (hmem m).1 (htop ▸ LieSubmodule.mem_top m)
 
 end ScalarPropagation
@@ -168,6 +167,18 @@ def centralEnd (z : LieAlgebra.center K L) : M →ₗ⁅K,L⁆ M where
 theorem centralEnd_apply (z : LieAlgebra.center K L) (m : M) :
     centralEnd K L M z m = ⁅(z : L), m⁆ :=
   (rfl)
+
+variable {K L M}
+
+/-- A central element acting by a scalar on a cyclic generator acts by that scalar
+on the entire Lie module. -/
+theorem lie_center_eq_smul_of_lieSpan_eq_top {v : M}
+    (hv : LieSubmodule.lieSpan K L {v} = ⊤) (z : LieAlgebra.center K L)
+    {c : K} (h : ⁅(z : L), v⁆ = c • v) (m : M) : ⁅(z : L), m⁆ = c • m := by
+  have he := LieModuleHom.ext_of_lieSpan_eq_top hv
+    (f := centralEnd K L M z) (g := c • LieModuleHom.id)
+    (Set.eqOn_singleton.mpr (by simpa using h))
+  simpa using LieModuleHom.congr_fun he m
 
 end CentralEnd
 

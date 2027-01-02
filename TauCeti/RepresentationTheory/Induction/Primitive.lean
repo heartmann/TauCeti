@@ -33,6 +33,7 @@ import TauCeti.RepresentationTheory.Irreducible
 import TauCeti.RepresentationTheory.Quotient
 import TauCeti.RepresentationTheory.Semisimple.Induction
 import TauCeti.RepresentationTheory.Unipotent.Semisimple
+import TauCeti.Topology.Algebra.Group.OpenSubgroup.Basic
 
 /-!
 # Weakly and strongly primitive representations
@@ -269,14 +270,6 @@ theorem IsStronglyPrimitive.isWeaklyPrimitive [FiniteDimensional k V]
   obtain ⟨f⟩ := (ind H.subtype σ).nonempty_equiv_semisimplification_iff.mpr this
   exact (h.2 hH hne W σ).false (e.trans f.symm)
 
-omit [TopologicalSpace G] in
-/-- An index-one subgroup is the whole group: the dimension count behind the primitivity of
-one-dimensional representations. -/
-private theorem eq_top_of_finrank_indV_eq_one {H : Subgroup G} [H.FiniteIndex] {W : Type*}
-    [AddCommGroup W] [Module k W] (σ : Representation k H W)
-    (h : Module.finrank k (IndV H.subtype σ) = 1) : H = ⊤ :=
-  Subgroup.index_eq_one.mp (Nat.eq_one_of_mul_eq_one_right ((finrank_indV σ).symm.trans h))
-
 /-- **A one-dimensional representation is weakly primitive.** -/
 theorem isWeaklyPrimitive_of_finrank_eq_one (hρ : Module.finrank k V = 1) :
     ρ.IsWeaklyPrimitive :=
@@ -488,8 +481,7 @@ theorem IsWeaklyPrimitive.comp_subtype [SeparatelyContinuousMul G] [FiniteDimens
     refine Subgroup.isOpen_mono (H₁ := H₁.map Γ₁.subtype) ?_ ?_
     · rintro _ ⟨h₁, hh₁, rfl⟩
       exact ⟨h₁, hh₁, rfl⟩
-    · rw [Subgroup.coe_map, Subgroup.coe_subtype]
-      exact hΓ₁.isOpenMap_subtypeVal _ hH₁
+    · exact Subgroup.isOpen_map_subtype hΓ₁ hH₁
   have hidx : H.index = ((H₁.map f).comap f).index := by
     rw [Subgroup.index_comap_of_surjective _ (QuotientGroup.mk'_surjective _),
       Subgroup.index_comap_of_surjective _ hf]
@@ -654,7 +646,7 @@ private theorem IsStronglyPrimitive.comp_subtype_of_forall_exists [TopologicalSp
   have : H.FiniteIndex := ⟨hidx ▸ Subgroup.FiniteIndex.index_ne_zero⟩
   have hHopen : IsOpen (H : Set G) := Subgroup.isOpen_mono (H₁ := H₁.map G₁.subtype)
     (fun _ ⟨h, hh, hgh⟩ ↦ hgh ▸ (hH₁H h).mp hh)
-    (by rw [Subgroup.coe_map]; exact hG₁.isOpenMap_subtypeVal _ hH₁)
+    (Subgroup.isOpen_map_subtype hG₁ hH₁)
   have hHne : H ≠ ⊤ := fun htop ↦
     hne₁ (Subgroup.index_eq_one.mp (hidx.trans (Subgroup.index_eq_one.mpr htop)))
   -- `Ind_H^G τ'` restricts on `G₁` to `Ind_{H₁}^{G₁} τ^ss` and is trivial on `ker ρ`, so by

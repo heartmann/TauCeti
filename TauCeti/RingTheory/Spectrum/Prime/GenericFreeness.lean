@@ -5,16 +5,26 @@ Authors: The Tau Ceti contributors
 -/
 module
 
+public import Mathlib.LinearAlgebra.SesquilinearForm.Basic
 public import Mathlib.RingTheory.FiniteType
 public import TauCeti.Algebra.Polynomial.XPow.Span
+public import TauCeti.LinearAlgebra.BilinearMap.BaseChange
 public import TauCeti.LinearAlgebra.Submodule.Quotient
 public import TauCeti.Order.CompleteLattice.Basic
 public import TauCeti.RingTheory.Spectrum.Prime.FreeLocus
 public import TauCeti.RingTheory.Spectrum.Prime.Topology
 
+import Mathlib.Algebra.Module.LocalizedModule.Exact
 import Mathlib.Algebra.Module.Torsion.Basic
+import Mathlib.LinearAlgebra.Dimension.Torsion.Finite
+import Mathlib.RingTheory.Flat.Equalizer
 import Mathlib.RingTheory.Ideal.Quotient.Noetherian
+import Mathlib.RingTheory.Localization.BaseChange
+import TauCeti.Algebra.Module.Torsion.Localization
+import TauCeti.LinearAlgebra.TensorProduct.Pi.Basic
 import Mathlib.RingTheory.TensorProduct.MvPolynomial
+import TauCeti.Algebra.Module.LocalizedModule.Away.Basic
+import TauCeti.Algebra.Module.LocalizedModule.BaseChange
 import TauCeti.LinearAlgebra.Matrix.BaseChange
 import TauCeti.LinearAlgebra.TensorProduct.Basic
 import TauCeti.LinearAlgebra.TensorProduct.Quotient
@@ -61,6 +71,13 @@ the kernel of `M' → M` is torsion, it vanishes wherever `M'` is free.
   the same over a domain, which need not be Noetherian, near its generic point `⊥`.
 * `Module.exists_flat_localizedModule_away_of_finiteType`: over a domain, such a module
   becomes flat over the localized base on a nonempty principal open.
+* `LinearMap.exists_ne_zero_forall_lTensor_injective`: over a domain, an injective homomorphism
+  of such modules stays injective after every base change that inverts a suitable nonzero scalar.
+* `LinearMap.SeparatingLeft.exists_ne_zero_forall_baseChange₂`: over a domain, a left-separating
+  pairing `M × N → L` with `N` and `L` finite stays left-separating after every base change that
+  inverts a suitable nonzero scalar.
+* `Module.exists_ne_zero_forall_free_tensorProduct`: over a domain, a finite module becomes free
+  after every base change that inverts a suitable nonzero scalar.
 
 ## References
 
@@ -144,9 +161,9 @@ private theorem freeLocus_mem_nhds_polynomial {R : Type uR} [CommRing R] [Algebr
       fun j _ ↦ mem_interior_iff_mem_nhds.mpr (hR ((Fin t → R) ⧸ K j) p hp)
   refine Filter.mem_of_superset hU (subset_trans ?_ (iInter_freeLocus_subquotient_subset_freeLocus
     N hNmono (by simp [N, hF0]) ?_))
-  · have hstab := TauCeti.iInf_mem_range_succ_eq_iInf (fun j ↦ freeLocus A ((Fin t → R) ⧸ K j))
-      j₀ fun j hj ↦ by rw [hj₀ j hj]
-    simp only [Set.iInf_eq_iInter] at hstab
+  · have hstab := TauCeti.biInf_le_eq_iInf_of_forall_gt_ge
+      (fun j ↦ freeLocus A ((Fin t → R) ⧸ K j)) j₀ fun j hj ↦ by rw [hj₀ j hj.le]
+    simp only [← Finset.mem_range_succ_iff, Set.iInf_eq_iInter] at hstab
     exact ((Set.iInter₂_mono fun _ _ ↦ interior_subset).trans hstab.subset).trans_eq
       (Set.iInter_congr hsub)
   · simp only [N, ← Submodule.restrictScalars_iSup, hFtop, Submodule.restrictScalars_top]
@@ -424,5 +441,99 @@ theorem exists_notMem_pow_smul_eq_zero_of_tensor_kernel [IsNoetherianRing R]
   rw [map_smul, hn, map_zero]
 
 end TensorKernel
+
+open TensorProduct in
+/-- **Generic universal injectivity.** An injective homomorphism of finite modules over a
+finite-type algebra over a domain `A` stays injective after every base change `A → R` that inverts a
+suitable nonzero element of `A`. -/
+theorem _root_.LinearMap.exists_ne_zero_forall_lTensor_injective {A : Type*} [CommRing A]
+    [IsDomain A] {B : Type*} [CommRing B] [Algebra A B] [Algebra.FiniteType A B] {M N : Type*}
+    [AddCommGroup M] [Module A M] [Module B M] [IsScalarTower A B M]
+    [AddCommGroup N] [Module A N] [Module B N] [IsScalarTower A B N] [Module.Finite B N]
+    (f : M →ₗ[B] N) (hf : Function.Injective f) :
+    ∃ a : A, a ≠ 0 ∧ ∀ (R : Type*) [CommRing R] [Algebra A R], IsUnit (algebraMap A R a) →
+      Function.Injective ((f.restrictScalars A).lTensor R) := by
+  let Q := N ⧸ LinearMap.range f
+  obtain ⟨a, ha, hflat⟩ := exists_flat_localizedModule_away_of_finiteType (A := A) (B := B) Q
+  refine ⟨a, ha, fun R _ _ hu ↦ ?_⟩
+  let S := Submonoid.powers a
+  have : Module.Flat A (Localization.Away a) := IsLocalization.flat _ S
+  have : Module.Flat A (LocalizedModule S Q) := Module.Flat.trans A (Localization.Away a) _
+  let q : N →ₗ[A] Q := (LinearMap.range f).mkQ.restrictScalars A
+  let g := f.restrictScalars A
+  let gS := IsLocalizedModule.map S (LocalizedModule.mkLinearMap S M)
+    (LocalizedModule.mkLinearMap S N) g
+  let qS := IsLocalizedModule.map S (LocalizedModule.mkLinearMap S N)
+    (LocalizedModule.mkLinearMap S Q) q
+  -- After localization the cokernel is flat, so injectivity survives tensoring with `R`.
+  have hS : Function.Injective (gS.lTensor R) :=
+    LinearMap.lTensor_injective_of_exact_of_flat qS
+      (IsLocalizedModule.map_surjective S _ _ q (Submodule.mkQ_surjective _)) gS
+      (IsLocalizedModule.map_injective S _ _ g hf)
+      (IsLocalizedModule.map_exact S _ _ _ g q (LinearMap.exact_map_mkQ_range f)) R
+  -- Localizing is injective on the tensor product with `R`, where `a` is already invertible.
+  have hM : Function.Injective ((LocalizedModule.mkLinearMap S M).lTensor R) := by
+    have := IsLocalizedModule.lTensor S R (LocalizedModule.mkLinearMap S M)
+    exact IsLocalizedModule.injective_of_isSMulRegular_powers (r := a) _
+      ((isSMulRegular_algebraMap_iff R).mp (hu.isSMulRegular _))
+  have hcomm : gS ∘ₗ LocalizedModule.mkLinearMap S M = LocalizedModule.mkLinearMap S N ∘ₗ g :=
+    IsLocalizedModule.map_comp S _ _ g
+  refine Function.Injective.of_comp (f := (LocalizedModule.mkLinearMap S N).lTensor R) ?_
+  rw [← LinearMap.coe_comp, ← LinearMap.lTensor_comp, ← hcomm, LinearMap.lTensor_comp]
+  exact hS.comp hM
+
+open TensorProduct in
+/-- **Generic freeness of a finite module.** A finite module over a domain `A` becomes free after
+every base change `A → R` that inverts a suitable nonzero element of `A`. -/
+theorem exists_ne_zero_forall_free_tensorProduct (A : Type*) [CommRing A] [IsDomain A]
+    (M : Type*) [AddCommGroup M] [Module A M] [Module.Finite A M] :
+    ∃ a : A, a ≠ 0 ∧ ∀ (R : Type*) [CommRing R] [Algebra A R], IsUnit (algebraMap A R a) →
+      Module.Free R (R ⊗[A] M) := by
+  classical
+  obtain ⟨v, hv⟩ := exists_linearIndependent_of_le_finrank (le_refl (finrank A M))
+  let f : (Fin (finrank A M) → A) →ₗ[A] M := Fintype.linearCombination A v
+  have hf : Function.Injective f := linearIndependent_iff_injective_fintypeLinearCombination.mp hv
+  -- The cokernel of `f` has rank zero, so it is killed by a nonzero element.
+  have hQ : Module.IsTorsion A (M ⧸ LinearMap.range f) := by
+    rw [← finrank_eq_zero_iff_isTorsion]
+    have h := (LinearMap.range f).finrank_quotient_add_finrank
+    rw [LinearMap.finrank_range_of_inj hf, finrank_fin_fun] at h
+    lia
+  obtain ⟨c, hcQ, hc⟩ := Submodule.annihilator_top_inter_nonZeroDivisors hQ
+  obtain ⟨a, ha, hinj⟩ := LinearMap.exists_ne_zero_forall_lTensor_injective (A := A) (B := A) f hf
+  refine ⟨a * c, mul_ne_zero ha (nonZeroDivisors.ne_zero hc), fun R _ _ hR ↦ ?_⟩
+  rw [map_mul, IsUnit.mul_iff] at hR
+  have hfR : Function.Injective (f.baseChange R) := by
+    rw [LinearMap.baseChange_eq_lTensor]
+    exact hinj R hR.1
+  have hsR : Function.Surjective (f.baseChange R) := by
+    refine LinearMap.baseChange_surjective_of_isTorsion'_coker (S := .powers c) f ?_ fun x ↦
+      ⟨⟨c, Submonoid.mem_powers c⟩, Submodule.mem_annihilator.mp hcQ x Submodule.mem_top⟩
+    rintro _ ⟨n, rfl⟩
+    rw [map_pow]
+    exact hR.2.pow n
+  exact Module.Free.of_equiv (LinearEquiv.ofBijective (f.baseChange R) ⟨hfR, hsR⟩)
+
+open TensorProduct in
+/-- **A separating pairing spreads out.** Let `B : M × N → L` be a bilinear map over a domain `A`,
+with `N` and `L` finite, such that no nonzero element of `M` pairs to zero with all of `N`. Then
+this remains true after every base change `A → R` that inverts a suitable nonzero element of `A`. -/
+theorem _root_.LinearMap.SeparatingLeft.exists_ne_zero_forall_baseChange₂ {A : Type*} [CommRing A]
+    [IsDomain A] {M N L : Type*} [AddCommGroup M] [Module A M] [AddCommGroup N] [Module A N]
+    [AddCommGroup L] [Module A L] [Module.Finite A N] [Module.Finite A L]
+    {B : M →ₗ[A] N →ₗ[A] L} (hB : B.SeparatingLeft) :
+    ∃ a : A, a ≠ 0 ∧ ∀ (R : Type*) [CommRing R] [Algebra A R], IsUnit (algebraMap A R a) →
+      (B.baseChange₂ R).SeparatingLeft := by
+  obtain ⟨m, v, hv⟩ := Module.Finite.exists_fin (R := A) (M := N)
+  let f : M →ₗ[A] Fin m → L := LinearMap.pi fun j ↦ B.flip (v j)
+  have hf : Function.Injective f := (injective_iff_map_eq_zero f).mpr fun x hx ↦ hB x <|
+    LinearMap.congr_fun (LinearMap.ext_on_range (g := 0) hv (congrFun hx))
+  obtain ⟨a, ha, hinj⟩ := LinearMap.exists_ne_zero_forall_lTensor_injective (A := A) (B := A) f hf
+  refine ⟨a, ha, fun R _ _ hR z hz ↦ ?_⟩
+  have hfR : Function.Injective (LinearMap.pi fun j ↦ (B.flip (v j)).lTensor R) :=
+    (TensorProduct.pi_lTensor_injective_iff fun j ↦ B.flip (v j)).mpr (hinj R hR)
+  refine (map_eq_zero_iff _ hfR).mp (funext fun j ↦ ?_)
+  rw [LinearMap.pi_apply, ← LinearMap.baseChange_eq_lTensor, ← LinearMap.baseChange₂_tmul_one, hz,
+    Pi.zero_apply]
 
 end Module

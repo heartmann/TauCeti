@@ -5,14 +5,19 @@ Authors: The Tau Ceti contributors
 -/
 module
 
+public import Mathlib.CategoryTheory.Idempotents.Basic
 public import Mathlib.CategoryTheory.Triangulated.Generators
 public import Mathlib.CategoryTheory.Triangulated.Subcategory
 public import TauCeti.CategoryTheory.Preadditive.Compact.Basic
 
 import Mathlib.CategoryTheory.ObjectProperty.FunctorCategory.PreservesLimits
 import TauCeti.CategoryTheory.Limits.Preserves.Shapes.Products
+import TauCeti.CategoryTheory.Limits.Shapes.Products
 import TauCeti.CategoryTheory.ObjectProperty.Coyoneda
+import TauCeti.CategoryTheory.ObjectProperty.Retract
+import TauCeti.CategoryTheory.Triangulated.CoproductTriangle
 import TauCeti.CategoryTheory.Triangulated.HomExact
+import TauCeti.CategoryTheory.Triangulated.Karoubi.Coproducts
 
 /-!
 # Compact objects in triangles
@@ -52,7 +57,13 @@ only if it is compact for coproducts there (`CategoryTheory.ObjectProperty.compa
   closure under the vertices of distinguished triangles.
 * `TauCeti.IsCompactForCoproducts.of_distTriang₁`, `TauCeti.IsCompactForCoproducts.of_distTriang₂`,
   `TauCeti.IsCompactForCoproducts.of_distTriang₃`: compactness satisfies two out of three in
-  distinguished triangles.
+  distinguished triangles. So the compact objects form a triangulated subcategory
+  (`TauCeti.IsCompactForCoproducts.instIsTriangulated`).
+* `TauCeti.IsCompactForCoproducts.isIdempotentComplete_fullSubcategory`: in a category with
+  countable coproducts, idempotents split in the category of compact objects.
+* `TauCeti.sigmaComparisonAddHom_surjective_obj₂`: for a family of distinguished triangles, if
+  every morphism from `G` into the coproduct of the first, respectively third, vertices is a finite
+  sum of morphisms through the summands, then the same holds for the second vertices.
 * `CategoryTheory.ObjectProperty.triangEnvelope_le_isCompactForCoproducts`: the triangulated
   envelope of a class of compact objects consists of compact objects.
 
@@ -269,6 +280,34 @@ instance instIsTriangulated : (compactAlong ι).IsTriangulated where
 
 end compactAlong
 
+/-- Let `Δ j` be distinguished triangles whose families of vertices have coproducts. If the
+comparison maps `⨁ j, (G ⟶ (Δ j).objᵢ) →+ (G ⟶ ∐ fun j ↦ (Δ j).objᵢ)` are surjective for the
+first and third vertices, then so is the one for the second vertices. -/
+theorem sigmaComparisonAddHom_surjective_obj₂ (G : T) {J : Type*} (Δ : J → Triangle T)
+    (hΔ : ∀ j, Δ j ∈ distTriang T) [HasCoproduct fun j ↦ (Δ j).obj₁]
+    [HasCoproduct fun j ↦ (Δ j).obj₂] [HasCoproduct fun j ↦ (Δ j).obj₃]
+    (h₁ : Function.Surjective (sigmaComparisonAddHom G fun j ↦ (Δ j).obj₁))
+    (h₃ : Function.Surjective (sigmaComparisonAddHom G fun j ↦ (Δ j).obj₃)) :
+    Function.Surjective (sigmaComparisonAddHom G fun j ↦ (Δ j).obj₂) := by
+  classical
+  intro f
+  obtain ⟨c, hc⟩ := h₃ (f ≫ Limits.Sigma.map fun j ↦ (Δ j).mor₂)
+  -- Each component of `c` is the image of the component of `f`, so `c` lifts to the
+  -- second vertices.
+  have hcj (j : J) : c j = (f ≫ Sigma.π (fun j ↦ (Δ j).obj₂) j) ≫ (Δ j).mor₂ := by
+    rw [← sigmaComparisonAddHom_comp_π G _ c j, hc, Category.assoc, Category.assoc,
+      Sigma.map_π]
+  obtain ⟨d, hd'⟩ : c ∈ (DirectSum.map fun j ↦ Preadditive.rightComp G (Δ j).mor₂).range := by
+    rw [DirectSum.range_map]
+    exact fun j _ ↦ ⟨f ≫ Sigma.π _ j, (hcj j).symm⟩
+  have hd : (f - sigmaComparisonAddHom G _ d) ≫ Limits.Sigma.map (fun j ↦ (Δ j).mor₂) = 0 := by
+    rw [Preadditive.sub_comp, sub_eq_zero, ← hc, ← hd', sigmaComparisonAddHom_postcomp]
+  -- The remainder comes from the first vertices.
+  obtain ⟨a, ha⟩ := Triangle.coyoneda_exact₂ _ (coproductTriangle_distinguished hΔ) _ hd
+  obtain ⟨b, rfl⟩ := h₁ a
+  refine ⟨DirectSum.map (fun j ↦ Preadditive.rightComp G (Δ j).mor₁) b + d, ?_⟩
+  rw [map_add, sigmaComparisonAddHom_postcomp, ← eq_sub_iff_add_eq, ha, coproductTriangle_mor₁]
+
 namespace IsCompactForCoproducts
 
 variable {t : Triangle T}
@@ -291,13 +330,24 @@ theorem of_distTriang₁ (ht : t ∈ distTriang T) (h₂ : IsCompactForCoproduct
   rw [← compactAlong_id_iff] at *
   exact compactAlong.of_distTriang₁ ht h₂ h₃
 
+/-- The compact objects of a pretriangulated category form a triangulated subcategory. -/
+instance instIsTriangulated : ObjectProperty.IsTriangulated (IsCompactForCoproducts (C := T)) :=
+  compactAlong_id T ▸ inferInstance
+
+/-- Idempotents split in the category of compact objects of a pretriangulated category with
+countable coproducts. -/
+instance isIdempotentComplete_fullSubcategory [HasCoproductsOfShape ℕ T] :
+    IsIdempotentComplete
+      (ObjectProperty.FullSubcategory (IsCompactForCoproducts (C := T))) :=
+  have := isIdempotentComplete_of_hasCoproductsOfShape_nat T
+  inferInstance
+
 end IsCompactForCoproducts
 
 /-- The triangulated envelope of a class of compact objects consists of compact objects. -/
 theorem _root_.CategoryTheory.ObjectProperty.triangEnvelope_le_isCompactForCoproducts
     {P : ObjectProperty T} (hP : P ≤ IsCompactForCoproducts) :
-    P.triangEnvelope ≤ IsCompactForCoproducts := by
-  rw [← compactAlong_id] at hP ⊢
-  exact P.triangEnvelope_le_iff.2 hP
+    P.triangEnvelope ≤ IsCompactForCoproducts :=
+  P.triangEnvelope_le_iff.2 hP
 
 end TauCeti

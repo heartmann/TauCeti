@@ -16,6 +16,7 @@ import TauCeti.Analysis.Calculus.Bilinear
 import TauCeti.Analysis.Calculus.LineDeriv.Basic
 import TauCeti.Geometry.Manifold.ExtChartAt
 import TauCeti.Geometry.Manifold.VectorBundle.Tangent.OpensModelSpace
+import TauCeti.Topology.VectorBundle.Coordinates.Apply
 import TauCeti.Topology.VectorBundle.Riemannian.Basic
 
 /-!
@@ -179,6 +180,17 @@ protected theorem continuous_apply (g : ContMDiffNondegenerateMetric (I := I) (M
     Continuous fun x ↦ g x (Y x) (Z x) :=
   continuous_iff_continuousAt.mpr fun _ ↦ g.continuousAt_apply hY.continuousAt hZ.continuousAt
 
+/-- Pairing the fibre component of a point of the tangent bundle with a continuous field along the
+projection, for a nondegenerate metric of any class `C^k`, continuous metrics included, gives a
+continuous function on the tangent bundle. -/
+theorem continuous_apply_snd (g : ContMDiffNondegenerateMetric (I := I) (M := M) k)
+    {Z : (p : TangentBundle I M) → TangentSpace I p.proj}
+    (hZ : Continuous fun p ↦ TotalSpace.mk' E (E := TangentSpace I) p.proj (Z p)) :
+    Continuous fun p : TangentBundle I M ↦ g p.proj p.snd (Z p) :=
+  continuous_iff_continuousAt.mpr fun _ ↦ continuousWithinAt_univ _ _ |>.mp <|
+    g.continuousWithinAt_apply_along (F := TotalSpace.proj)
+      continuous_id.continuousWithinAt hZ.continuousWithinAt
+
 /-- Evaluation of a nondegenerate metric is symmetric in its tangent arguments. -/
 theorem apply_comm (g : ContMDiffNondegenerateMetric (I := I) (M := M) k)
     (x : M) (v w : TangentSpace I x) : g x v w = g x w v :=
@@ -279,12 +291,7 @@ theorem tangentBilinFormInCoordinates_apply (a : M) {x : M}
     tangentBilinFormInCoordinates a x ϕ v w =
       ϕ ((trivializationAt E (fun y : M ↦ TangentSpace I y) a).symm x v)
         ((trivializationAt E (fun y : M ↦ TangentSpace I y) a).symm x w) := by
-  simpa only [tangentBilinFormInCoordinates, Trivial.fiberBundle_trivializationAt',
-    Trivial.linearMapAt_trivialization, LinearMap.id_coe, id_eq] using
-    (inCoordinates_apply_eq₂ (F₁ := E) (F₂ := E) (F₃ := ℝ)
-      (E₁ := fun y : M ↦ TangentSpace I y) (E₂ := fun y : M ↦ TangentSpace I y)
-      (E₃ := Bundle.Trivial M ℝ) (x₀ := a) (x := x)
-      (ϕ := ϕ) hx hx (by simp) (v := v) (w := w))
+  rw [tangentBilinFormInCoordinates, ContinuousLinearMap.inCoordinates_apply_apply hx hx]
 
 /-- On the base set of the trivialization at `a`, a tangent bilinear form read in that
 trivialization is the congruence of the form by the trivialization's linear equivalence. -/
@@ -677,11 +684,18 @@ def toNondegenerateMetric
       exact (g.pos x v hv0).ne' (hv v)
 
 /-- Viewing a Riemannian metric as a nondegenerate metric preserves its pointwise pairing. -/
-@[simp]
 theorem toNondegenerateMetric_apply
     (g : ContMDiffRiemannianMetric I n E (fun x : M ↦ TangentSpace I x))
     (x : M) (v w : TangentSpace I x) :
     g.toNondegenerateMetric x v w = g.inner x v w :=
+  (rfl)
+
+/-- Viewing a Riemannian metric as a nondegenerate metric preserves the bilinear form on each
+tangent space. -/
+@[simp]
+theorem toNondegenerateMetric_eq_inner
+    (g : ContMDiffRiemannianMetric I n E (fun x : M ↦ TangentSpace I x)) (x : M) :
+    g.toNondegenerateMetric x = g.inner x :=
   (rfl)
 
 /-- The chart metric of a Riemannian metric is nonnegative on the diagonal in the chart target. -/

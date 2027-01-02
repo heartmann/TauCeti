@@ -48,7 +48,11 @@ vanishes on an open ball is seen to vanish on the closed ball.
 * `SchwartzMap.exists_comp_const_sub_smul`: affine changes `x ↦ t - c • x` for `c ≠ 0`.
 * `SchwartzMap.iteratedFDeriv_dilate`: the iterated derivatives of a dilate.
 * `SchwartzMap.seminorm_dilate_sub_le`: the seminorms of `f (c • ·) - f` for `|c - 1| ≤ 1 / 2`.
+* `SchwartzMap.exists_seminorm_iterate_sub_dilate_le`: the seminorms of the iterated differences
+  `(1 - D)^M f`, where `D f = f ((1 + t) • ·)`, are `O(t ^ M)`.
 * `SchwartzMap.tendsto_dilate`: continuity of dilation in the scale.
+* `SchwartzMap.exists_eq_add_seminorm_le_of_support_subset`: a Schwartz function supported in a ball
+  of radius `R` is supported in the ball of radius `R / (1 + t)` up to an error `O(t ^ M)`.
 * `SchwartzMap.support_dilate`: the support of a dilate is `c⁻¹ • support φ`.
 
 ## References
@@ -255,5 +259,83 @@ theorem tendsto_dilate (f : 𝓢(E, F)) {α : Type*} {l : Filter α} {c : α →
   rw [Real.dist_eq] at ha'
   rw [schwartzSeminormFamily_apply]
   exact (g.seminorm_dilate_sub_le k n (hd a) ha').trans_lt ha
+
+/-- The iterated dilation differences `(1 - D_{1 + t})^M f`, with `D_c f = f (c • ·)`, are
+`O(t ^ M)` in every Schwartz seminorm, for `0 < t ≤ 1 / 2`, uniformly for `f` in a bounded set of
+Schwartz functions: the constant is a multiple of finitely many Schwartz seminorms of `f`. -/
+theorem exists_seminorm_iterate_sub_dilate_le (M k n : ℕ) :
+    ∃ (C : ℝ) (s : Finset (ℕ × ℕ)), 0 ≤ C ∧ ∀ (f : 𝓢(E, F)) (t : ℝ), 0 < t → t ≤ 1 / 2 →
+      ∀ hc : 1 + t ≠ 0, SchwartzMap.seminorm ℝ k n ((fun g : 𝓢(E, F) ↦ g - g.dilate hc)^[M] f) ≤
+        C * s.sup (schwartzSeminormFamily ℝ E F) f * t ^ M := by
+  induction M generalizing k n with
+  | zero => exact ⟨1, {(k, n)}, zero_le_one, fun f t _ _ _ ↦ by simp [schwartzSeminormFamily]⟩
+  | succ M ih =>
+    obtain ⟨C₀, s₀, hC₀, h₀⟩ := ih k n
+    obtain ⟨C₁, s₁, hC₁, h₁⟩ := ih (k + 1) (n + 1)
+    refine ⟨2 ^ k * (n * 2 ^ (n - 1)) * C₀ + 2 ^ (k + 1) * C₁, s₀ ∪ s₁, by positivity,
+      fun f t ht ht' hc ↦ ?_⟩
+    set g := (fun g : 𝓢(E, F) ↦ g - g.dilate hc)^[M] f
+    set P := (s₀ ∪ s₁).sup (schwartzSeminormFamily ℝ E F) f
+    have hP₀ : s₀.sup (schwartzSeminormFamily ℝ E F) f ≤ P :=
+      Finset.sup_mono (f := schwartzSeminormFamily ℝ E F) Finset.subset_union_left f
+    have hP₁ : s₁.sup (schwartzSeminormFamily ℝ E F) f ≤ P :=
+      Finset.sup_mono (f := schwartzSeminormFamily ℝ E F) Finset.subset_union_right f
+    have ht1 : |1 + t - 1| = t := by rw [add_sub_cancel_left, abs_of_pos ht]
+    have hpow : |(1 + t) ^ n - 1| ≤ t * n * 2 ^ (n - 1) := by
+      have h := abs_pow_sub_pow_le (a := 1 + t) (b := 1) (n := n)
+      rw [one_pow, ht1, abs_one] at h
+      have h2 : max |1 + t| 1 ≤ 2 := max_le (abs_le.2 ⟨by linarith, by linarith⟩) one_le_two
+      exact h.trans (by gcongr)
+    rw [Function.iterate_succ_apply', map_sub_rev]
+    calc SchwartzMap.seminorm ℝ k n (g.dilate hc - g)
+        ≤ 2 ^ k * |(1 + t) ^ n - 1| * SchwartzMap.seminorm ℝ k n g +
+          2 ^ (k + 1) * |1 + t - 1| * SchwartzMap.seminorm ℝ (k + 1) (n + 1) g :=
+          g.seminorm_dilate_sub_le k n hc (by rwa [ht1])
+      _ ≤ 2 ^ k * (t * n * 2 ^ (n - 1)) * (C₀ * P * t ^ M) +
+          2 ^ (k + 1) * t * (C₁ * P * t ^ M) := by
+          rw [ht1]
+          gcongr
+          · exact (h₀ f t ht ht' hc).trans (by gcongr)
+          · exact (h₁ f t ht ht' hc).trans (by gcongr)
+      _ = _ := by ring
+
+/-- **Shrinking the support of a Schwartz function up to a small error.** Let `M` be a natural
+number, let `f` be a Schwartz function supported in the closed ball of radius `R`, and let
+`0 < t ≤ 1 / 2`. There is a decomposition `f = g + h` in which `h` is supported in the smaller ball
+of radius `R / (1 + t)`, and every Schwartz seminorm of `g` is `O(t ^ M)`, with a constant which is
+a multiple of finitely many Schwartz seminorms of `f` and does not depend on `R` or `t`. The
+remainder `g` is the iterated difference `(1 - D)^M f`, where `D f = f ((1 + t) • ·)`: all the terms
+of its expansion other than `f` are supported in the smaller ball. -/
+theorem exists_eq_add_seminorm_le_of_support_subset (M : ℕ) :
+    ∃ (C : ℕ → ℕ → ℝ) (s : ℕ → ℕ → Finset (ℕ × ℕ)), (∀ k n, 0 ≤ C k n) ∧
+      ∀ (f : 𝓢(E, F)) {R : ℝ}, Function.support f ⊆ Metric.closedBall 0 R →
+        ∀ t : ℝ, 0 < t → t ≤ 1 / 2 → ∃ g h : 𝓢(E, F), f = g + h ∧
+          (∀ k n, SchwartzMap.seminorm ℝ k n g ≤
+            C k n * (s k n).sup (schwartzSeminormFamily ℝ E F) f * t ^ M) ∧
+          Function.support h ⊆ Metric.closedBall 0 (R / (1 + t)) := by
+  choose C s hC hCM using exists_seminorm_iterate_sub_dilate_le (E := E) (F := F) M
+  refine ⟨C, s, hC, fun f R hf t ht ht' ↦ ?_⟩
+  have hc0 : 0 < 1 + t := by linarith
+  set T : 𝓢(E, F) → 𝓢(E, F) := fun g ↦ g - g.dilate hc0.ne'
+  refine ⟨T^[M] f, f - T^[M] f, (add_sub_cancel _ _).symm,
+    fun k n ↦ hCM k n f t ht ht' hc0.ne', ?_⟩
+  -- Outside the smaller ball `T^[m] f = f`, since the dilates that are subtracted vanish there.
+  have key (m : ℕ) (x : E) (hx : R / (1 + t) < ‖x‖) : T^[m] f x = f x := by
+    induction m generalizing x with
+    | zero => rfl
+    | succ m ih =>
+      have hcx : R < ‖(1 + t) • x‖ := by
+        rwa [norm_smul, Real.norm_of_nonneg hc0.le, mul_comm, ← div_lt_iff₀ hc0]
+      have hR : R / (1 + t) < ‖(1 + t) • x‖ := by
+        rw [norm_smul, Real.norm_of_nonneg hc0.le]
+        nlinarith [norm_nonneg x]
+      have h0 : f ((1 + t) • x) = 0 := by
+        by_contra h
+        exact hcx.not_ge (mem_closedBall_zero_iff.1 (hf h))
+      rw [Function.iterate_succ_apply', sub_apply, dilate_apply, ih x hx, ih _ hR, h0, sub_zero]
+  intro x hx
+  rw [mem_closedBall_zero_iff]
+  by_contra! h
+  exact hx (by rw [sub_apply, key M x h, sub_self])
 
 end SchwartzMap

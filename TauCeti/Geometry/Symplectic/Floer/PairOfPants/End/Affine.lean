@@ -37,8 +37,9 @@ the asymptotic analysis of their ends.
 * The end chart of `0` moved by `A` is the end lift `z ↦ c + a φ₀(z)` of the input end with centre
   `c` and scale `a` (`TauCeti.Floer.realChart_add_mul_endChart_zero`,
   `TauCeti.Floer.realChart_add_mul_positiveEndChart_zero`, and as maps
-  `TauCeti.Floer.realChart_add_mul_comp_positiveEndChart_zero`). The end chart `φ'_q` moved by a
-  real translation `w ↦ c + 1 w` is the translate `ζ ↦ φ'_q(ζ) + (c, 0)`
+  `TauCeti.Floer.realChart_add_mul_comp_positiveEndChart_zero`); for `c = 0` and `a = 1` it is the
+  end chart of `0` (`TauCeti.Floer.realChart_zero_add_one_mul_cylindricalEndLift_zero`). The end
+  chart `φ'_q` moved by a real translation `w ↦ c + 1 w` is the translate `ζ ↦ φ'_q(ζ) + (c, 0)`
   (`TauCeti.Floer.realChart_ofReal_add_one_mul_comp_positiveEndChart`).
 * The moved positive end chart `A ∘ φ'_q` is holomorphic
   (`TauCeti.Floer.isComplexLinearMap_fderiv_realChart_add_mul_comp_positiveEndChart`), with
@@ -176,6 +177,13 @@ theorem realChart_add_mul_endChart_zero (c a : ℂ) (z : ℝ × ℝ) :
       realChart (fun z ↦ c + a * Puncture.zero.cylindricalEndLift z) z := by
   rw [realChart_apply, realChart_apply, equivRealProdCLM_symm_endChart]
 
+/-- The end lift `z ↦ 0 + 1 φ₀(z)` of the input end with centre `0` and scale `1` is the end chart
+of `0`. -/
+theorem realChart_zero_add_one_mul_cylindricalEndLift_zero :
+    realChart (fun z ↦ (0 : ℂ) + 1 * Puncture.zero.cylindricalEndLift z) = endChart .zero := by
+  funext z
+  rw [← realChart_add_mul_endChart_zero, TauCeti.Complex.realChart_zero_add_one_mul]
+
 /-- The positive end chart of `0` moved by `w ↦ c + a w` is the end lift `z ↦ c + a φ₀(z)` of the
 input end with centre `c` and scale `a`. -/
 theorem realChart_add_mul_positiveEndChart_zero (c a : ℂ) (ζ : ℝ × ℝ) :
@@ -277,15 +285,13 @@ theorem comp_mul_eq_smul_endAngularForm {K : ℂ → M → ℂ →L[ℝ] ℝ} {q
     (K (c + a * w) x).comp (ContinuousLinearMap.mul ℝ ℂ a) =
       Hq (q.endCoord w).im x • q.endAngularForm w := by
   have hwz : q.cylindricalEndLift (q.endCoord w) = w := q.cylindricalEndLift_endCoord hw0
-  have hd := q.deriv_cylindricalEndLift_ne_zero (q.endCoord w)
-  refine ContinuousLinearMap.ext fun v ↦ ?_
-  obtain ⟨v, rfl⟩ : ∃ v', v = deriv q.cylindricalEndLift (q.endCoord w) * v' :=
-    ⟨v / deriv q.cylindricalEndLift (q.endCoord w), (mul_div_cancel₀ v hd).symm⟩
+  refine Puncture.eq_of_forall_apply_mul_deriv_cylindricalEndLift one_ne_zero (q := q)
+    (z := q.endCoord w) fun v ↦ ?_
   have hK := h (q.endCoord w) x v hw
   rw [hwz] at hK
   have hA := q.endAngularForm_cylindricalEndLift (q.endCoord w) v
   rw [hwz] at hA
-  rw [ContinuousLinearMap.comp_apply, ContinuousLinearMap.mul_apply', hK,
+  rw [one_mul, ContinuousLinearMap.comp_apply, ContinuousLinearMap.mul_apply', hK,
     smul_apply, smul_eq_mul, hA, mul_comm]
 
 /-- **From the end lift of an input end to angular forms.** If the pullback of `K` along the end

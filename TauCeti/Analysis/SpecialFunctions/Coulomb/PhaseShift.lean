@@ -5,11 +5,7 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import Mathlib.Analysis.Asymptotics.AsymptoticEquivalent
-public import Mathlib.Analysis.SpecialFunctions.Gamma.Beta
-public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Arctan
-public import Mathlib.NumberTheory.Harmonic.EulerMascheroni
-import Mathlib.Analysis.Normed.Group.FunctionSeries
+public import TauCeti.Analysis.SpecialFunctions.Gamma.Log
 import TauCeti.Analysis.Contour.Argument.Lift
 import TauCeti.Analysis.PSeries.Shifted
 import TauCeti.Analysis.SpecialFunctions.Complex.Arg
@@ -18,6 +14,7 @@ import TauCeti.Analysis.SpecialFunctions.Gamma.EulerSequencePhase
 import TauCeti.Analysis.SpecialFunctions.Gamma.ModulusProduct
 import TauCeti.Analysis.SpecialFunctions.Trigonometric.Arctan
 import TauCeti.Basic.Complex.Basic
+import TauCeti.Data.Nat.Factorial.NatCast
 
 /-!
 # The Coulomb phase shift and the Coulomb normalising constant
@@ -34,15 +31,19 @@ and the Coulomb normalising constant by `C_ℓ(η) = 2^ℓ e^{−πη/2} |Γ(ℓ
 
 * `TauCeti.coulombPhase_spec`: `σ_ℓ` is continuous, `σ_ℓ(0) = 0`, and
   `Γ(ℓ + 1 + iη) = |Γ(ℓ + 1 + iη)| e^{iσ_ℓ(η)}`.
+* `TauCeti.Gamma_natCast_add_one_sub_mul_I_eq_norm_mul_exp_neg_coulombPhase_mul_I`:
+  `Γ(ℓ + 1 − iη) = |Γ(ℓ + 1 + iη)| e^{−iσ_ℓ(η)}`.
 * `TauCeti.coulombPhase_succ`, `TauCeti.coulombPhase_neg`: `σ_{ℓ+1}(η) = σ_ℓ(η) + arctan(η/(ℓ + 1))`
   and `σ_ℓ(−η) = −σ_ℓ(η)`.
 * `TauCeti.coulombPhase_unique`: the normalized continuous Gamma phase is unique.
+* `TauCeti.im_logGamma_natCast_add_one_add_mul_I`: `Im logGamma(ℓ + 1 + iη) = σ_ℓ(η)`.
 * `TauCeti.isEquivalent_coulombPhase_zero_nhds_zero`: `σ_0(η) ∼ −γη` as `η → 0` (DLMF 33.5.7),
   with the quantitative bound `TauCeti.abs_coulombPhase_zero_add_le`, `|σ_0(η) + γη| ≤ |η|³ ∑ n⁻³`.
 * `TauCeti.coulombC_sq`: `C_ℓ(η)² = 4^ℓ · 2πη/(e^{2πη} − 1) · ∏_{k=1}^{ℓ} (η² + k²) / ((2ℓ + 1)!)²`
   for `η ≠ 0` (DLMF 33.2.6).
 * `TauCeti.coulombC_succ`: `C_{ℓ+1}(η) = ((ℓ + 1)² + η²)^{1/2} / ((ℓ + 1)(2ℓ + 3)) · C_ℓ(η)`
   (DLMF 33.4.1 with 33.13.2).
+* `TauCeti.coulombC_neg`: `C_ℓ(−η) = e^{πη} C_ℓ(η)`.
 * `TauCeti.coulombC_pos`, `TauCeti.coulombC_zero_right`: `C_ℓ(η) > 0` and
   `C_ℓ(0) = 1/(2ℓ + 1)!!` (DLMF 33.5.6).
 
@@ -66,7 +67,7 @@ public section
 noncomputable section
 
 open Asymptotics Complex Filter Topology
-open scoped Real Nat
+open scoped Real Nat ComplexConjugate
 
 namespace TauCeti
 
@@ -181,6 +182,17 @@ theorem Gamma_natCast_add_one_add_mul_I_eq_norm_mul_exp_coulombPhase_mul_I (ℓ 
     conv_lhs => rw [← norm_mul_exp_arctan_natCast_add_one_add_mul_I n η, ih]
     ring
 
+/-- The conjugate polar form of DLMF 33.2.10:
+`Γ(ℓ + 1 − iη) = |Γ(ℓ + 1 + iη)| e^{−iσ_ℓ(η)}`. -/
+theorem Gamma_natCast_add_one_sub_mul_I_eq_norm_mul_exp_neg_coulombPhase_mul_I (ℓ : ℕ) (η : ℝ) :
+    Gamma ((ℓ : ℂ) + 1 - η * I) =
+      ‖Gamma ((ℓ : ℂ) + 1 + η * I)‖ * exp (-((coulombPhase ℓ η : ℂ) * I)) := by
+  have hc : (ℓ : ℂ) + 1 - η * I = conj ((ℓ : ℂ) + 1 + η * I) := by
+    simp [conj_ofReal, sub_eq_add_neg]
+  rw [hc, Gamma_conj, Gamma_natCast_add_one_add_mul_I_eq_norm_mul_exp_coulombPhase_mul_I, map_mul,
+    ← exp_conj]
+  simp [conj_ofReal]
+
 /-- **The Coulomb phase shift** (DLMF 33.2.10): `σ_ℓ` is continuous, vanishes at `η = 0`, and is
 a phase of `Γ(ℓ + 1 + iη)`: `Γ(ℓ + 1 + iη) = |Γ(ℓ + 1 + iη)| e^{iσ_ℓ(η)}`. -/
 theorem coulombPhase_spec (ℓ : ℕ) :
@@ -206,6 +218,20 @@ theorem coulombPhase_unique (ℓ : ℕ) {σ : ℝ → ℝ} (hσ : Continuous σ)
       rw [mul_comm I]
       exact Gamma_natCast_add_one_add_mul_I_eq_norm_mul_exp_coulombPhase_mul_I ℓ p)
   rwa [hzero, coulombPhase_zero_right, sub_zero, sub_zero] at h
+
+/-- The Coulomb phase shift is the imaginary part of the normalized logarithm of `Γ`:
+`Im logGamma(ℓ + 1 + iη) = σ_ℓ(η)` for every real `η`. -/
+theorem im_logGamma_natCast_add_one_add_mul_I (ℓ : ℕ) (η : ℝ) :
+    (logGamma ((ℓ : ℂ) + 1 + η * I)).im = coulombPhase ℓ η := by
+  have hmem (p : ℝ) : (ℓ : ℂ) + 1 + p * I ∈ slitPlane :=
+    mem_slitPlane_iff.2 (.inl (re_natCast_add_one_add_mul_I_pos ℓ p))
+  refine congrFun (coulombPhase_unique ℓ (σ := fun p => (logGamma ((ℓ : ℂ) + 1 + p * I)).im)
+    (continuous_im.comp (differentiableOn_logGamma.continuousOn.comp_continuous (by fun_prop) hmem))
+    ?_ fun p => ?_) η
+  · have h := logGamma_ofReal (x := (ℓ : ℝ) + 1) (by positivity)
+    push_cast at h
+    simp [h]
+  · rw [← exp_logGamma (hmem p), norm_exp, ofReal_exp, ← Complex.exp_add, re_add_im]
 
 /-! ### The phase shift near zero coupling -/
 
@@ -261,6 +287,17 @@ theorem coulombC_pos (ℓ : ℕ) (η : ℝ) : 0 < coulombC ℓ η := by
 theorem coulombC_ne_zero (ℓ : ℕ) (η : ℝ) : coulombC ℓ η ≠ 0 :=
   (coulombC_pos ℓ η).ne'
 
+/-- Reversing the sign of the coupling: `C_ℓ(−η) = e^{πη} C_ℓ(η)`. -/
+@[simp]
+theorem coulombC_neg (ℓ : ℕ) (η : ℝ) :
+    coulombC ℓ (-η) = Real.exp (π * η) * coulombC ℓ η := by
+  have hc : (ℓ : ℂ) + 1 + (-η : ℝ) * I = conj ((ℓ : ℂ) + 1 + η * I) := by simp
+  have he : Real.exp (-(π * -η) / 2) = Real.exp (π * η) * Real.exp (-(π * η) / 2) := by
+    rw [← Real.exp_add]
+    ring_nf
+  rw [coulombC_def, coulombC_def, hc, Gamma_conj, norm_conj, he]
+  ring
+
 /-- **The closed form of `C_ℓ(η)²`** (DLMF 33.2.6): for `η ≠ 0`,
 `C_ℓ(η)² = 4^ℓ · 2πη/(e^{2πη} − 1) · ∏_{k=1}^{ℓ} (η² + k²) / ((2ℓ + 1)!)²`. -/
 theorem coulombC_sq (ℓ : ℕ) {η : ℝ} (hη : η ≠ 0) :
@@ -295,14 +332,8 @@ theorem coulombC_succ (ℓ : ℕ) (η : ℝ) :
       Real.sqrt (((ℓ : ℝ) + 1) ^ 2 + η ^ 2) / (((ℓ : ℝ) + 1) * (2 * ℓ + 3)) * coulombC ℓ η := by
   have hn : ‖(ℓ : ℂ) + 1 + η * I‖ = Real.sqrt (((ℓ : ℝ) + 1) ^ 2 + η ^ 2) := by
     simpa using Complex.norm_add_mul_I ((ℓ : ℝ) + 1) η
-  -- Increasing ℓ adds two factors to the factorial in the denominator.
-  have hfac : ((2 * (ℓ + 1) + 1)! : ℝ) =
-      (2 * ℓ + 3) * (2 * ℓ + 2) * ((2 * ℓ + 1)! : ℝ) := by
-    have hindex : 2 * (ℓ + 1) + 1 = (2 * ℓ + 1) + 1 + 1 := by omega
-    rw [hindex, Nat.factorial_succ, Nat.factorial_succ]
-    push_cast
-    ring
-  rw [coulombC_def, coulombC_def, hfac, Nat.Gamma_natCast_succ_add_one_add_mul_I, norm_mul, hn]
+  rw [coulombC_def, coulombC_def, Nat.cast_factorial_two_mul_succ_add_one,
+    Nat.Gamma_natCast_succ_add_one_add_mul_I, norm_mul, hn]
   field_simp
   ring
 

@@ -15,6 +15,8 @@ public import TauCeti.AlgebraicGeometry.Modules.GlobalSections
 public import TauCeti.AlgebraicGeometry.VectorBundle.FiniteLocallyFree
 import Mathlib.Algebra.Category.ModuleCat.Presheaf.EpiMono
 import TauCeti.AlgebraicGeometry.AffineScheme.Basic
+import TauCeti.CategoryTheory.Adjunction.Mates
+import TauCeti.CategoryTheory.Adjunction.Unique
 import TauCeti.RingTheory.TensorProduct.IsBaseChange
 import Mathlib.RingTheory.Localization.Free
 import Mathlib.RingTheory.Spectrum.Prime.Module
@@ -82,6 +84,8 @@ base change of `M` along `R → Γ(Spec R, ⊤)`.
   is finitely generated and projective;
 * `TauCeti.AlgebraicGeometry.tilde_hom_ext`: a morphism out of `M~` is determined by its values
   on the global sections coming from `M`;
+* `TauCeti.AlgebraicGeometry.tilde_toOpen_self`: the section of `A~` given by `r : A` is the
+  global function `r` on `Spec A`;
 * `TauCeti.AlgebraicGeometry.tilde_map_smul_id`: on `M~`, multiplication by `r` on `M` induces
   multiplication by the global function `r`;
 * `AlgebraicGeometry.Scheme.Modules.moduleSpecΓFunctor_map_bijective`: morphisms of
@@ -420,22 +424,10 @@ theorem conjugateEquiv_tildeFunctorCompPullbackIso_inv :
   let adj₂ := (ModuleCat.extendRestrictScalarsAdj φ.hom).comp (tilde.adjunction (R := S))
   let e := pushforwardCompModuleSpecΓFunctorIso φ
   let adj' := adj₁.ofNatIsoRight e
-  have h₁ : conjugateEquiv adj₁ adj' (𝟙 _) = e.hom := by
-    apply NatTrans.ext
-    funext A
-    rw [conjugateEquiv_apply_app, NatTrans.id_app]
-    -- The transported adjunction has the same left functor and its unit is
-    -- the original unit followed by the comparison of right adjoints.
-    change (adj₁.ofNatIsoRight e).unit.app _ ≫ _ = _
-    simp only [Adjunction.ofNatIsoRight_unit, NatTrans.comp_app, Functor.whiskerLeft_app,
-      Category.assoc]
-    -- Naturality matches the right adjoints after reducing the local aliases for
-    -- the two composite functors in `e`.
-    erw [CategoryTheory.Functor.map_id, Category.id_comp, ← e.hom.naturality,
-      Adjunction.right_triangle_components_assoc]
+  have h₁ : conjugateEquiv adj₁ adj' (𝟙 _) = e.hom := adj₁.conjugateEquiv_self_ofNatIsoRight e
   have h₂ : conjugateEquiv adj' adj₂ (tildeFunctorCompPullbackIso φ).inv = 𝟙 _ := by
-    unfold tildeFunctorCompPullbackIso Adjunction.leftAdjointUniq
-    exact (conjugateEquiv adj' adj₂).apply_symm_apply _
+    rw [tildeFunctorCompPullbackIso]
+    exact Adjunction.conjugateEquiv_leftAdjointUniq_inv _ _
   change conjugateEquiv adj₁ adj₂ _ = e.hom
   rw [← Category.comp_id (tildeFunctorCompPullbackIso φ).inv,
     ← conjugateEquiv_comp adj₁ adj' adj₂, h₁, h₂, Category.comp_id]
@@ -706,6 +698,19 @@ theorem tilde_toOpen_one (A : CommRingCat.{u}) (U : (Spec A).Opens) :
   -- modulesSpecToSheafIso. For the ring as its own module the resulting LocalizedModule.mk
   -- of 1 over 1 is definitionally Localization.mk 1 1.
   Subtype.ext (funext fun _ ↦ Localization.mk_one)
+
+/-- The section of `A~` over `U` given by an element `r` of an affine ring `A` is the restriction
+to `U` of the global function `r` on `Spec A`. -/
+theorem tilde_toOpen_self (A : CommRingCat.{u}) (U : (Spec A).Opens) (r : A) :
+    tilde.toOpen (ModuleCat.of A A) U r =
+      (Spec A).presheaf.map U.leTop.op ((Scheme.ΓSpecIso A).inv r) := by
+  have h := (tilde.toOpen (ModuleCat.of A A) U).hom.map_smul r (1 : A)
+  rw [smul_eq_mul, mul_one] at h
+  refine h.trans ((Scheme.Modules.smul_Spec_def (M := tilde (ModuleCat.of A A)) r _).trans ?_)
+  rw [tilde_toOpen_one]
+  -- The sections of `A~` over `U` are by definition the functions on `U`, on which `Γ(Spec A, U)`
+  -- acts by multiplication, so `mul_one` is applied as a term.
+  exact mul_one ((Spec A).presheaf.map U.leTop.op ((Scheme.ΓSpecIso A).inv r))
 
 variable {R : CommRingCat.{u}}
 

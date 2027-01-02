@@ -11,6 +11,7 @@ public import Mathlib.RingTheory.FiniteStability
 public import Mathlib.RingTheory.Flat.Basic
 public import Mathlib.RingTheory.GradedAlgebra.RingHom
 public import Mathlib.RingTheory.IsTensorProduct
+public import Mathlib.RingTheory.Unramified.Basic
 public import TauCeti.RingTheory.TensorProduct.Maps
 
 import Mathlib.RingTheory.TensorProduct.Finite
@@ -26,7 +27,8 @@ describes the `R'`-algebra homomorphisms out of `S'`: they are determined by the
 homomorphisms out of `S'`, into a ring carrying no algebra structure: they are determined by their
 restrictions to `S` and `R'`, and every pair of ring homomorphisms out of `S` and `R'` which agree
 on `R` glues to one. It also records the naturality of `Algebra.IsPushout.cancelBaseChangeAlg` in
-the coefficient algebra.
+the coefficient algebra, and the comparison `T ⊗[R] R' ≃ T ⊗[S] S'` for an `S`-algebra `T`. For an
+order `O` in a rational algebra `E` the latter identifies `ℝ ⊗[ℤ] O` with `ℝ ⊗[ℚ] E`.
 
 For an ideal of `R'`, its extension to the pushout `S'` is spanned over `S` by its image.
 This identifies extension of ideals with extension of the underlying submodule.
@@ -42,6 +44,8 @@ A subalgebra `A` of `R'` gives a homomorphism `S ⊗[R] A → S'`. It is injecti
   homomorphisms `x : S →+* T` and `y : R' →+* T` which agree on `R`.
 * `Algebra.IsPushout.tensorSubalgebraHom S S' A`: the homomorphism `S ⊗[R] A →ₐ[S] S'` for a
   subalgebra `A` of `R'`.
+* `Algebra.IsPushout.baseChangeEquiv R S T S'`: the algebra isomorphism
+  `T ⊗[R] R' ≃ₐ[T] T ⊗[S] S'` for an `S`-algebra `T`.
 
 ## Main results
 
@@ -53,8 +57,8 @@ A subalgebra `A` of `R'` gives a homomorphism `S ⊗[R] A → S'`. It is injecti
 * `Ideal.restrictScalars_map_eq_span`: the extension to `S'` of an ideal `J` of `R'` is the
   `S`-span of the image of `J`.
 * `Module.Finite.of_isPushout`, `Module.Projective.of_isPushout`,
-  `Algebra.FinitePresentation.of_isPushout`: finiteness, projectivity and finite presentation are
-  stable under pushout.
+  `Algebra.FinitePresentation.of_isPushout`, `Algebra.FormallyUnramified.of_isPushout`: finiteness,
+  projectivity, finite presentation and formal unramifiedness are stable under pushout.
 * `Algebra.IsPushout.adjoin_image_eq_top`: generators of `S` over `R` map to generators of `S'`
   over `R'`; `Algebra.IsPushout.adjoin_zero_union_one_eq_top` is the case of generation in degrees
   `0` and `1` along a graded ring homomorphism.
@@ -63,6 +67,16 @@ A subalgebra `A` of `R'` gives a homomorphism `S ⊗[R] A → S'`. It is injecti
   `S ⊗[R] A` for a finitely generated subalgebra `A` of `R'`.
 * `Algebra.IsPushout.cancelBaseChangeAlg_symm_lTensor`: the isomorphism
   `S ⊗[R] T ≃ₐ[S] S' ⊗[R'] T` is natural in the `R'`-algebra `T`.
+* `Algebra.IsPushout.rid_cancelBaseChangeAlg_symm_lTensor_ofId`: for `T = R'`, composing this
+  isomorphism with the map induced by `R → R'` gives `S → S'`, under the unitors.
+* `Algebra.IsPushout.equiv_smul`: under `S ⊗[R] R' ≃ₐ[S] S'`, an action on the scalar factor `S`
+  corresponds to the endomorphism of `S'` which is this action on `S` and the identity on `R'`.
+* `Algebra.IsPushout.isBaseChange_includeRight`: for an `R'`-algebra `D`, the map `D → S' ⊗[R'] D`
+  is a base change along `R → S`.
+* `Algebra.IsPushout.exists_algebra_isPushout_of_tower`: for an `S`-algebra `T`, the pushout
+  `R' ⊗[R] T` is `(R' ⊗[R] S) ⊗[S] T`.
+* `Algebra.IsPushout.exists_algebra_tensorProduct_isPushout`: for an `R'`-algebra `C`, the base
+  change `C ⊗[R'] (R' ⊗[R] S)` is `C ⊗[R] S`.
 -/
 
 public section
@@ -214,6 +228,18 @@ theorem adjoin_zero_union_one_eq_top {σ τ : Type*} [SetLike σ S] [SetLike τ 
   rw [← hφ]
   exact hy.imp φ.map_mem φ.map_mem
 
+variable (R S R' S') in
+/-- Let `S'` be the pushout of `S` and `R'` over `R`, and let `g` act on `S` over `R`. Under the
+identification of `S'` with `S ⊗[R] R'`, the action of `g` on the scalar factor is the endomorphism
+of `S'` which is the identity on `R'` and `g` on `S`. -/
+theorem equiv_smul {G : Type*} [Monoid G] [DistribMulAction G S] [SMulCommClass R G S] {g : G}
+    {φ : S' →+* S'} (hR' : ∀ r, φ (algebraMap R' S' r) = algebraMap R' S' r)
+    (hS : ∀ s, φ (algebraMap S S' s) = algebraMap S S' (g • s)) (x : S ⊗[R] R') :
+    equiv R S R' S' (g • x) = φ (equiv R S R' S' x) := by
+  induction x using TensorProduct.inductionOn with
+  | tmul s r => simp [TensorProduct.smul_tmul', equiv_tmul, hR', hS]
+  | add x y hx hy => simp only [smul_add, map_add, hx, hy]
+
 section Subalgebra
 
 variable (S S') in
@@ -258,6 +284,56 @@ end Subalgebra
 
 end CommSemiring
 
+section Tower
+
+variable {R S R' S' : Type*} [CommSemiring R] [CommSemiring S] [CommSemiring R'] [CommSemiring S']
+  [Algebra R S] [Algebra R R'] [Algebra R' S'] [Algebra R S'] [Algebra S S']
+  [IsScalarTower R R' S'] [IsScalarTower R S S'] [h : IsPushout R R' S S']
+
+variable (R S R' S') in
+include h in
+/-- **Pushouts in a tower.** Let `T` be an `S`-algebra, let `S'` be `R' ⊗[R] S`, and let `T'` be
+`R' ⊗[R] T`. Then `T'` is an `S'`-algebra, compatibly with its structures over `R'` and `T`, and it
+is the pushout `S' ⊗[S] T`. -/
+theorem exists_algebra_isPushout_of_tower (T T' : Type*) [CommSemiring T] [CommSemiring T']
+    [Algebra R T] [Algebra S T] [IsScalarTower R S T] [Algebra R' T'] [Algebra R T'] [Algebra T T']
+    [IsScalarTower R R' T'] [IsScalarTower R T T'] [IsPushout R R' T T'] :
+    ∃ (_ : Algebra S T') (_ : Algebra S' T') (_ : IsScalarTower S T T')
+      (_ : IsScalarTower S S' T'), IsScalarTower R' S' T' ∧ IsPushout S S' T T' := by
+  have : IsPushout R S R' S' := h.symm
+  have : IsPushout R T R' T' := .symm ‹_›
+  let := ((algebraMap T T').comp (algebraMap S T)).toAlgebra
+  have : IsScalarTower S T T' := .of_algebraMap_eq' rfl
+  have : IsScalarTower R S T' := .to₁₂₄ R S T T'
+  let g : S' →ₐ[R'] T' := lift R' (IsScalarTower.toAlgHom R S T')
+  let := g.toRingHom.toAlgebra
+  have : IsScalarTower R' S' T' := .of_algebraMap_eq' g.comp_algebraMap.symm
+  have : IsScalarTower S S' T' := .of_algebraMap_eq fun x ↦
+    (lift_algebraMap (R' := R') (IsScalarTower.toAlgHom R S T') x).symm
+  have : IsScalarTower R S' T' := .to₁₃₄ R R' S' T'
+  exact ⟨inferInstance, inferInstance, inferInstance, inferInstance, inferInstance,
+    .symm ((IsPushout.comp_iff R S R' S').1 ‹_›)⟩
+
+variable (R S R' S') in
+include h in
+/-- **Base change of a pushout.** Let `S'` be the pushout `R' ⊗[R] S`, and let `C` be an
+`R'`-algebra. Then `C ⊗[R'] S'` is an `S`-algebra by `s ↦ 1 ⊗ s`, and it is the pushout
+`C ⊗[R] S`. For `C` the residue field of a prime of `R'`, this describes the fibre of `S'` there. -/
+theorem exists_algebra_tensorProduct_isPushout (C : Type*) [CommSemiring C] [Algebra R' C]
+    [Algebra R C] [IsScalarTower R R' C] :
+    ∃ (_ : Algebra S (C ⊗[R'] S')) (_ : IsScalarTower R S (C ⊗[R'] S')),
+      (∀ s, algebraMap S (C ⊗[R'] S') s = 1 ⊗ₜ algebraMap S S' s) ∧
+        IsPushout R C S (C ⊗[R'] S') := by
+  let := Algebra.TensorProduct.rightAlgebra (R := R') (A := C) (B := S')
+  let := ((algebraMap S' (C ⊗[R'] S')).comp (algebraMap S S')).toAlgebra
+  have : IsScalarTower S S' (C ⊗[R'] S') := .of_algebraMap_eq' rfl
+  have : IsScalarTower R S' (C ⊗[R'] S') := .to₁₃₄ R R' S' _
+  have : IsScalarTower R S (C ⊗[R'] S') := .to₁₂₄ R S S' _
+  exact ⟨inferInstance, inferInstance, fun _ ↦ rfl,
+    (IsPushout.comp_iff R R' S S').2 inferInstance⟩
+
+end Tower
+
 section CommRing
 
 variable {R S R' S' : Type*} [CommRing R] [CommRing S] [CommRing R'] [CommRing S'] [Algebra R S]
@@ -271,6 +347,14 @@ theorem _root_.Algebra.FinitePresentation.of_isPushout [FinitePresentation R S] 
     FinitePresentation R' S' := by
   have := IsPushout.symm (inferInstance : IsPushout R S R' S')
   exact FinitePresentation.equiv (IsPushout.equiv R R' S S')
+
+variable (R S R' S') in
+/-- Formal unramifiedness is stable under pushout: if `S` is a formally unramified `R`-algebra, then
+the pushout `S'` is a formally unramified `R'`-algebra. -/
+theorem _root_.Algebra.FormallyUnramified.of_isPushout [FormallyUnramified R S] :
+    FormallyUnramified R' S' := by
+  have := IsPushout.symm (inferInstance : IsPushout R S R' S')
+  exact FormallyUnramified.of_equiv (IsPushout.equiv R R' S S')
 
 end CommRing
 
@@ -290,6 +374,53 @@ theorem cancelBaseChangeAlg_symm_lTensor {T T' : Type*} [CommRing T] [Algebra R'
       Algebra.TensorProduct.lTensor (S := S') S' g ((cancelBaseChangeAlg R S R' S' T).symm z) := by
   induction z <;> simp [*]
 
+/-- The map `S ⊗[R] R → S ⊗[R] R' ≃ S' ⊗[R'] R'` induced by `R → R'` is `S → S'`, under the unitors
+`S ⊗[R] R ≃ S` and `S' ⊗[R'] R' ≃ S'`. -/
+theorem rid_cancelBaseChangeAlg_symm_lTensor_ofId (z : S ⊗[R] R) :
+    Algebra.TensorProduct.rid R' S' S' ((cancelBaseChangeAlg R S R' S' R').symm
+      (Algebra.TensorProduct.lTensor (S := S) S (Algebra.ofId R R') z)) =
+      algebraMap S S' (Algebra.TensorProduct.rid R S S z) := by
+  induction z with
+  | add x y hx hy => simp only [map_add, hx, hy]
+  | tmul b r => simp [Algebra.ofId_apply, Algebra.smul_def, ← IsScalarTower.algebraMap_apply]
+
 end CancelBaseChange
+
+section BaseChangeEquiv
+
+variable (R S T S' : Type*) {R' : Type*} [CommSemiring R] [CommSemiring S] [CommSemiring T]
+  [CommSemiring R'] [CommSemiring S'] [Algebra R S] [Algebra R T] [Algebra S T]
+  [IsScalarTower R S T] [Algebra R R'] [Algebra S S'] [Algebra R' S'] [Algebra R S']
+  [IsScalarTower R S S'] [IsScalarTower R R' S'] [IsPushout R S R' S']
+
+/-- If `S'` is the base change of `R'` from `R` to `S`, then `T ⊗[R] R' ≃ T ⊗[S] S'` for every
+`S`-algebra `T`, by `t ⊗ a ↦ t ⊗ a`. -/
+noncomputable def baseChangeEquiv : T ⊗[R] R' ≃ₐ[T] T ⊗[S] S' :=
+  (Algebra.TensorProduct.cancelBaseChange R S T T R').symm.trans
+    (Algebra.TensorProduct.congr .refl (equiv R S R' S'))
+
+@[simp]
+theorem baseChangeEquiv_tmul (t : T) (a : R') :
+    baseChangeEquiv R S T S' (t ⊗ₜ a) = t ⊗ₜ algebraMap R' S' a := by
+  simp [baseChangeEquiv, equiv_tmul]
+
+@[simp]
+theorem baseChangeEquiv_symm_tmul (t : T) (a : R') :
+    (baseChangeEquiv R S T S').symm (t ⊗ₜ algebraMap R' S' a) = t ⊗ₜ a := by
+  rw [AlgEquiv.symm_apply_eq, baseChangeEquiv_tmul]
+
+end BaseChangeEquiv
+
+/-- Let `S'` be the pushout of `S` and `R'` over `R`, and let `D` be an `R'`-algebra, not
+necessarily commutative. Then `D → S' ⊗[R'] D`, `d ↦ 1 ⊗ d`, exhibits `S' ⊗[R'] D` as the base
+change of `D` along `R → S`. -/
+theorem isBaseChange_includeRight (R S R' S' D : Type*) [CommSemiring R] [CommSemiring S]
+    [CommRing R'] [CommRing S'] [Algebra R S] [Algebra R R'] [Algebra R' S'] [Algebra R S']
+    [Algebra S S'] [IsScalarTower R R' S'] [IsScalarTower R S S'] [IsPushout R S R' S'] [Ring D]
+    [Algebra R' D] [Algebra R D] [IsScalarTower R R' D] :
+    IsBaseChange S ((Algebra.TensorProduct.includeRight : D →ₐ[R'] S' ⊗[R'] D).restrictScalars
+      R).toLinearMap :=
+  have : IsPushout R R' S S' := .symm inferInstance
+  (TensorProduct.isBaseChange R' D S').restrictScalars_of_isPushout
 
 end Algebra.IsPushout

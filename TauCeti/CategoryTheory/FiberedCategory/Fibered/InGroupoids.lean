@@ -8,6 +8,8 @@ module
 public import Mathlib.CategoryTheory.FiberedCategory.Fibered
 public import Mathlib.CategoryTheory.Groupoid
 public import TauCeti.CategoryTheory.FiberedCategory.Fiber
+public import TauCeti.CategoryTheory.FiberedCategory.Fibered.Basic
+import TauCeti.CategoryTheory.FiberedCategory.Cartesian.Basic
 
 /-!
 # Categories fibred in groupoids
@@ -26,15 +28,16 @@ The Grothendieck construction of a pseudofunctor with groupoid fibers is fibred 
   fibred in groupoids.
 * `CategoryTheory.Functor.IsFiberedInGroupoids.isFibered`: a category fibred in groupoids is
   fibered.
-* `CategoryTheory.Functor.IsFiberedInGroupoids.isGroupoid_fiber`: the fibers of a category fibred
-  in groupoids are groupoids.
 * `CategoryTheory.Functor.IsFiberedInGroupoids.of_isGroupoid_fiber`: a fibered category whose
   fibers are groupoids is fibred in groupoids.
 * `CategoryTheory.Functor.isFiberedInGroupoids_iff`: the two descriptions agree.
 * `CategoryTheory.Functor.isFiberedInGroupoids_iff_isIso`: equivalently, `p` is fibered and every
   morphism lying over an identity is an isomorphism.
 * `CategoryTheory.Functor.IsFiberedInGroupoids.reflectsIsomorphisms`: the projection of a category
-  fibred in groupoids reflects isomorphisms.
+  fibred in groupoids reflects isomorphisms. Hence its fibers are groupoids
+  (`CategoryTheory.Functor.Fiber.isGroupoid`).
+* `CategoryTheory.Over.full_post_of_isFiberedInGroupoids`: the projection is full on slices. It is
+  also essentially surjective on them (`CategoryTheory.Over.essSurj_post_of_isPreFibered`).
 
 ## References
 
@@ -96,12 +99,13 @@ isomorphism is strongly Cartesian, hence an isomorphism
 instance reflectsIsomorphisms : p.ReflectsIsomorphisms where
   reflects φ _ := IsStronglyCartesian.isIso_of_base_isIso p (p.map φ) φ
 
-/-- The fibers of a category fibred in groupoids are groupoids. -/
-instance isGroupoid_fiber (S : 𝒮) : IsGroupoid (Fiber p S) where
-  all_isIso φ := by
-    have : IsIso (Fiber.fiberInclusion.map φ) :=
-      IsStronglyCartesian.isIso_of_base_isIso p (𝟙 S) _
-    exact isIso_of_reflects_iso φ Fiber.fiberInclusion
+/-- The projection of a category fibred in groupoids is full on slices: a morphism between the
+images of two morphisms to `x`, over `p.obj x`, is the image of a morphism over `x`. -/
+instance _root_.CategoryTheory.Over.full_post_of_isFiberedInGroupoids (x : 𝒳) :
+    (Over.post (X := x) p).Full where
+  map_surjective {a b} g := by
+    obtain ⟨χ, hχ, h⟩ := IsStronglyCartesian.exists_map_eq_comp_eq p a.hom b.hom g.left (Over.w g)
+    exact ⟨Over.homMk χ h, by ext; exact hχ⟩
 
 end Functor.IsFiberedInGroupoids
 

@@ -14,7 +14,8 @@ import TauCeti.Topology.Algebra.GroupAction.Quotient
 # Finite class sets of compact quotients
 
 For an open subgroup `K`, a compact set meets only finitely many right `K`-cosets. Consequently,
-if `G ⧸ Γ` is compact, the double coset set `Γ \ G / K` is finite. Conversely, when `K` is
+if `G ⧸ Γ` is compact, the double coset set `Γ \ G / K` is finite; equivalently, `K` has finitely
+many orbits on `G ⧸ Γ` (`QuotientGroup.finite_orbitRel_quotient`). Conversely, when `K` is
 compact, finiteness of that class set gives a compact set whose left `Γ`-translates cover `G`.
 
 If `Γ` is discrete, compactness of `K` also makes every stabilizer `Γ ∩ g K g⁻¹` finite.
@@ -40,10 +41,10 @@ open scoped Pointwise
 
 namespace Subgroup
 
-variable {G : Type*} [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
+variable {G : Type*} [Group G] [TopologicalSpace G]
 
 /-- An open level has a finite double coset set when `G ⧸ Γ` is compact. -/
-theorem finite_doubleCoset_of_compactSpace_quotient
+theorem finite_doubleCoset_of_compactSpace_quotient [SeparatelyContinuousMul G]
     (Γ K : Subgroup G) [CompactSpace (G ⧸ Γ)] (hK : IsOpen (K : Set G)) :
     Finite (DoubleCoset.Quotient (Γ : Set G) K) := by
   classical
@@ -73,9 +74,16 @@ theorem finite_doubleCoset_of_compactSpace_quotient
     simp [mul_inv_rev, mul_assoc]
   exact finite_univ_iff.mp (himage ▸ S.finite_toSet.image _)
 
+/-- An open subgroup of `G` has finitely many orbits on a compact coset space `G ⧸ Γ`. -/
+instance _root_.QuotientGroup.finite_orbitRel_quotient [SeparatelyContinuousMul G]
+    (Γ : Subgroup G) [CompactSpace (G ⧸ Γ)] (K : OpenSubgroup G) :
+    Finite (MulAction.orbitRel.Quotient (K : Subgroup G) (G ⧸ Γ)) :=
+  have := Γ.finite_doubleCoset_of_compactSpace_quotient K K.isOpen
+  .of_equiv _ (TauCeti.doubleCosetQuotientEquivOrbitRelQuotient Γ K)
+
 /-- If `K` is compact and `Γ \ G / K` is finite, a compact set has left `Γ`-translates covering
 `G`. No separation, openness or discreteness hypothesis is needed. -/
-theorem exists_isCompact_mul_eq_univ_of_finite_doubleCoset (Γ K : Subgroup G)
+theorem exists_isCompact_mul_eq_univ_of_finite_doubleCoset [ContinuousMul G] (Γ K : Subgroup G)
     (hK : IsCompact (K : Set G)) [Finite (DoubleCoset.Quotient (Γ : Set G) K)] :
     ∃ C : Set G, IsCompact C ∧ (Γ : Set G) * C = univ := by
   classical
@@ -89,6 +97,15 @@ theorem exists_isCompact_mul_eq_univ_of_finite_doubleCoset (Γ K : Subgroup G)
   apply mem_iUnion.mpr
   refine ⟨DoubleCoset.mk Γ K g, ?_⟩
   exact ⟨_, mem_singleton _, k⁻¹, K.inv_mem hk, by rw [hout]; simp⟩
+
+/-- A group with compact subgroups `Γ` and `K` for which `Γ \ G / K` is finite is compact. -/
+theorem compactSpace_of_finite_doubleCoset [ContinuousMul G] (Γ K : Subgroup G)
+    (hΓ : IsCompact (Γ : Set G)) (hK : IsCompact (K : Set G))
+    [Finite (DoubleCoset.Quotient (Γ : Set G) K)] : CompactSpace G := by
+  obtain ⟨C, hC, h⟩ := Γ.exists_isCompact_mul_eq_univ_of_finite_doubleCoset K hK
+  exact ⟨h ▸ hΓ.mul hC⟩
+
+variable [IsTopologicalGroup G]
 
 /-- For a compact subgroup `K`, finiteness of `Γ \ G / K` implies compactness of `G ⧸ Γ`. -/
 theorem compactSpace_quotient_of_finite_doubleCoset

@@ -5,12 +5,12 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import TauCeti.AlgebraicGeometry.FormalScheme.FormalSupport.Coherent
-public import TauCeti.AlgebraicGeometry.FormalScheme.StrictComplex.GrothendieckGroup
-public import TauCeti.CategoryTheory.GrothendieckGroup.Abelian
+public import TauCeti.AlgebraicGeometry.FormalScheme.FormalSupport.Pullback
+public import TauCeti.AlgebraicGeometry.FormalScheme.StrictComplex.Pullback
+public import TauCeti.CategoryTheory.GrothendieckGroup.Derived.HomologyClass
+public import TauCeti.CategoryTheory.GrothendieckGroup.QuasiIso.Homology
 
 import TauCeti.Algebra.Homology.CochainComplex.Double
-import TauCeti.Algebra.Homology.EulerCharacteristic.HomologySequence
 import TauCeti.CategoryTheory.ObjectProperty.Homology
 
 /-!
@@ -28,17 +28,22 @@ finite locally free, hence coherent, and its homology is formally supported on `
 The **homology class map** `K₀^Y(X) →+ K₀(Coh_Y(X))`
 (`TauCeti.FormalScheme.IdealSheafData.homologyClass`) sends the class of a strict complex `E` with
 support in `Y` to the alternating sum `∑ n, (-1)ⁿ [Hⁿ(E)]` of the classes of its homology modules.
-It is well defined: quasi-isomorphisms preserve homology, and a degreewise short exact sequence of
-strict complexes has a long exact homology sequence in `Coh_Y(X)`
-(`TauCeti.AbelianK0.sum_negOnePow_of_homology_of_shortExact`). The relation is needed in `Coh_Y(X)`
-itself and not only in `K₀(Coh(X))`, since `K₀(Coh_Y(X))` need not inject into `K₀(Coh(X))`: on
-`Spf ℤ_p` with `Y = V(p)`, the class of `𝔽_p` generates `K₀(Coh_Y(X)) ≅ ℤ`, but is zero in
-`K₀(Coh(X))`. For noetherian `X`, dévissage identifies `K₀(Coh_Y(X))` with the Grothendieck group
-`K′₀(Y)` of coherent modules on `Y`; this file does not use that identification.
+It is the general homology class map `TauCeti.QuasiIsoK0.homologyClass`: quasi-isomorphisms preserve
+homology, and a degreewise short exact sequence of strict complexes has a long exact homology
+sequence in `Coh_Y(X)`. The relation is needed in `Coh_Y(X)` itself and not only in `K₀(Coh(X))`,
+since `K₀(Coh_Y(X))` need not inject into `K₀(Coh(X))`: on `Spf ℤ_p` with `Y = V(p)`, the class of
+`𝔽_p` generates `K₀(Coh_Y(X)) ≅ ℤ`, but is zero in `K₀(Coh(X))`. For noetherian `Y`, dévissage
+(`TauCeti.FormalScheme.cohK0EquivCohSupported`) identifies `K₀(Coh_Y(X))` with the Grothendieck
+group `K′₀(Y)` of coherent modules on `Y`.
 
 The map is compatible with enlargement of supports: for `Y ⊆ Y'`, enlarging the support of a strict
 complex and then taking its homology class is the same as taking the homology class and then
-regarding `Coh_Y(X)` as a subcategory of `Coh_{Y'}(X)` (`homologyClass_strictK0Enlarge`).
+regarding `Coh_Y(X)` as a subcategory of `Coh_{Y'}(X)` (`homologyClass_strictK0Enlarge`). It is also
+compatible with inverse image along a flat morphism between formal schemes with coherent structure
+sheaves, in particular with restriction to an open formal subscheme
+(`homologyClass_strictK0Pullback`). Flatness cannot be dropped: inverse image along
+`Spec 𝔽_p → Spf ℤ_p` sends the strict complex `p : 𝒪 ⟶ 𝒪`, which has homology class `[𝔽_p]`, to
+`0 : 𝒪 ⟶ 𝒪`, which has homology class `0`, although the inverse image of `𝔽_p` is not zero.
 
 Complexes are graded cohomologically, so that the homology class of a chain complex `E` is
 `∑ i, (-1)ⁱ [Hᵢ(E)]` with `Hᵢ(E) = H⁻ⁱ(E)`, the sign convention of Gillet and Soulé.
@@ -53,7 +58,13 @@ Complexes are graded cohomologically, so that the homology class of a chain comp
   `Coh_Y(X)`.
 * `homologyClass_of`: the homology class of a strict complex is the alternating sum of the classes
   of its homology modules, over any finite set of degrees outside which the homology vanishes.
+* `homologyClass_of_quasiIso_single`: a resolution of a module `F` has homology class `[F]`.
 * `homologyClass_strictK0Enlarge`: compatibility with enlargement of supports.
+* `homologyClass_strictK0Pullback`: compatibility with flat inverse image, and
+  `cohK0EquivCohSupported_symm_homologyClass_strictK0Pullback`, the same statement for the classes
+  in `K′₀(Y)`.
+* `homologyClass_of_eq_homologyClass_Q_obj`: the homology class of a strict complex is the homology
+  class `DerivedCategory.homologyClass` of the object it defines in the derived category.
 * `homologyClass_of_single`, `homologyClass_of_double`: the homology classes of complexes with
   one or two terms; for multiplication by a function `a` on `𝒪_X`, in degrees `-1` and `0`, the
   class is `[𝒪_X ⧸ a] - [ker a]`.
@@ -70,7 +81,7 @@ public section
 
 open CategoryTheory Limits HomologicalComplex
 
-universe w w' u
+universe w w' w'' w₁ w₂ w₃ w₄ u
 
 namespace TauCeti.FormalScheme.IdealSheafData
 
@@ -111,50 +122,7 @@ theorem cohSupported_cokernel_of_strictComplexes_double {E F : X.Modules} (φ : 
 
 variable [X.sheaf.IsCoherentRing]
 
-/-- The alternating sum of the classes of the homology modules of a strict complex does not depend
-on the finite set of degrees over which it is taken, as long as the homology vanishes outside it. -/
-private lemma sum_negOnePow_of_homology_eq [EssentiallySmall.{w'} 𝒥.cohSupported.FullSubcategory]
-    {E : CochainComplex X.Modules ℤ} (hE : 𝒥.strictComplexes E) {s t : Finset ℤ}
-    (hs : ∀ n ∉ s, IsZero (E.homology n)) (ht : ∀ n ∉ t, IsZero (E.homology n)) :
-    ∑ n ∈ s, (n.negOnePow : ℤ) •
-        (AbelianK0.of ⟨E.homology n, cohSupported_homology hE n⟩ :
-          AbelianK0.{w'} 𝒥.cohSupported.FullSubcategory) =
-      ∑ n ∈ t, (n.negOnePow : ℤ) • AbelianK0.of ⟨E.homology n, cohSupported_homology hE n⟩ := by
-  have hzero (n : ℤ) (hn : IsZero (E.homology n)) :
-      (AbelianK0.of ⟨E.homology n, cohSupported_homology hE n⟩ :
-        AbelianK0.{w'} 𝒥.cohSupported.FullSubcategory) = 0 :=
-    AbelianK0.of_eq_zero_of_isZero (IsZero.of_full_of_faithful_of_isZero 𝒥.cohSupported.ι
-      ⟨E.homology n, cohSupported_homology hE n⟩ hn)
-  simpa only [finiteEulerSum_def] using finiteEulerSum_eq_of_eq_zero
-    (fun n ↦ (AbelianK0.of ⟨E.homology n, cohSupported_homology hE n⟩ :
-      AbelianK0.{w'} 𝒥.cohSupported.FullSubcategory))
-    (fun n _ hn ↦ hzero n (hs n hn)) (fun n _ hn ↦ hzero n (ht n hn))
-
-/-- The alternating sum of the classes of the homology modules of a strict complex, as an invariant
-of `K₀^Y(X)`. -/
-private noncomputable def homologyClassInvariant (𝒥 : X.IdealSheafData)
-    [EssentiallySmall.{w'} 𝒥.cohSupported.FullSubcategory] :
-    QuasiIsoK0.AdditiveInvariant 𝒥.strictComplexes
-      (AbelianK0.{w'} 𝒥.cohSupported.FullSubcategory) where
-  obj E := ∑ n ∈ (exists_finset_isZero_homology E.property).choose,
-    (n.negOnePow : ℤ) • AbelianK0.of ⟨E.obj.homology n, cohSupported_homology E.property n⟩
-  map_shortExact S hS := AbelianK0.sum_negOnePow_of_homology_of_shortExact hS
-    (fun n ↦ cohSupported_homology S.X₁.property n) (fun n ↦ cohSupported_homology S.X₂.property n)
-    (fun n ↦ cohSupported_homology S.X₃.property n)
-    (exists_finset_isZero_homology S.X₁.property).choose_spec
-    (exists_finset_isZero_homology S.X₂.property).choose_spec
-    (exists_finset_isZero_homology S.X₃.property).choose_spec
-  map_quasiIso K L f hf := by
-    -- a quasi-isomorphism identifies the homology modules degreewise
-    let e (n : ℤ) : K.obj.homology n ≅ L.obj.homology n :=
-      have := hf.quasiIsoAt n
-      isoOfQuasiIsoAt (𝒥.strictComplexes.ι.map f) n
-    have hK := (exists_finset_isZero_homology K.property).choose_spec
-    refine (Finset.sum_congr rfl fun n _ ↦ ?_).trans (sum_negOnePow_of_homology_eq L.property
-      (fun n hn ↦ (hK n hn).of_iso (e n).symm)
-      (exists_finset_isZero_homology L.property).choose_spec)
-    rw [AbelianK0.of_congr (𝒥.cohSupported.isoMk (X := ⟨_, cohSupported_homology K.property n⟩)
-      (Y := ⟨_, cohSupported_homology L.property n⟩) (e n))]
+section HomologyClass
 
 variable [EssentiallySmall.{w} 𝒥.strictComplexes.FullSubcategory]
   [EssentiallySmall.{w'} 𝒥.cohSupported.FullSubcategory]
@@ -166,7 +134,15 @@ structure sheaf, for instance a locally noetherian one, with supports in the clo
 `∑ n, (-1)ⁿ [Hⁿ(E)]` of the classes of its homology modules, which are coherent and formally
 supported on `Y`. -/
 noncomputable def homologyClass : StrictK0 𝒥 →+ AbelianK0.{w'} 𝒥.cohSupported.FullSubcategory :=
-  QuasiIsoK0.lift (homologyClassInvariant 𝒥)
+  QuasiIsoK0.homologyClass (P := 𝒥.strictComplexes) (S := 𝒥.cohSupported)
+    (fun _ hE ↦ cohSupported_homology hE) fun _ hE ↦ exists_finset_isZero_homology hE
+
+/-- The homology class map of a formal scheme is the homology class map of the class of strict
+complexes, whose homology lies in `Coh_Y(X)`. -/
+theorem homologyClass_def : homologyClass.{w, w'} 𝒥 =
+    QuasiIsoK0.homologyClass (P := 𝒥.strictComplexes) (S := 𝒥.cohSupported)
+      (fun _ hE ↦ cohSupported_homology hE) (fun _ hE ↦ exists_finset_isZero_homology hE) :=
+  (rfl)
 
 /-- The homology class of a strict complex `E` is `∑ n ∈ s, (-1)ⁿ [Hⁿ(E)]`, for any finite set `s`
 of degrees outside which the homology of `E` vanishes. -/
@@ -174,9 +150,17 @@ theorem homologyClass_of (E : 𝒥.strictComplexes.FullSubcategory) {s : Finset 
     (hs : ∀ n ∉ s, IsZero (E.obj.homology n)) :
     homologyClass 𝒥 (.of E) = ∑ n ∈ s, (n.negOnePow : ℤ) •
       (AbelianK0.of ⟨E.obj.homology n, cohSupported_homology E.property n⟩ :
-        AbelianK0.{w'} 𝒥.cohSupported.FullSubcategory) :=
-  (QuasiIsoK0.lift_of _ E).trans (sum_negOnePow_of_homology_eq E.property
-    (exists_finset_isZero_homology E.property).choose_spec hs)
+        AbelianK0.{w'} 𝒥.cohSupported.FullSubcategory) := by
+  rw [homologyClass_def, QuasiIsoK0.homologyClass_of _ _ E hs]
+
+/-- A strict complex quasi-isomorphic to a module `F` in `Coh_Y(X)` placed in degree `n`, for
+instance a resolution of `F`, has homology class `(-1)ⁿ [F]`. -/
+theorem homologyClass_of_quasiIso_single {E : CochainComplex X.Modules ℤ}
+    (hE : 𝒥.strictComplexes E) {F : X.Modules} (hF : 𝒥.cohSupported F) {n : ℤ}
+    (f : E ⟶ (single X.Modules (.up ℤ) n).obj F) [QuasiIso f] :
+    homologyClass 𝒥 (.of ⟨E, hE⟩) = (n.negOnePow : ℤ) •
+      (AbelianK0.of ⟨F, hF⟩ : AbelianK0.{w'} 𝒥.cohSupported.FullSubcategory) := by
+  rw [homologyClass_def, QuasiIsoK0.homologyClass_of_quasiIso_single _ _ hE hF f]
 
 /-- A finite locally free module `F` formally supported on `Y`, placed in degree `n`, is a strict
 complex with support in `Y` whose homology class is `(-1)ⁿ [F]`. -/
@@ -186,11 +170,8 @@ theorem homologyClass_of_single {F : X.Modules}
     homologyClass 𝒥
         (.of ⟨(single X.Modules (.up ℤ) n).obj F, strictComplexes_single_iff.mpr ⟨hF, hF'⟩⟩) =
       (n.negOnePow : ℤ) • (AbelianK0.of ⟨F, cohSupported_iff.mpr ⟨hF.2, hF'⟩⟩ :
-        AbelianK0.{w'} 𝒥.cohSupported.FullSubcategory) := by
-  rw [homologyClass_of _ (s := {n}) fun m hm ↦
-    isZero_single_obj_homology (.up ℤ) n F m (Finset.notMem_singleton.mp hm), Finset.sum_singleton,
-    AbelianK0.of_congr (𝒥.cohSupported.isoMk (Y := ⟨F, cohSupported_iff.mpr ⟨hF.2, hF'⟩⟩)
-      (singleObjHomologySelfIso (.up ℤ) n F))]
+        AbelianK0.{w'} 𝒥.cohSupported.FullSubcategory) :=
+  homologyClass_of_quasiIso_single _ _ (𝟙 _)
 
 /-- A two-term strict complex `φ : E ⟶ F` with support in `Y`, in degrees `i` and `j = i + 1`, has
 homology class `(-1)ⁱ [ker φ] + (-1)ʲ [coker φ]`. For multiplication `𝒪_X ⟶ 𝒪_X` by a function `a`,
@@ -227,14 +208,84 @@ and mapping it along the inclusion of `Coh_Y(X)` in `Coh_{Y'}(X)`. -/
 theorem homologyClass_strictK0Enlarge (h : 𝒦 ≤ 𝒥) (x : StrictK0 𝒥) :
     homologyClass 𝒦 (strictK0Enlarge h x) =
       AbelianK0.map (ObjectProperty.ιOfLE (cohSupported_anti h)) (homologyClass 𝒥 x) := by
-  refine DFunLike.congr_fun (QuasiIsoK0.hom_ext (f := (homologyClass 𝒦).comp (strictK0Enlarge h))
-    (g := (AbelianK0.map (ObjectProperty.ιOfLE (cohSupported_anti h))).comp (homologyClass 𝒥))
-    fun E ↦ ?_) x
-  obtain ⟨s, hs⟩ := exists_finset_isZero_homology E.property
-  rw [AddMonoidHom.comp_apply, AddMonoidHom.comp_apply, strictK0Enlarge_of, homologyClass_of _ hs,
-    homologyClass_of (𝒥 := 𝒦) _ hs, map_sum]
-  simp only [map_zsmul, AbelianK0.map_of]
-  -- `ιOfLE` keeps the underlying module of an object
-  rfl
+  rw [homologyClass_def, homologyClass_def, QuasiIsoK0.map_ιOfLE_homologyClass, strictK0Enlarge_def,
+    QuasiIsoK0.homologyClass_ofLE]
+
+end HomologyClass
+
+/-! ### Flat inverse images -/
+
+section Pullback
+
+variable {X' : FormalScheme.{u}} [X'.sheaf.IsCoherentRing] {ℒ : X'.IdealSheafData}
+  [EssentiallySmall.{w} 𝒥.strictComplexes.FullSubcategory]
+  [EssentiallySmall.{w₁} ℒ.strictComplexes.FullSubcategory]
+  [EssentiallySmall.{w'} 𝒥.cohSupported.FullSubcategory]
+  [EssentiallySmall.{w₂} ℒ.cohSupported.FullSubcategory]
+
+/-- **The homology class map commutes with flat inverse image.** Let `f : X' ⟶ X` be a flat
+morphism, for instance the inclusion of an open formal subscheme, where `X` and `X'` have coherent
+structure sheaves, and let `Y = V(𝒥)` and `Y' = V(ℒ)` be closed formal subschemes of `X` and `X'`
+with `f⁻¹ Y ⊆ Y'`. Then the homology class of `f^* x` in `K₀(Coh_{Y'}(X'))` is the inverse image of
+the homology class of `x` in `K₀(Coh_Y(X))`. -/
+theorem homologyClass_strictK0Pullback (f : X' ⟶ X) [Flat f] (h : ℒ ≤ 𝒥.extension f)
+    (x : StrictK0 𝒥) :
+    homologyClass ℒ (strictK0Pullback f h x) =
+      (cohSupportedK0Pullback f h
+        (homologyClass 𝒥 x : AbelianK0.{w'} 𝒥.cohSupported.FullSubcategory) :
+          AbelianK0.{w₂} ℒ.cohSupported.FullSubcategory) := by
+  rw [homologyClass_def, homologyClass_def, strictK0Pullback_def, cohSupportedK0Pullback_def]
+  exact QuasiIsoK0.homologyClass_map _ _ (Modules.pullback f) _ _ _ _
+    (eqToIso (cohSupportedPullback_comp_ι f h)) x
+
+/-- **The homology class map `K₀^W(X) →+ K′₀(W)` commutes with flat inverse image.** Let
+`i : W ⟶ X` be a noetherian closed formal subscheme, `f : X' ⟶ X` a flat morphism and `i' : W' ⟶ X'`
+the inverse image of `W`, also noetherian, where `X` and `X'` have coherent structure sheaves. Then
+the projection `g : W' ⟶ W` is flat (`TauCeti.FormalScheme.Flat.of_ker_le_extension`). If the
+homology classes of `x` and of `f^* x` are regarded as classes in `K′₀(W)` and `K′₀(W')` by
+dévissage, then that of `f^* x` is the inverse image along `g` of that of `x`. -/
+theorem cohK0EquivCohSupported_symm_homologyClass_strictK0Pullback {W W' : FormalScheme.{u}}
+    [W.IsLocallyNoetherian] [CompactSpace W] [W'.IsLocallyNoetherian] [CompactSpace W']
+    [EssentiallySmall.{w₃} W.Coh] [EssentiallySmall.{w₄} W'.Coh] (i : W ⟶ X) (i' : W' ⟶ X')
+    [IsClosedImmersion i] [IsClosedImmersion i'] (f : X' ⟶ X) (g : W' ⟶ W) [Flat f]
+    (hg : i' ≫ f = g ≫ i) (hW' : ker i' ≤ (ker i).extension f)
+    (hi : (ker i).formallySupported = 𝒥.formallySupported)
+    (hi' : (ker i').formallySupported = ℒ.formallySupported) (h : ℒ ≤ 𝒥.extension f)
+    (x : StrictK0 𝒥) :
+    haveI := Flat.of_ker_le_extension hg hW'
+    (cohK0EquivCohSupported i' hi').symm
+        (homologyClass.{w₁, w₂} ℒ (strictK0Pullback f h x)) =
+      (cohK0Pullback g ((cohK0EquivCohSupported i hi).symm
+        (homologyClass.{w, w'} 𝒥 x) : CohK0 W) : CohK0 W') := by
+  rw [homologyClass_strictK0Pullback.{w, w'},
+    cohK0EquivCohSupported_symm_cohSupportedK0Pullback i i' f g hg hW' hi hi']
+
+end Pullback
+
+/-! ### Comparison with the derived category -/
+
+section DerivedCategory
+
+variable [HasDerivedCategory.{w''} X.Modules]
+
+open _root_.DerivedCategory in
+/-- The object of the derived category given by a strict complex with support in `Y = V(𝒥)` is
+bounded, with homology in `Coh_Y(X)`. -/
+theorem bounded_inf_homologyIn_Q_obj {E : CochainComplex X.Modules ℤ} (hE : 𝒥.strictComplexes E) :
+    (TStructure.t.bounded ⊓ homologyIn 𝒥.cohSupported) (Q.obj E) :=
+  bounded_inf_homologyIn_Q_obj_iff.2 ⟨exists_finset_isZero_homology hE, cohSupported_homology hE⟩
+
+/-- The homology class of a strict complex is that of the object it defines in the derived
+category. -/
+theorem homologyClass_of_eq_homologyClass_Q_obj
+    [EssentiallySmall.{w} 𝒥.strictComplexes.FullSubcategory]
+    [EssentiallySmall.{w'} 𝒥.cohSupported.FullSubcategory]
+    (E : 𝒥.strictComplexes.FullSubcategory) :
+    homologyClass 𝒥 (.of E) =
+      (_root_.DerivedCategory.homologyClass (bounded_inf_homologyIn_Q_obj E.property) :
+        AbelianK0.{w'} 𝒥.cohSupported.FullSubcategory) := by
+  rw [homologyClass_def, QuasiIsoK0.homologyClass_of_eq_homologyClass_Q_obj]
+
+end DerivedCategory
 
 end TauCeti.FormalScheme.IdealSheafData

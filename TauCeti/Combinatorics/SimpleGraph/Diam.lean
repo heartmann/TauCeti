@@ -30,6 +30,7 @@ Spacing vertices evenly along such a shortest walk gives, for `r * m ≤ G.diam`
 * `SimpleGraph.dist_eq_two_of_diam_eq_two`: in a graph of diameter `2`, distinct nonadjacent
   vertices are at distance `2`.
 * `SimpleGraph.connected_of_diam_ne_zero`: a graph of nonzero diameter is connected.
+* `SimpleGraph.Iso.ediam_eq`, `SimpleGraph.Iso.diam_eq`: isomorphic graphs have the same diameter.
 -/
 
 public section
@@ -37,6 +38,15 @@ public section
 namespace SimpleGraph
 
 variable {V : Type*} {G : SimpleGraph V}
+
+/-- Isomorphic graphs have the same extended diameter. -/
+theorem Iso.ediam_eq {W : Type*} {H : SimpleGraph W} (e : G ≃g H) : H.ediam = G.ediam := by
+  rw [ediam_eq_iSup_iSup_edist, ediam_eq_iSup_iSup_edist]
+  exact (e.toEquiv.iSup_congr fun u ↦ (e.toEquiv.iSup_congr fun v ↦ e.edist_eq u v).symm).symm
+
+/-- Isomorphic graphs have the same diameter. -/
+theorem Iso.diam_eq {W : Type*} {H : SimpleGraph W} (e : G ≃g H) : H.diam = G.diam :=
+  congrArg ENat.toNat e.ediam_eq
 
 /-- If `r * m ≤ G.diam` in a graph on a nonempty type, there is an indexed family of `m + 1`
 vertices `c i` with `G.dist (c i) (c j) = r * Nat.dist i j` for all `i` and `j`. The formula holds
@@ -74,5 +84,17 @@ theorem dist_eq_two_of_diam_eq_two (hd : G.diam = 2) {x y : V} (hne : x ≠ y)
 (`SimpleGraph.diam_eq_zero_of_not_connected`). -/
 theorem connected_of_diam_ne_zero (h : G.diam ≠ 0) : G.Connected :=
   Not.imp_symm diam_eq_zero_of_not_connected h
+
+/-- A locally finite graph of finite extended diameter has finitely many vertices. -/
+theorem finite_of_ediam_ne_top [G.LocallyFinite] (h : G.ediam ≠ ⊤) : Finite V := by
+  cases isEmpty_or_nonempty V with
+  | inl => infer_instance
+  | inr hV =>
+    let x := Classical.choice hV
+    have hball := finite_ball (fun v ↦ (G.neighborSet v).toFinite) x (G.diam + 1)
+    refine Set.finite_univ_iff.1 (hball.subset
+      fun y _ ↦ mem_ball.2 ?_)
+    rw [← (connected_of_ediam_ne_top h y x).coe_dist_eq_edist]
+    exact_mod_cast Nat.lt_succ_of_le (dist_le_diam h (u := y) (v := x))
 
 end SimpleGraph

@@ -59,9 +59,12 @@ For a DG algebra the twist is the familiar one: the twisted differential is
 * `TauCeti.AInfinityAlgebra.twistTaylor_comp_gradedCoderiv_twistTaylor`: the twisted Taylor map
   satisfies the bar equation.
 * `TauCeti.AInfinityAlgebra.twist_taylor`: the Taylor map of the twisted algebra.
+* `TauCeti.AInfinityAlgebra.isInsertionBound_zero`: one is an insertion bound for zero.
 * `TauCeti.AInfinityAlgebra.twist_zero`: twisting by zero gives back the algebra.
 * `TauCeti.AInfinityAlgebra.isInsertionBound_of_m_eq_zero`: insertion bounds for algebras with
   bounded arity.
+* `TauCeti.AInfinityAlgebra.insertionTaylor_of_eq_zero_of_m_eq_zero_of_block` bounds
+  insertions when a sufficiently long consecutive block kills each operation.
 * `TauCeti.IsNonUnitalDGAlgebra.twist_m_one_apply`,
   `TauCeti.IsNonUnitalDGAlgebra.twist_m_one_apply_of_mem` and
   `TauCeti.IsNonUnitalDGAlgebra.twist_m_two_apply`: the twisted differential and product of a DG
@@ -115,14 +118,26 @@ theorem isInsertionBound_iff (α : A) (T : ℕ) :
     𝒜.IsInsertionBound α T ↔ ∀ t, T ≤ t → 𝒜.insertionTaylor α t = 0 :=
   Iff.rfl
 
+/-- A single insertion of the zero letter already vanishes in every arity. -/
+@[simp]
+theorem isInsertionBound_zero : 𝒜.IsInsertionBound 0 1 := by
+  intro t ht
+  simp [insertionTaylor, zero_insertions (Nat.ne_of_gt ht)]
+
 /-- The **twisted Taylor map**: the suspended Taylor map with fewer than `T` copies of `α` inserted
 in all possible ways. -/
 noncomputable def twistTaylor (α : A) (T : ℕ) : ReducedTensorWords R A →ₗ[R] A :=
   ∑ t ∈ Finset.range T, 𝒜.insertionTaylor α t ∘ₗ reducedInclusion R A
 
+/-- Restricting the sum of insertion maps to reduced words gives the twisted Taylor map. -/
+theorem sum_insertionTaylor_comp_reducedInclusion (α : A) (T : ℕ) :
+    (∑ v ∈ Finset.range T, 𝒜.insertionTaylor α v) ∘ₗ reducedInclusion R A =
+      𝒜.twistTaylor α T :=
+  LinearMap.finsetSum_comp _ _ _
+
 theorem twistTaylor_apply (α : A) (T : ℕ) (w : ReducedTensorWords R A) :
     𝒜.twistTaylor α T w = ∑ t ∈ Finset.range T, 𝒜.insertionTaylor α t (reducedInclusion R A w) := by
-  simp [twistTaylor, LinearMap.sum_apply]
+  rw [← sum_insertionTaylor_comp_reducedInclusion, LinearMap.comp_apply, LinearMap.sum_apply]
 
 variable {𝒜}
 
@@ -154,7 +169,7 @@ theorem isHomogeneous_twistTaylor {α : A} (hα : α ∈ 𝒜.grading.piece 1) (
   rw [mul_zero, add_zero, add_zero] at h₂
   exact (𝒜.taylor_isSuspension.isHomogeneous 𝒜.m_degree).map_mem h₂
 
-/-! ### Algebras of bounded arity -/
+/-! ### Vanishing by arity or by a block of inserted letters -/
 
 variable (𝒜) in
 /-- Inserting `t` copies of `α` into a word of length `n` gives words of length `n + t`, which the
@@ -175,6 +190,38 @@ variable (𝒜) in
 theorem insertionTaylor_of_eq_zero_of_m_eq_zero (α : A) {n t : ℕ} (h : 𝒜.m (n + t) = 0)
     (z : TensorPower R n A) : 𝒜.insertionTaylor α t (of R A n z) = 0 :=
   LinearMap.congr_fun (𝒜.insertionTaylor_comp_of_eq_zero_of_m_eq_zero α h) z
+
+/-- Suppose a block of `N + 1` copies of `α` kills every operation and the Koszul twist
+acts on `α` by a scalar, as for a sum of degrees of the same parity. For any input length
+`n`, including zero, the Taylor sum for more than `(n + 1) * N` insertions vanishes. -/
+theorem insertionTaylor_of_eq_zero_of_m_eq_zero_of_block {α : A} {c : R} {N : ℕ}
+    (hα : 𝒜.grading.koszulTwist 1 α = c • α)
+    (hm : ∀ {n : ℕ} (x : Fin n → A) (s : ℕ), s + (N + 1) ≤ n →
+      (∀ i : Fin n, s ≤ i.val → i.val < s + (N + 1) → x i = α) → 𝒜.m n x = 0)
+    {n t : ℕ} (ht : (n + 1) * N < t) (z : TensorPower R n A) :
+    𝒜.insertionTaylor α t (of R A n z) = 0 := by
+  rw [insertionTaylor_apply]
+  refine LinearMap.apply_insertions_of_eq_zero_of_block (𝒜.taylor ∘ₗ reducedProjection R A)
+    (k := N) ?_ ht z
+  refine LinearMap.vanishesOnBlock_iff.mpr ?_
+  intro m x s hs hx
+  rw [LinearMap.comp_apply, reducedProjection_of_of_pos R A (by omega), taylor_of_tprod]
+  have hscalar (q : ℤ) : ∃ r : R, 𝒜.grading.koszulTwist q α = r • α := by
+    obtain ⟨j, rfl | rfl⟩ := Int.even_or_odd' q
+    · exact ⟨1, by simp⟩
+    · refine ⟨c, ?_⟩
+      rw [← 𝒜.grading.koszulTwist_comp, 𝒜.grading.koszulTwist_two_mul, LinearMap.id_comp, hα]
+  choose r hr using hscalar
+  let q (i : Fin m) : ℤ := m - 1 - (i : ℤ)
+  let coeff (i : Fin m) := if s ≤ i.val ∧ i.val < s + (N + 1) then r (q i) else 1
+  let y (i : Fin m) := if s ≤ i.val ∧ i.val < s + (N + 1) then α
+    else 𝒜.grading.koszulTwist (q i) (x i)
+  have he (i : Fin m) : 𝒜.grading.koszulTwist (q i) (x i) = coeff i • y i := by
+    by_cases h : s ≤ i.val ∧ i.val < s + (N + 1)
+    · simp [coeff, y, h, hx i h.1 h.2, hr]
+    · simp [coeff, y, h]
+  rw [funext he, MultilinearMap.map_smul_univ, hm y s hs, smul_zero]
+  exact fun i hi hi' ↦ ite_eq_left ⟨hi, hi'⟩
 
 variable (𝒜) in
 /-- **Algebras of bounded arity admit insertion bounds.**  If the operations of `𝒜` vanish above
@@ -198,23 +245,38 @@ theorem insertionTaylor_succ_apply_one (α : A) (n : ℕ) :
   rw [insertionTaylor_apply, insertions_apply_one, cons_pow_apply_one_eq_of,
     reducedProjection_of_of_pos]
 
+/-- On the empty word, inserting `n` copies of a degree-one element gives zero under the
+Taylor map exactly when the corresponding operation vanishes on those copies. -/
+theorem insertionTaylor_apply_one_eq_zero_iff {α : A} (hα : α ∈ 𝒜.grading.piece 1) (n : ℕ) :
+    𝒜.insertionTaylor α n 1 = 0 ↔ 𝒜.m n (fun _ ↦ α) = 0 := by
+  cases n with
+  | zero => simp [𝒜.m_zero]
+  | succ n =>
+    rw [insertionTaylor_succ_apply_one, 𝒜.taylor_of_tprod_const hα _ n.succ_pos,
+      negOnePowCast_smul_eq_zero_iff]
+
+/-- The Maurer–Cartan equation cancels the constant term at any cutoff beyond which the
+operations on copies of `α` vanish. No bound on insertions into nonempty words is needed. -/
+theorem IsMaurerCartan.sum_insertionTaylor_one_of_m_eq_zero {α : A} (hα : 𝒜.IsMaurerCartan α)
+    {K : ℕ} (hm : ∀ n, K + 1 ≤ n → 𝒜.m n (fun _ ↦ α) = 0) :
+    (∑ v ∈ Finset.range (K + 1), 𝒜.insertionTaylor α v) 1 = 0 := by
+  have he := ((isMaurerCartan_iff_taylor hm).mp hα).2
+  rw [map_sum] at he
+  rw [LinearMap.sum_apply, Finset.sum_range_succ']
+  simp only [insertionTaylor_succ_apply_one, he, insertionTaylor_zero, LinearMap.comp_apply,
+    reducedProjection_one, map_zero, add_zero]
+
 /-- Under an insertion bound, the Maurer--Cartan equation says that the arity-zero part of the
 twisted Taylor map vanishes. -/
 theorem IsInsertionBound.sum_insertionTaylor_one {α : A} {T : ℕ}
     (hT : 𝒜.IsInsertionBound α T) (hα : 𝒜.IsMaurerCartan α) :
     ∑ v ∈ Finset.range T, 𝒜.insertionTaylor α v 1 = 0 := by
   have hm (n : ℕ) (hn : T + 1 ≤ n) : 𝒜.m n (fun _ ↦ α) = 0 := by
-    obtain ⟨n, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
-    have h := LinearMap.congr_fun (hT (n + 1) (by omega)) 1
-    rw [insertionTaylor_succ_apply_one, 𝒜.taylor_of_tprod_const hα.mem_piece_one _ n.succ_pos,
-      LinearMap.zero_apply, negOnePowCast_smul_eq_zero_iff] at h
-    exact h
-  have hsum := ((isMaurerCartan_iff_taylor (N := T) hm).1 hα).2
-  rw [map_sum] at hsum
+    rw [← insertionTaylor_apply_one_eq_zero_iff hα.mem_piece_one, hT n (by omega),
+      LinearMap.zero_apply]
   rw [← Finset.eventually_constant_sum (fun v hv ↦ by rw [hT v hv, LinearMap.zero_apply])
-    (Nat.le_succ T), Finset.sum_range_succ']
-  simp only [insertionTaylor_succ_apply_one, hsum, insertionTaylor_zero, LinearMap.comp_apply,
-    reducedProjection_one, map_zero, add_zero]
+    (Nat.le_succ T), ← LinearMap.sum_apply]
+  exact hα.sum_insertionTaylor_one_of_m_eq_zero hm
 
 /-- **The twisted Taylor map satisfies the bar equation**: for a Maurer--Cartan element `α` with an
 insertion bound, the twisted Taylor map vanishes after its own graded Taylor expansion. -/
@@ -241,10 +303,7 @@ theorem twistTaylor_comp_gradedCoderiv_twistTaylor {α : A} (hα : 𝒜.IsMaurer
   have hz := LinearMap.congr_fun h (reducedInclusion R A z)
   rw [LinearMap.comp_apply, gradedCoderiv_of_map_one_eq_zero _ hc,
     extendReduced_reducedInclusion] at hz
-  have hs : 𝒜.twistTaylor α T = (∑ v ∈ Finset.range T, 𝒜.insertionTaylor α v) ∘ₗ
-      reducedInclusion R A :=
-    (LinearMap.finsetSum_comp _ _ _).symm
-  rwa [LinearMap.comp_apply, LinearMap.zero_apply, hs]
+  rwa [LinearMap.comp_apply, LinearMap.zero_apply, ← sum_insertionTaylor_comp_reducedInclusion]
 
 /-! ### The twisted algebra -/
 

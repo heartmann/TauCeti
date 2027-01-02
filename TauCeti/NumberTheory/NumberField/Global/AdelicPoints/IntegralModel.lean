@@ -7,7 +7,8 @@ module
 
 public import TauCeti.Algebra.AlgebraicGroup.CommHopfAlgCat.BaseChange
 public import TauCeti.Algebra.AlgebraicGroup.CommHopfAlgCat.SpreadingOut
-public import TauCeti.Algebra.AlgebraicGroup.IntegralModel.Points
+public import TauCeti.Algebra.AlgebraicGroup.FiniteType.BaseChange
+public import TauCeti.Algebra.AlgebraicGroup.IntegralModel.Basic
 public import TauCeti.NumberTheory.NumberField.Global.AdelicPoints.Basic
 public import TauCeti.RingTheory.DedekindDomain.SInteger.AdicCompletion
 public import TauCeti.RingTheory.DedekindDomain.SInteger.Basic
@@ -49,13 +50,21 @@ into a general linear group (`TauCeti.CommHopfAlgCat.exists_flat_bialgEquiv_base
 
 * `TauCeti.IntegralModel.SIntegerModel`: an integral model of `Spec H` away from `S`.
 * `TauCeti.IntegralModel.SIntegerModel.localPoints`: the integral points `𝓗(𝒪_v) ⊆ G(K_v)` at a
-  place `v ∉ S`, with membership criteria `SIntegerModel.mem_localPoints_iff` and
-  `SIntegerModel.mem_localPoints_iff_of_adjoin_eq_top`, and the isomorphism
+  place `v ∉ S`, with membership criteria `SIntegerModel.mem_localPoints_iff`,
+  `SIntegerModel.mem_localPoints_iff_of_adjoin_eq_top` and
+  `SIntegerModel.mem_localPoints_iff_restrictPointsMulEquiv_mem_range`, and the isomorphism
   `SIntegerModel.localPointsMulEquiv` with `Hom_{𝒪_{K,S}}(𝓗, 𝒪_v)`.
+  A compatible map of models over a homomorphism of generic fibres carries integral points to
+  integral points (`SIntegerModel.localPoints_le_comap`).
 * `TauCeti.IntegralModel.SIntegerModel.level`: the restricting subgroup at a finite place.
 * `TauCeti.IntegralModel.SIntegerModel.enlarge`: the base change of a model to a set `S'` of
   places, keeping the integral points at the places outside `S` and `S'`
   (`SIntegerModel.localPoints_enlarge`, `SIntegerModel.level_enlarge`).
+* `TauCeti.IntegralModel.SIntegerModel.finiteTypeCoord`: the coordinate algebra of a model, as a
+  Hopf algebra of finite type, with its generic fibre `SIntegerModel.finiteTypeGenericFiberIso`.
+* `TauCeti.IntegralModel.SIntegerModel.toSmoothModel`: a model with smooth coordinate algebra, as a
+  smooth model over the `S`-integers with the same points (`SIntegerModel.pointsIn_toSmoothModel`),
+  in particular over `𝒪_v` (`SIntegerModel.pointsIn_toSmoothModel_eq_localPoints`).
 * `TauCeti.IntegralModel.SIntegerModel.exists_finset_nonempty`,
   `TauCeti.IntegralModel.SIntegerModel.nonempty`: existence of integral models.
 
@@ -128,6 +137,23 @@ theorem mem_localPoints_iff (v : HeightOneSpectrum R) (hv : v ∉ S)
       ∀ a : M.coord, g (M.genericFiberEquiv (1 ⊗ₜ a)) ∈ v.adicCompletionIntegers K := by
   simpa using M.mem_localPoints_iff_of_adjoin_eq_top v hv (Algebra.adjoin_univ _ _)
 
+/-- Let `φ : O → K_v` be an injective homomorphism of algebras over the `S`-integers with image
+`𝒪_v`, for instance the inclusion of `𝒪_v`. A local point `g ∈ G(K_v)` at a place `v ∉ S` is
+integral for the model exactly when its restriction to the coordinate algebra `𝓗` of the model comes
+from a point of `𝓗` with values in `O`. -/
+theorem mem_localPoints_iff_restrictPointsMulEquiv_mem_range (v : HeightOneSpectrum R) (hv : v ∉ S)
+    {O : Type*} [CommSemiring O] [Algebra (S.integer K) O]
+    {φ : O →ₐ[S.integer K] v.adicCompletion K} (hφ : Function.Injective φ)
+    (hφr : φ.range = v.adicCompletionIntegersSubalgebra K hv)
+    {g : AdelicPoints.LocalPoints R K H v} :
+    g ∈ M.localPoints v hv ↔
+      M.genericFiberEquiv.restrictPointsMulEquiv (v.adicCompletion K) g ∈
+        (AlgHom.mapValue (H := M.coord) φ).range := by
+  rw [mem_localPoints_iff, MonoidHom.mem_range, ← MonoidHom.mem_mrange,
+    AlgHom.mem_mrange_mapValue_iff hφ, hφr]
+  simp only [BialgEquiv.restrictPointsMulEquiv_apply,
+    HeightOneSpectrum.mem_adicCompletionIntegersSubalgebra]
+
 /-- The integral points `𝓗(𝒪_v) = Hom_{𝒪_{K,S}}(𝓗, 𝒪_v)` of a model at a place `v ∉ S` are
 isomorphic to the subgroup `SIntegerModel.localPoints` of `G(K_v)`, by the inclusion
 `𝒪_v → K_v`; in particular the map `𝓗(𝒪_v) → G(K_v)` is injective. -/
@@ -145,6 +171,21 @@ theorem localPointsMulEquiv_apply_one_tmul (v : HeightOneSpectrum R) (hv : v ∉
     (M.localPointsMulEquiv v hv x : AdelicPoints.LocalPoints R K H v)
         (M.genericFiberEquiv (1 ⊗ₜ a)) = x.ofConv a :=
   pointsMap_apply_one_tmul _ _ x a
+
+/-- Let `φ : H' → H` be the coordinate map of a homomorphism `G → G'`, and `F` a map of coordinate
+algebras of models `N` of `G'` and `M` of `G` inducing `φ` on the generic fibres. Then `G → G'`
+carries the integral points of `M` to integral points of `N`, at the places outside the sets `S` and
+`S'` away from which `M` and `N` are defined. -/
+theorem localPoints_le_comap {H' : Type u} [CommRing H'] [HopfAlgebra K H']
+    {S' : Set (HeightOneSpectrum R)} (N : SIntegerModel R K H' S') {φ : H' →ₐc[K] H}
+    {F : N.coord → M.coord}
+    (hF : ∀ a, M.genericFiberEquiv (1 ⊗ₜ F a) = φ (N.genericFiberEquiv (1 ⊗ₜ a)))
+    (v : HeightOneSpectrum R) (hv : v ∉ S) (hv' : v ∉ S') :
+    M.localPoints v hv ≤ (N.localPoints v hv').comap (BialgHom.mapDomain φ) := fun g hg ↦ by
+  rw [Subgroup.mem_comap, mem_localPoints_iff]
+  intro a
+  rw [BialgHom.mapDomain_apply_apply, ← hF]
+  exact (M.mem_localPoints_iff v hv).1 hg _
 
 /-- The restricting subgroup of the model at a finite place `v`: the integral points
 `SIntegerModel.localPoints` for `v ∉ S`, and all of `G(K_v)` for `v ∈ S`. -/
@@ -198,33 +239,45 @@ theorem enlarge_genericFiberEquiv :
         K).trans M.genericFiberEquiv :=
   (rfl)
 
-/-- On the generators `1 ⊗ (1 ⊗ a)`, the identification of the generic fibre of the enlargement
-agrees with that of the original model. -/
+/-- The identification of the generic fibre of the enlargement sends `1 ⊗ (c ⊗ a)`, for an
+`S'`-integer `c`, to the image of `c ⊗ a` under that of the original model. -/
 @[simp]
-theorem enlarge_genericFiberEquiv_one_tmul (a : M.coord) :
-    (M.enlarge S').genericFiberEquiv (1 ⊗ₜ ((1 : S'.integer K) ⊗ₜ[S.integer K] a)) =
-      M.genericFiberEquiv (1 ⊗ₜ a) := by
+theorem enlarge_genericFiberEquiv_one_tmul_tmul (c : S'.integer K) (a : M.coord) :
+    (M.enlarge S').genericFiberEquiv (1 ⊗ₜ (c ⊗ₜ[S.integer K] a)) =
+      M.genericFiberEquiv ((c : K) ⊗ₜ a) := by
   rw [enlarge_genericFiberEquiv]
   -- `rw [BialgEquiv.trans_apply]` fails here: the carrier of `(M.enlarge S').coord` is
   -- `𝒪_{K,S'} ⊗[𝒪_{K,S}] 𝓗` only after unfolding `CommHopfAlgCat.baseChange`, so the
   -- motive is not type-correct. State the unfolded goal, which `BialgEquiv.trans_apply` gives.
   change M.genericFiberEquiv (Bialgebra.TensorProduct.baseChangeTowerBialgEquiv (S.integer K)
-    (S'.integer K) M.coord K (1 ⊗ₜ ((1 : S'.integer K) ⊗ₜ[S.integer K] a))) = _
-  rw [Bialgebra.TensorProduct.baseChangeTowerBialgEquiv_tmul, one_smul]
+    (S'.integer K) M.coord K (1 ⊗ₜ (c ⊗ₜ[S.integer K] a))) = _
+  simp [Algebra.smul_def]
+
+/-- On the generators `1 ⊗ (1 ⊗ a)`, the identification of the generic fibre of the enlargement
+agrees with that of the original model. -/
+theorem enlarge_genericFiberEquiv_one_tmul (a : M.coord) :
+    (M.enlarge S').genericFiberEquiv (1 ⊗ₜ ((1 : S'.integer K) ⊗ₜ[S.integer K] a)) =
+      M.genericFiberEquiv (1 ⊗ₜ a) := by
+  rw [enlarge_genericFiberEquiv_one_tmul_tmul, OneMemClass.coe_one]
+
+/-- The images `1 ⊗ a` of generators `a` of the coordinate algebra of a model generate the
+coordinate algebra of its enlargement. -/
+theorem adjoin_one_tmul_image_enlarge_eq_top {s : Set M.coord}
+    (hs : Algebra.adjoin (S.integer K) s = ⊤) :
+    Algebra.adjoin (S'.integer K) (A := (M.enlarge S').coord)
+      ((fun a : M.coord ↦ (1 : S'.integer K) ⊗ₜ[S.integer K] a) '' s) = ⊤ :=
+  Algebra.TensorProduct.adjoin_one_tmul_image_eq_top _ hs
 
 /-- Enlarging the set of places of an integral model does not change its integral points at the
 places outside both sets. -/
 theorem localPoints_enlarge (v : HeightOneSpectrum R) (hv : v ∉ S') (hvS : v ∉ S) :
     (M.enlarge S').localPoints v hv = M.localPoints v hvS := by
   ext g
-  have hs : Algebra.adjoin (S'.integer K)
-      (Set.range fun a : M.coord ↦ (1 : S'.integer K) ⊗ₜ[S.integer K] a) = ⊤ := by
-    rw [← Set.image_univ]
-    exact Algebra.TensorProduct.adjoin_one_tmul_image_eq_top _ (Algebra.adjoin_univ _ _)
-  rw [mem_localPoints_iff_of_adjoin_eq_top (M.enlarge S') v hv hs, mem_localPoints_iff]
+  rw [mem_localPoints_iff_of_adjoin_eq_top (M.enlarge S') v hv
+    (M.adjoin_one_tmul_image_enlarge_eq_top S' (Algebra.adjoin_univ _ _)), mem_localPoints_iff]
   refine ⟨fun h a ↦ ?_, ?_⟩
-  · simpa only [enlarge_genericFiberEquiv_one_tmul] using h _ ⟨a, rfl⟩
-  · rintro h _ ⟨a, rfl⟩
+  · simpa only [enlarge_genericFiberEquiv_one_tmul] using h _ ⟨a, Set.mem_univ a, rfl⟩
+  · rintro h _ ⟨a, -, rfl⟩
     simpa only [enlarge_genericFiberEquiv_one_tmul] using h a
 
 /-- Enlarging the set of places of an integral model does not change its restricting subgroups at
@@ -234,6 +287,102 @@ theorem level_enlarge {v : HeightOneSpectrum R} (hv : v ∉ S') (hvS : v ∉ S) 
   rw [level_of_notMem _ hv, level_of_notMem _ hvS, localPoints_enlarge]
 
 end Enlarge
+
+section FiniteType
+
+open CategoryTheory
+
+/-- The coordinate Hopf algebra of an integral model, as a Hopf algebra of finite type over the
+`S`-integers. -/
+def finiteTypeCoord :
+    FiniteTypeCommHopfAlgCat.{u, u} (S.integer K) :=
+  ⟨M.coord, have := M.finitePresentation
+    inferInstanceAs (Algebra.FiniteType (S.integer K) M.coord)⟩
+
+@[simp]
+theorem finiteTypeCoord_obj : M.finiteTypeCoord.obj = M.coord :=
+  (rfl)
+
+/-- The coordinate Hopf algebra of finite type of the enlargement of a model is the base change. -/
+theorem finiteTypeCoord_enlarge (S' : Set (HeightOneSpectrum R))
+    [Algebra (S.integer K) (S'.integer K)] [IsScalarTower (S.integer K) (S'.integer K) K] :
+    (M.enlarge S').finiteTypeCoord =
+      FiniteTypeCommHopfAlgCat.baseChange (K := S'.integer K) M.finiteTypeCoord :=
+  (rfl)
+
+/-- The generic fibre of an integral model, as an isomorphism of Hopf algebras of finite type. -/
+noncomputable def finiteTypeGenericFiberIso [Algebra.FiniteType K H] :
+    FiniteTypeCommHopfAlgCat.baseChange (K := K) M.finiteTypeCoord ≅
+      FiniteTypeCommHopfAlgCat.of K H :=
+  FiniteTypeCommHopfAlgCat.baseChangeIsoOfObjIso M.finiteTypeCoord_obj
+    (B' := _root_.CommHopfAlgCat.of K H) rfl (_root_.CommHopfAlgCat.isoMk M.genericFiberEquiv)
+
+/-- The isomorphism `finiteTypeGenericFiberIso` is the identification `genericFiberEquiv` of the
+generic fibre of the model, up to the equality `finiteTypeCoord_obj` of coordinate algebras. -/
+theorem finiteTypeGenericFiberIso_hom_hom [Algebra.FiniteType K H] :
+    M.finiteTypeGenericFiberIso.hom.hom =
+      eqToHom (congrArg (CommHopfAlgCat.baseChange (K := K)) M.finiteTypeCoord_obj) ≫
+        (_root_.CommHopfAlgCat.isoMk M.genericFiberEquiv).hom := by
+  simp [finiteTypeGenericFiberIso]
+
+/-- An integral model with smooth coordinate algebra, as a smooth model of `G` over the
+`S`-integers. -/
+noncomputable def toSmoothModel [Algebra.FiniteType K H]
+    (hM : Algebra.Smooth (S.integer K) M.coord) :
+    SmoothModel (S.integer K) K (FiniteTypeCommHopfAlgCat.of K H) where
+  coord := M.finiteTypeCoord
+  smooth := by rwa [← M.finiteTypeCoord_obj] at hM
+  genericFiberIso := M.finiteTypeGenericFiberIso
+
+/-- The coordinate algebra of the smooth model is that of the integral model. -/
+@[simp]
+theorem toSmoothModel_coord [Algebra.FiniteType K H]
+    (hM : Algebra.Smooth (S.integer K) M.coord) :
+    (M.toSmoothModel hM).coord = M.finiteTypeCoord :=
+  (rfl)
+
+/-- The generic fibre isomorphism of the smooth model is `finiteTypeGenericFiberIso`, transported
+along `toSmoothModel_coord`. -/
+@[simp]
+theorem toSmoothModel_genericFiberIso [Algebra.FiniteType K H]
+    (hM : Algebra.Smooth (S.integer K) M.coord) :
+    (M.toSmoothModel hM).genericFiberIso =
+      eqToIso (congrArg (FiniteTypeCommHopfAlgCat.baseChange (K := K))
+        (M.toSmoothModel_coord hM)) ≪≫ M.finiteTypeGenericFiberIso := by
+  -- `toSmoothModel_coord` holds by `rfl`, so the transport `eqToHom` is the identity.
+  ext1
+  exact (Category.id_comp _).symm
+
+/-- The points of the smooth model with values in a subalgebra `B` of a `K`-algebra `L` are the
+points of `M` with values in `B`. -/
+theorem pointsIn_toSmoothModel [Algebra.FiniteType K H]
+    (hM : Algebra.Smooth (S.integer K) M.coord) {L : Type*} [CommRing L] [Algebra K L]
+    (B : Subalgebra (S.integer K) L) :
+    (M.toSmoothModel hM).pointsIn B = (pointsMap M.genericFiberEquiv B).range := by
+  -- `finiteTypeCoord_obj` identifies the coordinate algebras; state the claim for any algebra `C`
+  -- equal to `M.coord`, so that the equality can be eliminated.
+  have key {C : CommHopfAlgCat.{u} (S.integer K)} (h : C = M.coord) (g : WithConv (H →ₐ[K] L)) :
+      (∀ a : C, g ((eqToHom (congrArg (CommHopfAlgCat.baseChange (K := K)) h) ≫
+        (_root_.CommHopfAlgCat.isoMk M.genericFiberEquiv).hom).hom (1 ⊗ₜ a)) ∈ B) ↔
+      ∀ a : M.coord, g (M.genericFiberEquiv (1 ⊗ₜ a)) ∈ B := by
+    subst h
+    simp
+  ext g
+  rw [SmoothModel.mem_pointsIn_iff_of_genericFiberIso_eq _ _ (M.toSmoothModel_coord hM)
+    (M.toSmoothModel_genericFiberIso hM) (Algebra.adjoin_univ _ _), MonoidHom.mem_range,
+    ← MonoidHom.mem_mrange, mem_mrange_pointsMap_iff, ← key M.finiteTypeCoord_obj g,
+    ← finiteTypeGenericFiberIso_hom_hom]
+  simp only [Set.mem_univ, true_implies, FiniteTypeCommHopfAlgCat.toBialgHom]
+
+/-- The points of the smooth model with values in `𝒪_v` are the integral points at `v`. -/
+@[simp]
+theorem pointsIn_toSmoothModel_eq_localPoints [Algebra.FiniteType K H]
+    (hM : Algebra.Smooth (S.integer K) M.coord) {v : HeightOneSpectrum R} (hv : v ∉ S) :
+    (M.toSmoothModel hM).pointsIn (v.adicCompletionIntegersSubalgebra K hv) =
+      M.localPoints v hv := by
+  rw [pointsIn_toSmoothModel, localPoints_def]
+
+end FiniteType
 
 /-- **Existence of integral models.** A finitely generated commutative Hopf algebra `H` over the
 fraction field `K` of a Dedekind domain `R` has an integral model away from every set `S` of

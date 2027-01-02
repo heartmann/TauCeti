@@ -13,7 +13,9 @@ public import TauCeti.Analysis.Normed.Module.Alternating.TopDegree
 public import TauCeti.LinearAlgebra.Matrix.Adjugate.Basic
 public import TauCeti.Topology.Algebra.Module.Trace
 public import TauCeti.Topology.Instances.Matrix.Trace
+import TauCeti.Analysis.Calculus.ContDiff.Matrix
 import TauCeti.Analysis.Matrix.Normed
+import TauCeti.Topology.Algebra.Module.Alternating.Determinant
 import TauCeti.Topology.Algebra.Module.FiniteDimension
 import Mathlib.Analysis.Calculus.ContDiff.CPolynomial
 import Mathlib.Analysis.Calculus.ContDiff.Comp
@@ -55,6 +57,8 @@ The normed structure on matrices is Mathlib's `L∞` operator norm, available th
   Jacobi's formula for the determinant of continuous endomorphisms of a finite-dimensional space.
 * `ContDiff.det_fderiv`: the Jacobian determinant of a smooth family of maps is smooth, with one
   derivative fewer.
+* `ContDiffAt.det_toMatrix_fderiv`: so is the determinant of the matrix of the derivative of a map
+  between two spaces, in fixed bases.
 * `ContDiff.mul_abs_det`: `f(w) |det D(w)|` is smooth when `D(w)` is invertible on the support
   of `f`.
 * `Matrix.differentiable_det`: the determinant is differentiable at every matrix.
@@ -75,34 +79,42 @@ namespace Matrix
 
 variable {n : Type*} [Fintype n] [DecidableEq n] {𝕜 : Type*} [NontriviallyNormedField 𝕜]
 
-private noncomputable def detMultilinear :
-    ContinuousMultilinearMap 𝕜 (fun _ : n => n → 𝕜) 𝕜 :=
-  { (detRowAlternating : (n → 𝕜) [⋀^n]→ₗ[𝕜] 𝕜).toMultilinearMap with
-    cont := by
-      -- The alternating map acts on rows; expose its determinant expression for continuity.
-      change Continuous (fun M : n → n → 𝕜 => (Matrix.of M).det)
-      simp only [det_apply, Matrix.of_apply]
-      fun_prop }
-
 /-- The determinant is smooth, including at singular matrices. -/
 @[fun_prop]
 theorem contDiff_det {r : ℕ∞ω} : ContDiff 𝕜 r (det : Matrix n n 𝕜 → 𝕜) := by
-  have h := (detMultilinear (n := n) (𝕜 := 𝕜)).contDiff.comp
-    (ofContinuousLinearEquiv 𝕜 : (n → n → 𝕜) ≃L[𝕜] Matrix n n 𝕜).symm.contDiff (n := r)
-  rwa [coe_ofContinuousLinearEquiv_symm] at h
+  have h :=
+    (detRowContinuousAlternating (n := n) (R := 𝕜)).toContinuousMultilinearMap.contDiff.comp
+      (ofContinuousLinearEquiv 𝕜 : (n → n → 𝕜) ≃L[𝕜] Matrix n n 𝕜).symm.contDiff (n := r)
+  rwa [coe_ofContinuousLinearEquiv_symm, ContinuousAlternatingMap.coe_toContinuousMultilinearMap,
+    detRowContinuousAlternating_comp_of_symm] at h
 
 /-- The determinant is differentiable at every matrix over a nontrivially normed field. -/
 theorem differentiable_det : Differentiable 𝕜 (det : Matrix n n 𝕜 → 𝕜) :=
-  fun A => (detMultilinear.hasFDerivAt (fun i => A i)).differentiableAt
+  contDiff_det.differentiable one_ne_zero
 
 /-- The differential of the determinant is the sum of determinants with one row replaced. -/
 theorem fderiv_det_eq_sum_updateRow (A H : Matrix n n 𝕜) :
     fderiv 𝕜 det A H = ∑ i, (A.updateRow i (H i)).det := by
-  -- Matrices are row families; this presents the determinant to multilinear differentiation.
-  change fderiv 𝕜 (detMultilinear : (n → n → 𝕜) → 𝕜) (fun i => A i) (fun i => H i) = _
-  rw [(detMultilinear.hasFDerivAt (fun i => A i)).fderiv,
-    ContinuousMultilinearMap.linearDeriv_apply]
-  exact Finset.sum_congr rfl fun _ _ => rfl
+  let e : (n → n → 𝕜) ≃L[𝕜] Matrix n n 𝕜 := ofContinuousLinearEquiv 𝕜
+  have he : ⇑e.symm = of.symm := coe_ofContinuousLinearEquiv_symm 𝕜
+  let D := (detRowContinuousAlternating (n := n) (R := 𝕜)).toContinuousMultilinearMap
+  have hD : ⇑D = detRowContinuousAlternating :=
+    ContinuousAlternatingMap.coe_toContinuousMultilinearMap _
+  -- Differentiate the multilinear map `D` of the rows, and transport along `Matrix.of`.
+  have h : HasFDerivAt (D ∘ e.symm) _ A := (D.hasFDerivAt (e.symm A)).comp A e.symm.hasFDerivAt
+  rw [he, hD, detRowContinuousAlternating_comp_of_symm] at h
+  have hrow (i : n) : D (Function.update (of.symm A) i (e.symm H i)) =
+      (A.updateRow i (H i)).det := by
+    have hupd : of (Function.update (of.symm A) i (of.symm H i)) = A.updateRow i (H i) := by
+      ext j k
+      simp [updateRow_apply, Function.update_apply, ite_apply]
+    rw [hD, coe_detRowContinuousAlternating, Function.comp_apply, he, hupd]
+  have hsum : D.linearDeriv (of.symm A) (e.symm H) = ∑ i, (A.updateRow i (H i)).det := by
+    simp only [ContinuousMultilinearMap.linearDeriv_apply, hrow]
+  -- `rw` cannot evaluate this composite: `e` uses the entrywise topology on matrices, and `fderiv`
+  -- the one of the operator norm, which is the same only after unfolding instances.
+  rw [h.fderiv]
+  exact (ContinuousLinearMap.comp_apply _ _ _).trans hsum
 
 /-- **The chain rule for the determinant, by rows.** For a matrix field `A : E → n → n → 𝕜`
 whose entries are differentiable at `x`, the differential of `y ↦ det (A y)` at `x` in direction
@@ -311,6 +323,22 @@ protected theorem ContDiff.det_fderiv {𝕜 E F : Type*} [NontriviallyNormedFiel
     (hf : ContDiff 𝕜 m (Function.uncurry f)) (hg : ContDiff 𝕜 n g) (hnm : n + 1 ≤ m) :
     ContDiff 𝕜 n fun x ↦ LinearMap.det (fderiv 𝕜 (f x) (g x) : E →ₗ[𝕜] E) :=
   ContinuousLinearMap.contDiff_det.comp (hf.fderiv hg hnm)
+
+/-- **The Jacobian determinant is one degree less smooth than the map.** If `f` is `C^(m+1)` at `x`,
+then the determinant of the matrix of its derivative, in fixed bases of the source and the target,
+is `C^m` at `x`. -/
+theorem ContDiffAt.det_toMatrix_fderiv {ι 𝕜 E F : Type*} [Fintype ι] [DecidableEq ι]
+    [NontriviallyNormedField 𝕜] [CompleteSpace 𝕜] [NormedAddCommGroup E] [NormedSpace 𝕜 E]
+    [NormedAddCommGroup F] [NormedSpace 𝕜 F] {f : E → F} {x : E} {m : WithTop ℕ∞}
+    (hf : ContDiffAt 𝕜 (m + 1) f x) (b : Module.Basis ι 𝕜 E) (b' : Module.Basis ι 𝕜 F) :
+    ContDiffAt 𝕜 m (fun y ↦ (LinearMap.toMatrix b b' (fderiv 𝕜 f y).toLinearMap).det) x := by
+  have : FiniteDimensional 𝕜 F := b'.finiteDimensional_of_finite
+  refine ContDiffAt.matrix_det fun i j ↦ ?_
+  simp only [LinearMap.toMatrix_apply, ContinuousLinearMap.coe_coe, ← Module.Basis.coord_apply]
+  have h : ContDiffAt 𝕜 m (fun y ↦ fderiv 𝕜 f y (b j)) x :=
+    (hf.fderiv_right le_rfl).clm_apply contDiffAt_const
+  simpa only [Function.comp_def, LinearMap.coe_toContinuousLinearMap'] using
+    ((b'.coord i).toContinuousLinearMap.contDiff.contDiffAt).comp x h
 
 /-- The product `f(w) |det D(w)|` of a smooth function `f` with the absolute determinant of a smooth
 family `D` of endomorphisms of a real normed space is smooth if `D(w)` is invertible on the support

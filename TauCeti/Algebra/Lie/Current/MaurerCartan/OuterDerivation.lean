@@ -12,11 +12,13 @@ public import TauCeti.Algebra.Lie.Current.MaurerCartan.LevelDeformation
 /-!
 # Conjugating the outer derivations of the level deformation
 
-Let `Φ` be an invariant symmetric bilinear form on a Lie algebra `L` over a field `K`, let `Û` be
-the completed enveloping algebra of the residue central extension of the currents `L((t))` at the
-central value `a`, and let `A_ℏ` be its deformation in the level. The deformation defines a
+Let `Φ` be an invariant symmetric bilinear form on a Lie algebra `L` over a commutative ring `R`,
+let `Û` be the completed enveloping algebra of the residue central extension of the currents
+`L((t))` at the central value `a`, and let `A_ℏ` be its deformation in the level. Suppose that `L`
+and the modules of currents of order at least `n` are free, for instance that `R` is a field. The
+deformation defines a
 morphism `θ` from the differentials of the center of `Û` to the continuous outer derivations of `Û`
-(`TauCeti.CurrentAlgebra.completedCotangentToOuterDerivation`): `θ (dz)` is the class of
+(`TauCeti.CurrentAlgebra.centerCotangentToOuterDerivation`): `θ (dz)` is the class of
 `δ_x = [x, -] / ℏ mod ℏ` for any lift `x` of `z` to `A_ℏ`.
 
 Let a monoid `M` act on `Û` through a Maurer–Cartan action, for instance by loops, and suppose that
@@ -58,9 +60,11 @@ attribute [local instance 1100] HahnSeries.instAlgebra
 
 namespace TauCeti.CurrentAlgebra.MaurerCartanAction
 
-variable {K L Γ : Type*} [Field K] [LieRing L] [LieAlgebra K L] [Group Γ]
-  {Φ : LinearMap.BilinForm K L} {ρ : MaurerCartanAction Γ Φ}
-  {hΦ : Φ.lieInvariant L} {hΦs : Φ.IsSymm} {a : K}
+-- Over a field the two freeness conditions are found by instance search.
+variable {R L Γ : Type*} [CommRing R] [LieRing L] [LieAlgebra R L] [Module.Free R L]
+  [∀ n : ℕ, Module.Free R (orderSubmodule R L n)] [Group Γ]
+  {Φ : LinearMap.BilinForm R L} {ρ : MaurerCartanAction Γ Φ}
+  {hΦ : Φ.lieInvariant L} {hΦs : Φ.IsSymm} {a : R}
 
 local notation "Û" => CompletedEnveloping Φ hΦ hΦs a
 
@@ -68,10 +72,10 @@ local notation "Û" => CompletedEnveloping Φ hΦ hΦs a
 central specialization, which the monoid `M` fixes. Then `g ∘ δ_x ∘ g⁻¹ = δ_x + ad (b g)` for `g` in
 `M`, where `b g = (g x - x) / ℏ mod ℏ`, and `b (g h) = b g + g (b h)`. -/
 theorem isInnerCorrection_levelDividedDerivation {M : Type*} [Monoid M] (f : M →* Γ)
-    (x : (Subalgebra.center K Û).comap (levelSpecialization Φ hΦ hΦs a))
+    (x : (Subalgebra.center R Û).comap (levelSpecialization Φ hΦ hΦs a))
     (hx : ∀ g, ρ.completedEnvelopingAut hΦ hΦs a (f g) (levelSpecialization Φ hΦ hΦs a x) =
       levelSpecialization Φ hΦ hΦs a x) :
-    derivationLieAlgebra.IsInnerCorrection ((MulSemiringAction.toRingAut (Û ≃ₐ[K] Û) _).comp
+    derivationLieAlgebra.IsInnerCorrection ((MulSemiringAction.toRingAut (Û ≃ₐ[R] Û) _).comp
         ((ρ.completedEnvelopingAut hΦ hΦs a).comp f)) (levelDividedDerivation Φ hΦ hΦs a x)
       fun g ↦ levelDividedDifference (ρ.levelDeformationAut hΦ hΦs a (f g)).toAlgHom
         ⟨x, mem_equalizer_levelDeformationAut_iff.2 (hx g)⟩ := by
@@ -85,34 +89,34 @@ pointwise, and let `D` be a continuous derivation of `Û` in the class `θ ξ` o
 the center. Then there are elements `b g` of `Û` with `g ∘ D ∘ g⁻¹ = D + ad (b g)` and
 `b (g h) = b g + g (b h)`. -/
 theorem exists_isInnerCorrection_of_mkQ_eq {M : Type*} [Monoid M] (f : M →* Γ)
-    (hfix : ∀ g, ∀ z ∈ Subalgebra.center K Û, ρ.completedEnvelopingAut hΦ hΦs a (f g) z = z)
+    (hfix : ∀ g, ∀ z ∈ Subalgebra.center R Û, ρ.completedEnvelopingAut hΦ hΦs a (f g) z = z)
     (ξ : (completedCenterPoissonBracket Φ hΦ hΦs a).Cotangent)
-    {D : continuousDerivationLieAlgebra K Û}
-    (hD : LieIdeal.mkQ _ D = completedCotangentToOuterDerivation Φ hΦ hΦs a ξ) :
+    {D : continuousDerivationLieAlgebra R Û}
+    (hD : LieIdeal.mkQ _ D = centerCotangentToOuterDerivation Φ hΦ hΦs a ξ) :
     ∃ b : M → Û, derivationLieAlgebra.IsInnerCorrection
-      ((MulSemiringAction.toRingAut (Û ≃ₐ[K] Û) _).comp
-        ((ρ.completedEnvelopingAut hΦ hΦs a).comp f)) (D : derivationLieAlgebra K Û) b := by
-  obtain ⟨D', hD', b, hb⟩ : ∃ D' : continuousDerivationLieAlgebra K Û,
-      LieIdeal.mkQ _ D' = completedCotangentToOuterDerivation Φ hΦ hΦs a ξ ∧
+      ((MulSemiringAction.toRingAut (Û ≃ₐ[R] Û) _).comp
+        ((ρ.completedEnvelopingAut hΦ hΦs a).comp f)) (D : derivationLieAlgebra R Û) b := by
+  obtain ⟨D', hD', b, hb⟩ : ∃ D' : continuousDerivationLieAlgebra R Û,
+      LieIdeal.mkQ _ D' = centerCotangentToOuterDerivation Φ hΦ hΦs a ξ ∧
         ∃ b : M → Û, derivationLieAlgebra.IsInnerCorrection
-          ((MulSemiringAction.toRingAut (Û ≃ₐ[K] Û) _).comp
-            ((ρ.completedEnvelopingAut hΦ hΦs a).comp f)) (D' : derivationLieAlgebra K Û) b := by
+          ((MulSemiringAction.toRingAut (Û ≃ₐ[R] Û) _).comp
+            ((ρ.completedEnvelopingAut hΦ hΦs a).comp f)) (D' : derivationLieAlgebra R Û) b := by
     clear hD
     induction ξ using PoissonBracket.Cotangent.inductionOn with
     | d z =>
       obtain ⟨x, hx⟩ := (isOpenQuotientMap_levelSpecialization Φ hΦ hΦs a).surjective (z : Û)
-      let x' : (Subalgebra.center K Û).comap (levelSpecialization Φ hΦ hΦs a) :=
+      let x' : (Subalgebra.center R Û).comap (levelSpecialization Φ hΦ hΦs a) :=
         ⟨x, (Subalgebra.mem_comap _ _ _).2 (hx ▸ z.property)⟩
       exact ⟨⟨_, mem_continuousDerivationLieAlgebra.2
           (continuous_levelDividedDerivation Φ hΦ hΦs a x')⟩,
-        (completedCotangentToOuterDerivation_d_of_levelDividedDerivation_eq
+        (centerCotangentToOuterDerivation_d_of_levelDividedDerivation_eq
           (x := x') hx rfl).symm,
         _, isInnerCorrection_levelDividedDerivation f x' fun g ↦ hfix g _ x'.property⟩
     | smul z α ih =>
       obtain ⟨D₁, hD₁, b, hb⟩ := ih
       refine ⟨z • D₁, ?_, fun g ↦ z * b g, ?_⟩
       · rw [ContinuousOuterDerivation.mkQ_center_smul, hD₁]
-        exact ((completedCotangentToOuterDerivation Φ hΦ hΦs a).map_smul_apply z α).symm
+        exact ((centerCotangentToOuterDerivation Φ hΦ hΦs a).map_smul_apply z α).symm
       · rw [continuousDerivationLieAlgebra.coe_center_smul]
         exact hb.center_smul z fun g ↦ by simpa using hfix g z z.property
     | add α β hα hβ =>
@@ -120,23 +124,22 @@ theorem exists_isInnerCorrection_of_mkQ_eq {M : Type*} [Monoid M] (f : M →* Γ
       obtain ⟨D₂, hD₂, b₂, hb₂⟩ := hβ
       exact ⟨D₁ + D₂, by rw [map_add, hD₁, hD₂, map_add], b₁ + b₂, by simpa using hb₁.add hb₂⟩
   -- Another representative of the outer class differs by an inner derivation.
-  obtain ⟨u, rfl⟩ := ContinuousOuterDerivation.mkQ_eq_mkQ_iff.1 (hD'.trans hD.symm)
-  exact ⟨_, by simpa using hb.add_innerDerivation u⟩
+  obtain ⟨u, hu⟩ := hb.exists_of_mkQ_eq (hD'.trans hD.symm)
+  exact ⟨_, hu⟩
 
 /-- **For a perfect group the inner correction is unique.** Let the perfect group `M` fix the center
 of `Û` pointwise. Then every continuous derivation of `Û` in the class `θ ξ` of a differential `ξ`
 of the center has exactly one inner correction. -/
 theorem existsUnique_isInnerCorrection_of_mkQ_eq {M : Type*} [Group M] [Group.IsPerfect M]
     (f : M →* Γ)
-    (hfix : ∀ g, ∀ z ∈ Subalgebra.center K Û, ρ.completedEnvelopingAut hΦ hΦs a (f g) z = z)
+    (hfix : ∀ g, ∀ z ∈ Subalgebra.center R Û, ρ.completedEnvelopingAut hΦ hΦs a (f g) z = z)
     (ξ : (completedCenterPoissonBracket Φ hΦ hΦs a).Cotangent)
-    {D : continuousDerivationLieAlgebra K Û}
-    (hD : LieIdeal.mkQ _ D = completedCotangentToOuterDerivation Φ hΦ hΦs a ξ) :
+    {D : continuousDerivationLieAlgebra R Û}
+    (hD : LieIdeal.mkQ _ D = centerCotangentToOuterDerivation Φ hΦ hΦs a ξ) :
     ∃! b : M → Û, derivationLieAlgebra.IsInnerCorrection
-      ((MulSemiringAction.toRingAut (Û ≃ₐ[K] Û) _).comp
-        ((ρ.completedEnvelopingAut hΦ hΦs a).comp f)) (D : derivationLieAlgebra K Û) b :=
+      ((MulSemiringAction.toRingAut (Û ≃ₐ[R] Û) _).comp
+        ((ρ.completedEnvelopingAut hΦ hΦs a).comp f)) (D : derivationLieAlgebra R Û) b :=
   existsUnique_of_exists_of_unique (exists_isInnerCorrection_of_mkQ_eq f hfix ξ hD)
-    fun _ _ hb hb' ↦ funext fun _ ↦ hb.apply_eq_of_mem_commutator hb' (by simpa using hfix)
-      Group.IsPerfect.mem_commutator
+    fun _ _ hb hb' ↦ hb.unique hb' (by simpa using hfix)
 
 end TauCeti.CurrentAlgebra.MaurerCartanAction

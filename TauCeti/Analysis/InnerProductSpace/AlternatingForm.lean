@@ -13,7 +13,7 @@ public import TauCeti.Topology.Algebra.Module.FiniteDimension
 import TauCeti.Algebra.BigOperators.Finset.OffDiagonal
 import TauCeti.Analysis.InnerProductSpace.Dual
 import TauCeti.Analysis.InnerProductSpace.ExteriorPower.Basic
-import TauCeti.Analysis.Normed.Module.Alternating.Bilinear
+import TauCeti.Data.Fin.VecNotation
 import TauCeti.Topology.Algebra.Module.Alternating.TopDegree
 
 /-!
@@ -75,8 +75,10 @@ product, a form is represented by `∑ α(b_{i₁}, …, b_{iₖ}) b*_{i₁} ∧
   `k`-forms is `∑ᵢ eⁱ ∧ f(eᵢ)` in an orthonormal frame.
 * `TauCeti.alternatingFormEquiv_ιMulti_twoVectorContraction`: on two-forms, the interior product
   by `u` is the covector of the contraction `u ⌟ x`.
-* `ContinuousLinearMap.eq_compContinuousLinearMap_alternatingFormEquiv`: a two-form represented
-  through a linear map `e` by a two-vector `a` is the pullback along `e` of the form of `a`.
+* `ContinuousLinearMap.eq_compContinuousLinearMap_alternatingFormEquiv`: a `k`-form represented
+  through a linear map `e` by a `k`-vector `a` is the pullback along `e` of the form of `a`, with
+  the version `LinearIsometryEquiv.eq_compContinuousLinearMap_alternatingFormEquiv` for isometries;
+  `TauCeti.forall_inner_ιMulti_two_comp_iff` tests this for two-forms on pairs `![u, w]`.
 * `LinearIsometry.alternatingFormEquiv_map`: musical identification commutes with isometries.
 * `ContinuousAlternatingMap.abs_alternatingFormInner_le_sqrt_mul_sqrt`: the Cauchy–Schwarz
   inequality `|⟨α, β⟩| ≤ √⟨α, α⟩ √⟨β, β⟩` for the inner product of forms.
@@ -143,6 +145,13 @@ theorem alternatingFormEquiv_ιMulti_apply_eq_zero_of_forall_inner_eq_zero {k : 
     {i : Fin k} (h : ∀ j, ⟪u j, v i⟫ = 0) : alternatingFormEquiv V k (ιMulti ℝ k u) v = 0 := by
   rw [alternatingFormEquiv_ιMulti_apply]
   exact Matrix.det_eq_zero_of_row_eq_zero i fun j ↦ by simp [h]
+
+/-- The form of a wedge vanishes if a factor `uⱼ` is orthogonal to every argument `vᵢ`. -/
+theorem alternatingFormEquiv_ιMulti_apply_eq_zero_of_forall_inner_eq_zero_left {k : ℕ}
+    (u v : Fin k → V) {j : Fin k} (h : ∀ i, ⟪u j, v i⟫ = 0) :
+    alternatingFormEquiv V k (ιMulti ℝ k u) v = 0 := by
+  rw [alternatingFormEquiv_ιMulti_apply]
+  exact Matrix.det_eq_zero_of_column_eq_zero j fun i ↦ by simp [h]
 
 /-- The form of a wedge of vectors is the alternatization of the product of the covectors
 `⟪uⱼ, ·⟫`. -/
@@ -274,22 +283,34 @@ theorem alternatingFormEquiv_symm_two_eq_sum {ι : Type*} [Fintype ι] {f d : ι
     inner_ιMulti_two, smul_eq_mul, mul_sub, Finset.sum_sub_distrib, h, hswap]
   ring
 
-/-- **A two-form represented in a frame.** A two-form `α` on a real normed space `T`, represented
-through the continuous linear map `e : T → V` by the two-vector `a`, in the sense that
-`α (u, v) = ⟪a, e u ∧ e v⟫`, is the pullback along `e` of the form of `a`: a two-form is determined
-by its values on pairs, and `e` carries a pair `v` to the pair `e ∘ v`. -/
+/-- **A form represented in a frame.** A `k`-form `α` on a real normed space `T`, represented
+through the continuous linear map `e : T → V` by the `k`-vector `a`, in the sense that
+`α (v₁, …, vₖ) = ⟪a, e v₁ ∧ ⋯ ∧ e vₖ⟫`, is the pullback along `e` of the form of `a`. For two-forms,
+`TauCeti.forall_inner_ιMulti_two_comp_iff` gives the hypothesis from the values on pairs. -/
 theorem _root_.ContinuousLinearMap.eq_compContinuousLinearMap_alternatingFormEquiv {T : Type*}
-    [NormedAddCommGroup T] [NormedSpace ℝ T] (e : T →L[ℝ] V) (a : ⋀[ℝ]^2 V)
-    (α : T [⋀^Fin 2]→L[ℝ] ℝ)
-    (ha : ∀ u v, ⟪a, ιMulti ℝ 2 ![e u, e v]⟫ = α ![u, v]) :
-    α = (alternatingFormEquiv V 2 a).compContinuousLinearMap e := by
+    [NormedAddCommGroup T] [NormedSpace ℝ T] {k : ℕ} (e : T →L[ℝ] V) (a : ⋀[ℝ]^k V)
+    (α : T [⋀^Fin k]→L[ℝ] ℝ) (ha : ∀ v, ⟪a, ιMulti ℝ k (e ∘ v)⟫ = α v) :
+    α = (alternatingFormEquiv V k a).compContinuousLinearMap e := by
   ext v
-  have hv : v = ![v 0, v 1] := by
-    ext i
-    fin_cases i <;> rfl
-  rw [hv, ContinuousAlternatingMap.compContinuousLinearMap_apply_vecCons_two,
-    alternatingFormEquiv_apply]
-  exact (ha _ _).symm
+  rw [ContinuousAlternatingMap.compContinuousLinearMap_apply, alternatingFormEquiv_apply, ha]
+
+/-- **A form represented in an isometric frame.** A `k`-form `α` on `T`, represented through the
+linear isometric equivalence `e : T ≃ V` by the `k`-vector `a`, in the sense that
+`α (v₁, …, vₖ) = ⟪a, e v₁ ∧ ⋯ ∧ e vₖ⟫`, is the pullback along `e` of the form of `a`. -/
+theorem _root_.LinearIsometryEquiv.eq_compContinuousLinearMap_alternatingFormEquiv {T : Type*}
+    [NormedAddCommGroup T] [NormedSpace ℝ T] {k : ℕ} (e : T ≃ₗᵢ[ℝ] V)
+    {a : ⋀[ℝ]^k V} {α : T [⋀^Fin k]→L[ℝ] ℝ} (ha : ∀ v, ⟪a, ιMulti ℝ k (e ∘ v)⟫ = α v) :
+    haveI : FiniteDimensional ℝ T := e.symm.toLinearEquiv.finiteDimensional
+    α = (alternatingFormEquiv V k a).compContinuousLinearMap e.toContinuousLinearMap :=
+  haveI : FiniteDimensional ℝ T := e.symm.toLinearEquiv.finiteDimensional
+  e.toContinuousLinearMap.eq_compContinuousLinearMap_alternatingFormEquiv a α (by simpa using ha)
+
+/-- A two-vector `a` represents a two-form `α` through a map `e`, `⟪a, e v₁ ∧ e v₂⟫ = α (v₁, v₂)`
+for all `v`, as soon as it does so on the explicit pairs `![u, w]`. -/
+theorem forall_inner_ιMulti_two_comp_iff {T : Type*} {e : T → V} {a : ⋀[ℝ]^2 V}
+    {α : (Fin 2 → T) → ℝ} :
+    (∀ v, ⟪a, ιMulti ℝ 2 (e ∘ v)⟫ = α v) ↔ ∀ u w, ⟪a, ιMulti ℝ 2 ![e u, e w]⟫ = α ![u, w] := by
+  simp only [← Matrix.comp_vec2, ← FinVec.forall_iff, FinVec.Forall]
 
 /-! ### Exterior multiplication and the interior product on forms -/
 
@@ -567,11 +588,29 @@ theorem alternatingFormInner_self_eq_zero {k : ℕ} {α : V [⋀^Fin k]→L[ℝ]
     alternatingFormInner V k α α = 0 ↔ α = 0 := by
   rw [alternatingFormInner_apply, inner_self_eq_zero, LinearEquiv.map_eq_zero_iff]
 
+/-- The square norm `⟨α, α⟩` of a form is the square norm of the element of `⋀ᵏ V` representing
+it. -/
+theorem _root_.ContinuousAlternatingMap.alternatingFormInner_self_eq_norm_sq {k : ℕ}
+    (α : V [⋀^Fin k]→L[ℝ] ℝ) :
+    alternatingFormInner V k α α = ‖(alternatingFormEquiv V k).symm α‖ ^ 2 := by
+  rw [alternatingFormInner_apply, real_inner_self_eq_norm_sq]
+
 /-- The Hilbert norm `√⟨α, α⟩` of a form is the norm of the element of `⋀ᵏ V` representing it. -/
 theorem _root_.ContinuousAlternatingMap.sqrt_alternatingFormInner_self {k : ℕ}
     (α : V [⋀^Fin k]→L[ℝ] ℝ) :
     √(alternatingFormInner V k α α) = ‖(alternatingFormEquiv V k).symm α‖ := by
-  rw [alternatingFormInner_apply, real_inner_self_eq_norm_sq, Real.sqrt_sq (norm_nonneg _)]
+  rw [α.alternatingFormInner_self_eq_norm_sq, Real.sqrt_sq (norm_nonneg _)]
+
+/-- **The triangle inequality for the Hilbert norm of forms**:
+`√⟨α + β, α + β⟩ ≤ √⟨α, α⟩ + √⟨β, β⟩`. -/
+theorem _root_.ContinuousAlternatingMap.sqrt_alternatingFormInner_add_self_le {k : ℕ}
+    (α β : V [⋀^Fin k]→L[ℝ] ℝ) :
+    √(alternatingFormInner V k (α + β) (α + β)) ≤
+      √(alternatingFormInner V k α α) + √(alternatingFormInner V k β β) := by
+  rw [ContinuousAlternatingMap.sqrt_alternatingFormInner_self,
+    ContinuousAlternatingMap.sqrt_alternatingFormInner_self,
+    ContinuousAlternatingMap.sqrt_alternatingFormInner_self, map_add]
+  exact norm_add_le _ _
 
 /-- **Cauchy–Schwarz for forms**: `|⟨α, β⟩| ≤ √⟨α, α⟩ √⟨β, β⟩`. -/
 theorem _root_.ContinuousAlternatingMap.abs_alternatingFormInner_le_sqrt_mul_sqrt {k : ℕ}
@@ -593,10 +632,7 @@ theorem alternatingFormInner_eq_sum {ι : Type*} [Fintype ι] [LinearOrder ι]
         β (b ∘ powersetCard.ofFinEmbEquiv.symm s) := by
   rw [alternatingFormInner_apply, ← (b.exteriorPower k).sum_inner_mul_inner]
   refine Finset.sum_congr rfl fun s _ ↦ ?_
-  have hs : b.exteriorPower k s = ιMulti ℝ k (b ∘ powersetCard.ofFinEmbEquiv.symm s) := by
-    rw [← OrthonormalBasis.coe_toBasis, OrthonormalBasis.toBasis_exteriorPower, basis_apply,
-      ιMulti_family, OrthonormalBasis.coe_toBasis]
-  rw [hs, real_inner_comm ((alternatingFormEquiv V k).symm β),
+  rw [b.exteriorPower_apply, real_inner_comm ((alternatingFormEquiv V k).symm β),
     inner_alternatingFormEquiv_symm_ιMulti, inner_alternatingFormEquiv_symm_ιMulti]
 
 /-- **The inner product of `0`-forms** is the product of their values: a `0`-form is a constant,

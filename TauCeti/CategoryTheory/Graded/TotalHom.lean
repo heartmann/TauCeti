@@ -9,6 +9,7 @@ public import TauCeti.CategoryTheory.Graded.Basic
 public import TauCeti.Algebra.Module.GradedModule.DirectSum
 public import TauCeti.Algebra.Module.GradedModule.Multilinear.Basic
 public import Mathlib.LinearAlgebra.Multilinear.DirectSum
+import TauCeti.Data.Fin.Chain
 
 /-!
 # The total module of morphisms of a graded linear quiver
@@ -251,6 +252,13 @@ theorem koszulTwist_mem_range_homInclusion (q : ℤ) {X Y : C} {u : TotalHom R C
   rw [koszulTwist_homInclusion]
   exact LinearMap.mem_range_self _ _
 
+/-- Expand a total morphism into its finitely many nonzero components. -/
+theorem eq_sum_support_homInclusion [DecidableEq C]
+    [∀ (p : C × C) (x : homModule (R := R) p.1 p.2), Decidable (x ≠ 0)] (x : TotalHom R C) :
+    x = ∑ p ∈ x.support, homInclusion p.1 p.2 (homProjection p.1 p.2 x) := by
+  simp only [homProjection_apply, homInclusion_eq_lof, DirectSum.lof_eq_of,
+    DirectSum.sum_support_of]
+
 end Ring
 
 section CommRing
@@ -270,9 +278,7 @@ theorem multilinearMap_apply_mem_of_mem_totalGrading_piece {M : Type*} [AddCommM
     {y : Fin n → TotalHom R C} (hy : ∀ i, y i ∈ (totalGrading R C).piece (d i)) : f y ∈ S := by
   classical
   have e : y = fun i ↦ ∑ p ∈ (y i).support, homInclusion p.1 p.2 (homProjection p.1 p.2 (y i)) :=
-    funext fun i ↦ by
-      simp only [homProjection_apply, homInclusion_eq_lof, DirectSum.lof_eq_of,
-        DirectSum.sum_support_of]
+    funext fun i ↦ eq_sum_support_homInclusion (y i)
   rw [e, MultilinearMap.map_sum_finset]
   exact Submodule.sum_mem _ fun p _ ↦
     h (fun i ↦ (p i).1) (fun i ↦ (p i).2) _ fun i ↦ homProjection_mem_piece (hy i) _ _
@@ -345,16 +351,6 @@ theorem IsPathCompatible.homInclusion_restrictToPath {C' : Type u'}
   rw [MultilinearMap.restrictToPath_apply]
   exact homInclusion_homProjection_of_mem_range (hf.mem_range_homInclusion X x)
 
-/-- A string of morphisms in which the target of each morphism is the source of the one before it
-comes from a string of objects. -/
-private theorem exists_eq_of_chain {n : ℕ} (s t : Fin (n + 1) → C)
-    (hst : ∀ j : Fin n, t j.succ = s j.castSucc) :
-    ∃ X : Fin (n + 2) → C, s = (fun i ↦ X i.rev.castSucc) ∧ t = fun i ↦ X i.rev.succ := by
-  refine ⟨Fin.snoc (fun k ↦ s k.rev) (t 0), funext fun i ↦ by simp, funext fun i ↦ ?_⟩
-  cases i using Fin.cases with
-  | zero => simp
-  | succ j => simp [Fin.rev_succ, Fin.succ_castSucc, -Fin.castSucc_succ, hst]
-
 /-- **Multilinear maps on the total module are controlled by strings of morphisms.** A
 multilinear map of positive arity out of the total module of morphisms takes values in a
 submodule `S` as soon as it sends every composable string into `S` and every string which is not
@@ -378,7 +374,7 @@ theorem multilinearMap_apply_mem {M : Type*} [AddCommGroup M] [Module R M] {n : 
     simpa using MultilinearMap.congr_fun hq y
   intro s t x
   by_cases hst : ∀ j : Fin n, t j.succ = s j.castSucc
-  · obtain ⟨X, rfl, rfl⟩ := exists_eq_of_chain s t hst
+  · obtain ⟨X, rfl, rfl⟩ := Fin.exists_eq_rev_castSucc_eq_rev_succ_of_chain s t hst
     exact h X x
   · obtain ⟨j, hj⟩ := not_forall.1 hst
     rw [h₀ s t x j.castSucc j.succ (by simp) hj]
@@ -413,7 +409,7 @@ theorem IsPathCompatible.mem_range_homInclusion_of_chain {C' : Type u'}
     f (fun i ↦ homInclusion (s i) (t i) (x i)) ∈
       LinearMap.range (homInclusion (R := R) (φ a) (φ b)) := by
   subst ha hb
-  obtain ⟨X, rfl, rfl⟩ := exists_eq_of_chain s t hst
+  obtain ⟨X, rfl, rfl⟩ := Fin.exists_eq_rev_castSucc_eq_rev_succ_of_chain s t hst
   beta_reduce
   rw [Fin.rev_last, Fin.castSucc_zero, Fin.rev_zero, Fin.succ_last]
   exact hf.mem_range_homInclusion X x

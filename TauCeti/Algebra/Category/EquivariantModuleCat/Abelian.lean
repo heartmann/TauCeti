@@ -7,7 +7,10 @@ module
 
 public import TauCeti.Algebra.Category.EquivariantModuleCat.Basic
 public import Mathlib.Algebra.Category.ModuleCat.Abelian
+public import Mathlib.Algebra.Category.ModuleCat.Algebra
+import Mathlib.Algebra.Category.ModuleCat.Colimits
 public import Mathlib.CategoryTheory.Linear.Basic
+public import Mathlib.CategoryTheory.Linear.LinearFunctor
 public import Mathlib.CategoryTheory.Simple
 public import Mathlib.RingTheory.SimpleModule.Basic
 import Mathlib.Algebra.Category.ModuleCat.Simple
@@ -25,6 +28,7 @@ are `⊥` and `⊤`. If `A` is a field, these are the irreducible semilinear rep
 
 ## Main results
 
+* The forgetful functor to `A`-modules preserves all `v`-small limits and colimits.
 * `TauCeti.EquivariantModuleCat.simple_iff`: simple objects in terms of stable submodules.
 * `TauCeti.EquivariantModuleCat.mono_iff_injective`,
   `TauCeti.EquivariantModuleCat.epi_iff_surjective` and
@@ -90,6 +94,13 @@ instance : AddCommGroup (X ⟶ Y) :=
   Function.Injective.addCommGroup Hom.hom (fun _ _ ↦ hom_ext) zero_hom add_hom neg_hom sub_hom
     (fun f n ↦ nsmul_hom n f) (fun f n ↦ zsmul_hom n f)
 
+/-- The underlying linear map of a finite sum is the sum of the underlying linear maps. -/
+@[simp]
+theorem sum_hom {ι : Type*} (f : ι → (X ⟶ Y)) (s : Finset ι) :
+    (∑ i ∈ s, f i).hom = ∑ i ∈ s, (f i).hom := by
+  simpa only [AddMonoidHom.mk'_apply] using
+    map_sum (AddMonoidHom.mk' (fun g : X ⟶ Y ↦ g.hom) add_hom) f s
+
 end Hom
 
 instance : Preadditive (EquivariantModuleCat.{v} A Γ) where
@@ -132,6 +143,23 @@ end Linear
 
 instance : (forget.{v} A Γ).Additive where
 
+section
+
+open scoped ModuleCat.Algebra
+
+variable {k : Type*} [Field k] [Algebra k A] [SMulCommClass Γ k A]
+
+/-- Forgetting the equivariance condition preserves the base field action on maps. -/
+instance : (forget.{v} A Γ).Linear k where
+  map_smul {X Y} g c := by
+    apply ModuleCat.hom_ext
+    apply LinearMap.ext
+    intro x
+    -- The base action on a bundled module is restriction along the algebra map.
+    exact smul_hom_apply c g x
+
+end
+
 instance : (toModuleSkewMonoidAlgebra.{v} A Γ).Additive where
 
 /-- The category of equivariant modules is abelian. -/
@@ -139,6 +167,27 @@ instance : Abelian (EquivariantModuleCat.{v} A Γ) :=
   have : Limits.HasFiniteProducts (EquivariantModuleCat.{v} A Γ) :=
     ⟨fun _ ↦ Adjunction.hasLimitsOfShape_of_equivalence (toModuleSkewMonoidAlgebra.{v} A Γ)⟩
   abelianOfEquivalence (toModuleSkewMonoidAlgebra.{v} A Γ)
+
+/-! ### Limits and colimits under the forgetful functor -/
+
+/-- Forgetting the action preserves all `v`-small limits. -/
+instance : Limits.PreservesLimitsOfSize.{v, v} (forget.{v} A Γ) :=
+  -- The underlying additive group is the same as for the module over `A ⋊ Γ`.
+  have : Limits.PreservesLimitsOfSize.{v, v}
+      (forget.{v} A Γ ⋙ forget₂ (ModuleCat A) AddCommGrpCat) :=
+    inferInstanceAs (Limits.PreservesLimitsOfSize.{v, v} (toModuleSkewMonoidAlgebra.{v} A Γ ⋙
+      forget₂ (ModuleCat (SkewMonoidAlgebra A Γ)) AddCommGrpCat))
+  Limits.preservesLimits_of_reflects_of_preserves _ (forget₂ (ModuleCat A) AddCommGrpCat)
+
+/-- Forgetting the action preserves all `v`-small colimits. -/
+instance : Limits.PreservesColimitsOfSize.{v, v} (forget.{v} A Γ) where
+  preservesColimitsOfShape {J} _ :=
+    have : Limits.PreservesColimitsOfShape J
+        (forget.{v} A Γ ⋙ forget₂ (ModuleCat A) AddCommGrpCat) :=
+      inferInstanceAs (Limits.PreservesColimitsOfShape J (toModuleSkewMonoidAlgebra.{v} A Γ ⋙
+        forget₂ (ModuleCat (SkewMonoidAlgebra A Γ)) AddCommGrpCat))
+    Limits.preservesColimitsOfShape_of_reflects_of_preserves (forget A Γ)
+      (forget₂ (ModuleCat A) AddCommGrpCat)
 
 /-! ### Injective and surjective maps -/
 

@@ -9,6 +9,7 @@ public import TauCeti.NumberTheory.LocalField.Herbrand.Jump
 public import TauCeti.NumberTheory.LocalField.Norm.Herbrand
 public import TauCeti.NumberTheory.LocalField.UnitFiltration.Uniformizer
 import Mathlib.GroupTheory.SpecificGroups.Cyclic
+import TauCeti.FieldTheory.Galois.Trace
 import TauCeti.NumberTheory.LocalField.Norm.PrimeDegree
 import TauCeti.NumberTheory.LocalField.TamelyRamified.Basic
 import TauCeti.NumberTheory.LocalField.UnitFiltration.Graded
@@ -146,7 +147,7 @@ theorem algebraMap_residue_norm_of_isTotallyRamified (h : IsTotallyRamified K L)
       exact Subgroup.mem_top σ
     rw [lowerRamificationGroup_def] at hσ
     exact TauCeti.IsLocalRing.residue_smul_eq_of_mem_ramificationGroup_zero _ _ hσ z
-  rw [ResidueField.algebraMap_residue, algebraMap_norm_integerRing_eq_prod_automorphisms]
+  rw [ResidueField.algebraMap_residue, IsGaloisGroup.algebraMap_norm_eq_prod (L ≃ₐ[K] L)]
   simp only [map_prod, hσ, Finset.prod_const, Finset.card_univ,
     ← Nat.card_eq_fintype_card, IsGalois.card_aut_eq_finrank]
 
@@ -536,18 +537,10 @@ theorem exists_unitFiltrationGradedSuccEquivResidueFieldOfUniformizer_normGraded
         residue 𝒪[K] b := by
   set y : unitFiltration K (t + 1) := ⟨Algebra.normUnits K (x : Lˣ),
     map_normUnits_unitFiltration_psiNat_le K L (t + 1) (Subgroup.mem_map_of_mem _ x.property)⟩
-  obtain ⟨b, hb⟩ : ∃ b : 𝒪[K], b * Algebra.norm 𝒪[K] π ^ (t + 1) =
-      (unitFiltrationToIntegerUnits (t + 1) y : 𝒪[K]) - 1 := by
-    have hspan : 𝓂[K] ^ (t + 1) = Ideal.span {Algebra.norm 𝒪[K] π ^ (t + 1)} := by
-      rw [(IsDiscreteValuationRing.irreducible_iff_uniformizer _).1 hπK, Ideal.span_singleton_pow]
-    have hyMem : (unitFiltrationToIntegerUnits (t + 1) y : 𝒪[K]) - 1 ∈ 𝓂[K] ^ (t + 1) := by
-      simpa using
-        TauCeti.IsLocalRing.mem_unitFiltration_iff.1
-          (unitFiltrationEquivInteger (t + 1) y).property
-    exact Ideal.mem_span_singleton'.1 (hspan ▸ hyMem)
+  obtain ⟨b, hb⟩ := exists_coe_unitFiltrationToIntegerUnits_sub_one_eq_mul_pow t hπK y
   refine ⟨b, ?_, ?_⟩
   · apply Subtype.ext
-    have hb' := congrArg (fun z : 𝒪[K] ↦ (z : K)) hb
+    have hb' := congrArg (fun z : 𝒪[K] ↦ (z : K)) hb.symm
     simp only [AddSubgroupClass.coe_sub, OneMemClass.coe_one, coe_unitFiltrationToIntegerUnits,
       y, Algebra.coe_normUnits] at hb'
     have hx : ((1 + a * π ^ (t + 1) : 𝒪[L]) : L) = ((x : Lˣ) : L) := by
@@ -560,7 +553,7 @@ theorem exists_unitFiltrationGradedSuccEquivResidueFieldOfUniformizer_normGraded
     linear_combination -hb'
   · rw [normGradedMap_mk]
     exact unitFiltrationGradedSuccEquivResidueFieldOfUniformizer_ofMul_mk_eq_residue
-      t _ hπK y b hb.symm
+      t _ hπK y b hb
 
 /-- **The graded norm at the break, in coordinates.** Let `L/K` be a Galois extension of
 nonarchimedean local fields of prime degree `ℓ` with `G_{t+1} = Gal(L/K)`, and let
@@ -621,23 +614,16 @@ private theorem natCard_ker_normGradedMap_succ_eq (hℓ : (finrank K L).Prime) {
   refine Nat.card_congr (E.subtypeEquiv fun g ↦ ?_)
   induction g using QuotientGroup.induction_on with | H x => ?_
   -- Write `x = 1 + a π ^ (t + 1)`; its coordinate is the residue of `a`.
-  obtain ⟨u, hu, hux⟩ :=
-    mem_unitFiltration_iff_exists.1 ((congrArg (unitFiltration L) hψ).le x.property)
-  rw [(IsDiscreteValuationRing.irreducible_iff_uniformizer _).1 hπ, Ideal.span_singleton_pow,
-    Ideal.mem_span_singleton'] at hu
-  obtain ⟨a, ha⟩ := hu
+  obtain ⟨a, ha⟩ := exists_coe_unitFiltrationToIntegerUnits_sub_one_eq_mul_pow t hπ
+    ⟨x, (congrArg (unitFiltration L) hψ).le x.property⟩
   have hxa : ((x : Lˣ) : L) = 1 + a * π ^ (t + 1) := by
-    rw [← hux, ← sub_add_cancel (u : 𝒪[L]) 1, ← ha]
-    push_cast
-    ring
+    have ha' := congrArg (fun z : 𝒪[L] ↦ (z : L)) ha
+    push_cast [coe_unitFiltrationToIntegerUnits] at ha'
+    linear_combination ha'
   have hE : E (QuotientGroup.mk x) = residue 𝒪[L] a := by
     simp only [E, Equiv.trans_apply, MulEquiv.toEquiv_eq_coe, MulEquiv.coe_toEquiv,
       unitFiltrationGradedCongr_mk, AddEquiv.toEquiv_eq_coe, AddEquiv.coe_toEquiv]
-    refine unitFiltrationGradedSuccEquivResidueFieldOfUniformizer_ofMul_mk_eq_residue t π hπ _ a
-      (Subtype.ext ?_)
-    rw [AddSubgroupClass.coe_sub, OneMemClass.coe_one, coe_unitFiltrationToIntegerUnits, hxa]
-    push_cast
-    ring
+    exact unitFiltrationGradedSuccEquivResidueFieldOfUniformizer_ofMul_mk_eq_residue t π hπ _ a ha
   rw [hE, MonoidHom.mem_ker,
     ← algebraMap_unitFiltrationGradedSuccEquivResidueFieldOfUniformizer_normGradedMap_mk hℓ hG
       hπK hσ hγ x hxa, map_eq_zero_iff _ (algebraMap 𝓀[K] 𝓀[L]).injective,

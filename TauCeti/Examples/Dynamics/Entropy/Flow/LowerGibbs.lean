@@ -21,8 +21,9 @@ import TauCeti.MeasureTheory.Measure.AddCircle
   lower Gibbs property for any potential at a scale `ε` if some point has distance at least `ε`
   from `y`.
 * **Only the lower bound passes to large scales.** At a scale above the diameter, Bowen balls are
-  the whole space, and for the zero potential the Gibbs product at time `t` is `exp (t * P)`, which
-  is unbounded when the entropy `P` is positive.
+  the whole space, and for the zero potential the Gibbs product at time `t` is `exp (t * P)`, where
+  `P` is the entropy as a real number, with the value `0` for infinite entropy. It is unbounded in
+  `t ≥ 0` when the entropy is positive and finite.
 -/
 
 public section
@@ -43,16 +44,20 @@ noncomputable def timeMeasure (p : ℝ) [Fact (0 < p)] : ProbabilityMeasure (Add
 theorem coe_timeMeasure : (timeMeasure p : Measure (AddCircle p)) = AddCircle.haarAddCircle :=
   (rfl)
 
+/-- The time measure of the periodic orbit is invariant under the unit-speed translation flow. -/
+theorem timeMeasure_mem_flowInvariantProbabilities :
+    timeMeasure p ∈ flowInvariantProbabilities (AddCircle.translationFlow p) :=
+  mem_flowInvariantProbabilities.2 fun t ↦ by
+    rw [coe_timeMeasure]
+    exact AddCircle.measurePreserving_translationFlow _ t
+
 /-- **Check.** The time measure of a periodic orbit of period `p` has the lower Gibbs property for
 every continuous potential at every scale `ε > 0`. The Bowen balls are arcs of mass at least
 `min p ε / p`. -/
 theorem hasLowerGibbsProperty_translationFlow (F : C(AddCircle p, ℝ)) {ε : ℝ} (hε : 0 < ε) :
     HasLowerGibbsProperty (AddCircle.translationFlow p) F (timeMeasure p) ε
       (p / min p ε * Real.exp (2 * p * ‖F‖)) where
-  mem_flowInvariantProbabilities := by
-    refine mem_flowInvariantProbabilities.2 fun t ↦ ?_
-    rw [coe_timeMeasure]
-    exact AddCircle.measurePreserving_translationFlow _ t
+  mem_flowInvariantProbabilities := timeMeasure_mem_flowInvariantProbabilities
   pressure_ne_top := by
     rw [flowTopologicalPressure_translationFlow]
     exact EReal.coe_ne_top _
@@ -95,8 +100,10 @@ example {X : Type*} [PseudoMetricSpace X] [MeasurableSpace X] [OpensMeasurableSp
   simp [measureReal_def, Measure.dirac_apply' y Metric.isOpen_ball.measurableSet, this] at hpos
 
 /-- **Check.** At a scale above the diameter, the Gibbs product of a probability for the zero
-potential at time `t` is `exp (t * P)`, with `P` the pressure. When `P > 0` it is unbounded, so an
-upper bound does not pass to large scales. -/
+potential at time `t` is `exp (t * P)`. Here `P` is the real number `EReal.toReal` of the pressure
+of the zero potential, which is the entropy of the time-one map; it is `0` when the pressure is
+infinite. When the pressure is positive and finite, the product is unbounded in `t ≥ 0`, so an upper
+bound does not pass to large scales. -/
 example {X : Type*} [PseudoMetricSpace X] [MeasurableSpace X] (ϕ : Flow ℝ X)
     (μ : ProbabilityMeasure X) {ε : ℝ} (hε : ∀ x y : X, dist x y < ε) (x : X) (t : ℝ) :
     (μ : Measure X).real (SetRel.ball (flowBowenEntourage ϕ {q | dist q.1 q.2 < ε} t) x) *

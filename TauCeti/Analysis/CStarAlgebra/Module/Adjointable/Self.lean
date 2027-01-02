@@ -5,8 +5,9 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import TauCeti.Analysis.CStarAlgebra.Ideal
+public import TauCeti.Analysis.CStarAlgebra.Ideal.Basic
 public import TauCeti.Analysis.CStarAlgebra.Module.Adjointable.Compact
+public import TauCeti.Analysis.CStarAlgebra.Module.Adjointable.Nondegenerate
 public import TauCeti.Analysis.CStarAlgebra.Module.Self
 public import TauCeti.Analysis.CStarAlgebra.Multiplier.Basic
 import TauCeti.Analysis.CStarAlgebra.Module.Factorization
@@ -40,8 +41,10 @@ module-compact.
 
 * `TauCeti.AdjointableMap.mulLeft A a`: left multiplication by `a` as an adjointable operator on
   the right self-module, with adjoint `mulLeft A (star a)` (`adjoint_mulLeft`) and norm `‖a‖`
-  (`norm_mulLeft`).
+  (`norm_mulLeft`). If `A` has a left unit, every adjointable operator is of this form
+  (`mulLeft_surjective_of_forall_mul_eq`).
 * `TauCeti.AdjointableMap.mulLeftStarHom A`: the isometric `⋆`-homomorphism `a ↦ L_a`.
+* `TauCeti.AdjointableMap.scalarAction A`: the action `c ↦ c • 1` of `ℂ` by scalars.
 * `TauCeti.AdjointableMap.toSpanSingleton A x`: for a vector `x` of any right Hilbert `A`-module,
   the adjointable map `a ↦ x a` out of the right self-module, with adjoint `y ↦ ⟨x, y⟩_A`.
 * `TauCeti.AdjointableMap.rankOne_eq_mulLeft`: `θ_{a,b} = L_{a * star b}`.
@@ -54,6 +57,9 @@ module-compact.
   `norm_multiplierMulOppositeStarAlgEquiv`.
 * `TauCeti.AdjointableMap.multiplierMulOppositeStarAlgEquiv_mulLeft`: it sends `L_a` to
   `(a : 𝓜(ℂ, A))`.
+* `StarAlgHom.leftAction f`: for a unital `⋆`-homomorphism `f : B → C`, the left action
+  `b ↦ L_{f b}` of `B` on the right self-module of `C`. It is nondegenerate
+  (`StarAlgHom.isNondegenerateAction_leftAction`).
 
 ## References
 
@@ -153,6 +159,12 @@ theorem mulLeft_injective : Function.Injective (mulLeft A) :=
 theorem mulLeft_inj {a b : A} : mulLeft A a = mulLeft A b ↔ a = b :=
   mulLeft_injective.eq_iff
 
+/-- If `A` has a left unit `e`, then every adjointable operator `T` on the right self-module of `A`
+is a left multiplication, namely by `T e`. -/
+theorem mulLeft_surjective_of_forall_mul_eq {e : A} (he : ∀ a, e * a = a) :
+    Function.Surjective (mulLeft A) := fun T ↦
+  ⟨T e, ext fun x ↦ by simpa [he] using (T.map_smul_coeff (op x) e).symm⟩
+
 theorem continuous_mulLeft : Continuous (mulLeft A) :=
   (isometry_mulLeftStarHom (A := A)).continuous
 
@@ -167,6 +179,20 @@ theorem mulLeft_one {A : Type*} [CStarAlgebra A] [PartialOrder A] [StarOrderedRi
   ext fun x ↦ by simp [one_def]
 
 end MulLeft
+
+section ScalarAction
+
+variable (A) in
+/-- The action of `ℂ` by scalars on the right self-module of `A`, `c ↦ c • 1`. -/
+noncomputable def scalarAction : ℂ →⋆ₙₐ[ℂ] AdjointableMap Aᵐᵒᵖ A A :=
+  (StarAlgHom.ofId ℂ (AdjointableMap Aᵐᵒᵖ A A)).toNonUnitalStarAlgHom
+
+@[simp]
+theorem scalarAction_apply_apply (c : ℂ) (a : A) : scalarAction A c a = c • a := by
+  rw [scalarAction, StarAlgHom.coe_toNonUnitalStarAlgHom, StarAlgHom.ofId_apply,
+    algebraMap_apply]
+
+end ScalarAction
 
 /-! ### Maps out of the right self-module -/
 
@@ -265,20 +291,15 @@ variable (A) in
 operators on its right self-module. -/
 noncomputable def compactOperatorMulOppositeStarAlgEquiv :
     A ≃⋆ₐ[ℂ] compactOperatorIdeal Aᵐᵒᵖ A :=
-  (StarAlgEquiv.ofBijective
-    ((mulLeftStarHom A).codRestrict (compactOperatorIdeal Aᵐᵒᵖ A).toNonUnitalStarSubalgebra
-      fun a ↦ (TwoSidedIdeal.mem_toNonUnitalStarSubalgebra _).mpr <|
-        mem_compactOperatorIdeal.mpr (mulLeft_mem_compactOperator a))
-    ⟨fun _ _ h ↦ mulLeft_injective (congrArg Subtype.val h), fun T ↦ by
-      obtain ⟨a, ha⟩ := mem_compactOperator_mulOpposite_iff.mp <| mem_compactOperatorIdeal.mp <|
-        (TwoSidedIdeal.mem_toNonUnitalStarSubalgebra _).mp T.property
-      exact ⟨a, Subtype.ext ha⟩⟩).trans
-    (compactOperatorIdeal Aᵐᵒᵖ A).toNonUnitalStarSubalgebraEquiv.symm
+  (compactOperatorIdeal Aᵐᵒᵖ A).equivOfInjective (mulLeftStarHom A)
+    isometry_mulLeftStarHom.injective fun T => by
+      rw [mem_compactOperatorIdeal, mem_compactOperator_mulOpposite_iff]
+      simp only [mulLeftStarHom_apply]
 
 @[simp]
 theorem coe_compactOperatorMulOppositeStarAlgEquiv_apply (a : A) :
     (compactOperatorMulOppositeStarAlgEquiv A a : AdjointableMap Aᵐᵒᵖ A A) = mulLeft A a :=
-  TwoSidedIdeal.coe_toNonUnitalStarSubalgebraEquiv_symm_apply _ _
+  (TwoSidedIdeal.coe_equivOfInjective_apply ..).trans (mulLeftStarHom_apply a)
 
 /-- The inverse of `compactOperatorMulOppositeStarAlgEquiv` sends `θ_{a,b}` to `a * star b`. -/
 @[simp]
@@ -383,3 +404,22 @@ end Multiplier
 end AdjointableMap
 
 end TauCeti
+
+/-! ### The left action through a unital `⋆`-homomorphism -/
+
+namespace StarAlgHom
+
+variable {B C : Type*} [Semiring B] [Algebra ℂ B] [Star B]
+  [CStarAlgebra C] [PartialOrder C] [StarOrderedRing C] (f : B →⋆ₐ[ℂ] C)
+
+/-- The left action of `B` on the right Hilbert `C`-module `C` through a unital `⋆`-homomorphism
+`f : B → C`: the element `b` acts by left multiplication by `f b`. -/
+noncomputable abbrev leftAction : B →⋆ₙₐ[ℂ] TauCeti.AdjointableMap Cᵐᵒᵖ C C :=
+  (TauCeti.AdjointableMap.mulLeftStarHom C).comp f.toNonUnitalStarAlgHom
+
+/-- The left action through a unital `⋆`-homomorphism is nondegenerate. -/
+theorem isNondegenerateAction_leftAction : f.leftAction.IsNondegenerateAction := by
+  rw [NonUnitalStarAlgHom.isNondegenerateAction_iff_dense]
+  exact dense_univ.mono fun c _ ↦ Submodule.subset_span ⟨(1, c), by simp⟩
+
+end StarAlgHom

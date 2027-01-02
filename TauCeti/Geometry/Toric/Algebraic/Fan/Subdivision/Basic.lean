@@ -38,6 +38,8 @@ subdivisions are subdivisions.
   `TauCeti.Toric.Fan.IsSubdivision.card_ray_le`: every ray of the original fan belongs to a
   subdividing fan, giving a canonical embedding of rays compatible with identity and composition.
 * `TauCeti.Toric.Fan.IsSubdivision.prod`: products preserve subdivisions.
+* `TauCeti.Toric.Fan.isSubdivision_ofCone_iff`: the subdivisions of the fan of faces of a toric cone
+  are the fans whose support is this cone.
 
 ## References
 
@@ -162,10 +164,7 @@ theorem toFanHom_trans (hΦΨ : Φ.IsSubdivision Ψ) (hΨΩ : Ψ.IsSubdivision �
 /-- Every ray of a fan belongs to any fan that subdivides it. -/
 theorem ray_mem_cones (h : Φ.IsSubdivision Ψ) (ρ : Ψ.Ray) : ρ.toCone.val ∈ Φ.cones := by
   obtain ⟨σ, hσ, hle, hmem⟩ := h.exists_mem_cone ρ.toCone.property ρ.primitiveGenerator_mem
-  have hρle : ρ.toCone.val ≤ σ := by
-    rw [ρ.toCone_eq_hull_primitiveGenerator, Submodule.span_singleton_le_iff_mem]
-    exact hmem
-  exact hle.antisymm hρle ▸ hσ
+  exact hle.antisymm ((ρ.primitiveGenerator_mem_iff σ).1 hmem) ▸ hσ
 
 /-- The canonical embedding from the rays of a fan into the rays of any fan that subdivides it. -/
 def rayEmbedding (h : Φ.IsSubdivision Ψ) : Ψ.Ray ↪ Φ.Ray where
@@ -234,6 +233,14 @@ theorem toFanHom_prod (h : Φ.IsSubdivision Ψ) (h' : Φ'.IsSubdivision Ψ') :
 end Prod
 
 end IsSubdivision
+
+/-- A fan subdivides the fan of faces of a toric cone if and only if its support is this cone. -/
+@[simp]
+theorem isSubdivision_ofCone_iff {Φ : Fan i} {σ : PointedCone ℝ V} (hi : IsIntegralLattice i)
+    (hσ : IsToricCone i σ) : Φ.IsSubdivision (ofCone hi hσ) ↔ Φ.support = σ := by
+  refine ⟨fun h ↦ h.support_eq.trans (support_ofCone hi hσ),
+    fun h ↦ ⟨fun τ hτ ↦ ?_, h.trans (support_ofCone hi hσ).symm⟩⟩
+  exact ⟨σ, (mem_ofCone_cones hi hσ).2 (.refl σ), (Φ.subset_support hτ).trans h.le⟩
 
 end Fan
 

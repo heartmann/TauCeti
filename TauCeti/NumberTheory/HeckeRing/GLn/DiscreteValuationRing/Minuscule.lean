@@ -6,8 +6,10 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.RingTheory.DiscreteValuationRing.Basic
+public import TauCeti.LinearAlgebra.Matrix.GeneralLinearGroup.Cartan.Exponents
 public import TauCeti.LinearAlgebra.Matrix.GeneralLinearGroup.Diagonal.Basic
 public import TauCeti.LinearAlgebra.Matrix.GeneralLinearGroup.InverseTranspose
+public import TauCeti.LinearAlgebra.Matrix.GeneralLinearGroup.Stable
 public import TauCeti.LinearAlgebra.Matrix.GeneralLinearGroup.SubspaceOrbit
 public import TauCeti.NumberTheory.HeckeRing.GLn.FractionRing
 
@@ -52,11 +54,14 @@ orbit-stabilizer theorem is the number of `(n - j)`-dimensional subspaces of `k�
 
 ## Main results
 
+* `HeckeRing.GLn.minusculeDiag_mul_diagonal_zpow`: multiplication by `η_j` adds `1` to the first
+  `j` exponents of `diag(π ^ e)`.
 * `HeckeRing.GLn.map_mem_conjAct_minusculeDiag_iff`: the integral points of `η_j GL_n(R) η_j⁻¹`.
 * `HeckeRing.GLn.relIndex_conjAct_minusculeDiag`: `[K : K ∩ η_j K η_j⁻¹]` is the index of the
   stabilizer of `S_j` in `GL_n(k)`.
 * `HeckeRing.GLn.exists_map_eq_smul_inv_of_mem_doubleCoset_minusculeDiag`: scaling the inverse
   of an element of `K η_j K` by `ϖ` yields an integral matrix.
+* `HeckeRing.GLn.cartanExponents_minusculeDiag`: the Cartan exponents of `η_j`.
 * `HeckeRing.GLn.transposeMulEquiv_minusculeDiag`: transposition fixes `η_j`;
   `HeckeRing.GLn.transpose_mem_doubleCoset_minusculeDiag_iff`: transposition preserves `K η_j K`.
 * `HeckeRing.GLn.doubleCoset_minusculeDiag_eq`: `K η_j K` does not depend on the choice of the
@@ -131,6 +136,32 @@ theorem minusculeDiag_mul (π π' : Kˣ) (n j : ℕ) :
   congr 1
   funext i
   by_cases h : (i : ℕ) < j <;> simp [h]
+
+/-- The matrices `diag(π^{(i)}, 1^{(n - i)})` and `diag(π'^{(j)}, 1^{(n - j)})` commute. -/
+theorem commute_minusculeDiag (π π' : Kˣ) (n i j : ℕ) :
+    Commute (minusculeDiag π n i) (minusculeDiag π' n j) := by
+  rw [minusculeDiag, minusculeDiag]
+  exact (Commute.all _ _).map _
+
+/-- Multiplying `diag(π ^ e)` by `diag(π^{(j)}, 1^{(n - j)})` adds `1` to the first `j`
+exponents. -/
+theorem minusculeDiag_mul_diagonal_zpow (π : Kˣ) {n : ℕ} (j : ℕ) (e : Fin n → ℤ) :
+    minusculeDiag π n j * GeneralLinearGroup.diagonal (fun i ↦ π ^ e i) =
+      GeneralLinearGroup.diagonal fun i ↦ π ^ (e i + if (i : ℕ) < j then 1 else 0) := by
+  rw [minusculeDiag, ← map_mul]
+  congr 1
+  ext i
+  by_cases h : (i : ℕ) < j <;> simp [h, zpow_add_one₀, mul_comm]
+
+/-- Stabilization carries `diag(π^{(j)}, 1^{(m - j)})` to `diag(π^{(j)}, 1^{(n - j)})` for
+`j ≤ m ≤ n`. -/
+@[simp]
+theorem stabilizeGL_minusculeDiag (π : Kˣ) {m n j : ℕ} (h : m ≤ n) (hj : j ≤ m) :
+    stabilizeGL K h (minusculeDiag π m j) = minusculeDiag π n j := by
+  rw [minusculeDiag, minusculeDiag, stabilizeGL_diagonal]
+  congr 1
+  ext i
+  split_ifs <;> first | rfl | lia
 
 /-- A ring homomorphism `f` carries `diag(π^{(j)}, 1^{(n - j)})` to
 `diag(f(π)^{(j)}, 1^{(n - j)})`. -/
@@ -300,6 +331,28 @@ section Cosets
 
 variable {R : Type*} [CommRing R] [IsDomain R] [IsDiscreteValuationRing R]
   {K : Type*} [Field K] [Algebra R K] {ϖ : R} {π : Kˣ} {n : ℕ}
+
+/-- **The Cartan exponents of `η_j`** are `0`, `n - j` times, and then `1`, `j` times. -/
+theorem cartanExponents_minusculeDiag [IsFractionRing R K] (hϖ : Irreducible ϖ)
+    (hπ : algebraMap R K ϖ = π) (j : ℕ) :
+    GeneralLinearGroup.cartanExponents (minusculeDiag π n j) R =
+      fun i : Fin n ↦ if n - j ≤ (i : ℕ) then 1 else 0 := by
+  have h : minusculeDiag π n j = GeneralLinearGroup.diagonal
+      ((fun i : Fin n ↦ π ^ (if n - j ≤ (i : ℕ) then (1 : ℤ) else 0)) ∘ Fin.revPerm) := by
+    rw [minusculeDiag_def]
+    congr 1
+    ext i
+    have : n - j ≤ ((Fin.revPerm i : Fin n) : ℕ) ↔ (i : ℕ) < j := by
+      simp only [Fin.revPerm_apply, Fin.val_rev]
+      omega
+    simp only [Function.comp_apply, this]
+    split_ifs <;> simp
+  rw [h, GeneralLinearGroup.cartanExponents_diagGL_comp_perm,
+    GeneralLinearGroup.cartanExponents_diagGL_zpow hϖ hπ]
+  intro i k hik
+  have : (i : ℕ) ≤ k := hik
+  dsimp only
+  split_ifs <;> omega
 
 /-- **The integral points of `η_j GL_n(R) η_j⁻¹`.** An element `γ` of `GL_n(R)` lies in
 `η_j GL_n(R) η_j⁻¹` exactly when its entries `γ_{ab}` with `a < j ≤ b` lie in the maximal

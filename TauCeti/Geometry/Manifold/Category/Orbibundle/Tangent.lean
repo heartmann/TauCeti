@@ -11,6 +11,7 @@ public import TauCeti.Geometry.Manifold.Groupoid.Bisection
 public import TauCeti.Topology.CategoryTheory.Groupoid.Effective.Basic
 import Mathlib.Geometry.Manifold.ContMDiffMFDeriv
 import TauCeti.Geometry.Manifold.Etale.Basic
+import TauCeti.Geometry.Manifold.Groupoid.Functor
 import TauCeti.Geometry.Manifold.GroupAction.TangentRepresentation
 import TauCeti.Geometry.Manifold.VectorBundle.Tangent.Basic
 import TauCeti.Topology.Algebra.Module.ContinuousLinearMap.Invertible
@@ -51,6 +52,20 @@ tangent orbibundle detect exactly the ineffective arrows. Without properness thi
 action groupoid of `ℤ` acting on `ℝ` through `x ↦ x + x³` is étale, and its arrow labelled `1` at
 `0` has derivative `1` there without inducing the identity germ.
 
+The tangent orbibundle is natural in functors. If `K : D ⥤ C` is a functor between étale Lie
+groupoids whose map of total arrows is differentiable at `a : x ⟶ y`, the derivative of the
+object map intertwines the two tangent actions, `act (K.map a) ∘ dK_x = dK_y ∘ act a`
+(`TauCeti.Orbibundle.tangent_act_map_comp_mfderiv`): both sides composed with the derivative of
+the source at `a` are the derivative of the target of `C` along the map of total arrows, by the
+chain rule for `K.obj ∘ s = s ∘ K` and `K.obj ∘ t = t ∘ K`
+(`CategoryTheory.Functor.mfderiv_obj_comp_mfderiv_left`,
+`CategoryTheory.Functor.mfderiv_obj_comp_mfderiv_right`). For a `C^∞` functor, the derivative
+of its object map is thus an equivariant map from the tangent orbibundle of `D` to the pullback of
+the tangent orbibundle of `C` (`TauCeti.Orbibundle.pullback`). Differentiability on total arrows
+cannot be dropped: on the action groupoid of `ℤ/2` acting on `ℝ` by `x ↦ -x`, the functor that is
+the identity except that it sends the isotropy arrow at `0` to the identity arrow is a functor,
+the identity on objects, and the two sides at that arrow are `1` and `-1`.
+
 On a proper étale Lie groupoid, averaging over the arrows with a cutoff function
 (`TauCeti.Orbibundle.exists_contMDiffRiemannianMetric_inner_act_act`) gives a Riemannian metric on
 the objects for which every arrow is an isometry
@@ -65,10 +80,16 @@ carries a Riemannian metric, invariant under its full isotropy.
 
 * `TauCeti.Orbibundle.tangent_act_eq_iff`: the action of `a` is the unique linear map `L` with
   `L ∘ ds_a = dt_a`.
+* `TauCeti.Orbibundle.tangent_act_apply_mfderiv_left_comp`: along a differentiable family of
+  arrows, the action sends the derivative of the sources to that of the targets.
+* `TauCeti.Orbibundle.tangent_act_eq_mfderiv_right_comp`: along a local section of the source,
+  differentiable at a point, the action is the derivative of the target of the section there.
 * `TauCeti.Orbibundle.tangent_act_of_isLocalBisection`: along a local bisection, the action is
   the derivative of the target map.
 * `TauCeti.Orbibundle.tangent_act_eq_id_of_mem_ineffectiveArrows`: ineffective arrows act by the
   identity.
+* `TauCeti.Orbibundle.tangent_act_map_comp_mfderiv`: the derivative of a functor intertwines the
+  tangent actions.
 * `TauCeti.IsProperEtaleGroupoid.tangent_act_eq_id_iff`: in a proper étale Lie groupoid, an
   isotropy arrow acts by the identity exactly when it is ineffective.
 * `TauCeti.IsProperEtaleGroupoid.exists_contMDiffRiemannianMetric_inner_tangent_act`: a proper
@@ -235,6 +256,30 @@ theorem tangent_act_apply_mfderiv_left {x y : C} (a : x ⟶ y)
       mfderiv J I Quiver.Total.right (⟨x, y, a⟩ : Quiver.Total C) v :=
   DFunLike.congr_fun (tangent_act_comp_mfderiv_left hs a) v
 
+/-- **The tangent action along a family of arrows.** If a family `β` of arrows is differentiable at
+`y`, the arrow `β y` sends the derivative at `y` of the sources of `β` to that of the targets. -/
+theorem tangent_act_apply_mfderiv_left_comp {EN HN N : Type*} [NormedAddCommGroup EN]
+    [NormedSpace ℝ EN] [TopologicalSpace HN] {L : ModelWithCorners ℝ EN HN} [TopologicalSpace N]
+    [ChartedSpace HN N] {β : N → Quiver.Total C} {y : N} (hβ : MDifferentiableAt L J β y)
+    (v : TangentSpace L y) :
+    (tangent I J C hs).act (β y).hom (mfderiv L I (Quiver.Total.left ∘ β) y v) =
+      mfderiv L I (Quiver.Total.right ∘ β) y v := by
+  rw [mfderiv_comp y ((IsLieGroupoid.contMDiff_source I J C).mdifferentiableAt (by simp)) hβ,
+    mfderiv_comp y ((IsLieGroupoid.contMDiff_target I J C).mdifferentiableAt (by simp)) hβ]
+  exact tangent_act_apply_mfderiv_left hs (β y).hom _
+
+/-- Along a local section `σ` of the source, differentiable at `y`, the action of the arrow `σ y`
+on tangent vectors is the derivative of the target of `σ`. -/
+theorem tangent_act_eq_mfderiv_right_comp {σ : C → Quiver.Total C} {y : C}
+    (hσ : MDifferentiableAt I J σ y) (hσs : ∀ᶠ z in 𝓝 y, (σ z).left = z) :
+    ((tangent I J C hs).act (σ y).hom : E →L[ℝ] E) = mfderiv I I (Quiver.Total.right ∘ σ) y := by
+  ext v
+  have hid : mfderiv I I (Quiver.Total.left ∘ σ) y = ContinuousLinearMap.id ℝ (TangentSpace I y) :=
+    (Filter.EventuallyEq.mfderiv_eq (f₁ := Quiver.Total.left ∘ σ) (f := id) hσs).trans mfderiv_id
+  have h := tangent_act_apply_mfderiv_left_comp hs hσ v
+  rw [hid] at h
+  exact h
+
 /-- **Characterization of the tangent action.** The action of `a : x ⟶ y` is the unique linear map
 `L : T_x C → T_y C` with `L ∘ ds_a = dt_a`. -/
 theorem tangent_act_eq_iff {x y : C} (a : x ⟶ y) (L : TangentSpace I x →L[ℝ] TangentSpace I y) :
@@ -264,6 +309,73 @@ theorem tangent_act_eq_id_of_mem_ineffectiveArrows {x : C} {g : x ⟶ x}
       mfderiv J I Quiver.Total.right (⟨x, x, g⟩ : Quiver.Total C) :=
     Filter.EventuallyEq.mfderiv_eq (mem_ineffectiveArrows_iff.mp hg)
   rw [tangent_act, ← heq, ((hs _).isInvertible_mfderiv (by simp)).self_comp_inverse]
+
+/-! ### Naturality along functors -/
+
+section Functor
+
+variable {F G F' G' : Type*}
+  [NormedAddCommGroup F] [NormedSpace ℝ F] [FiniteDimensional ℝ F] [TopologicalSpace G]
+  {I' : ModelWithCorners ℝ F G} [I'.Boundaryless]
+  [NormedAddCommGroup F'] [NormedSpace ℝ F'] [FiniteDimensional ℝ F'] [TopologicalSpace G']
+  {J' : ModelWithCorners ℝ F' G'} [J'.Boundaryless]
+  {D : Type*} [Category D] [IsGroupoid D]
+  [TopologicalSpace D] [ChartedSpace G D] [IsManifold I' ∞ D]
+  [TopologicalSpace (Quiver.Total D)] [ChartedSpace G' (Quiver.Total D)]
+  [IsManifold J' ∞ (Quiver.Total D)] [IsLieGroupoid I' J' D]
+  (hs' : IsLocalDiffeomorph J' I' ∞ (Quiver.Total.left : Quiver.Total D → D))
+
+/-- **The derivative of a functor intertwines the tangent orbibundles.** Let `K : D ⥤ C` be a
+functor between étale Lie groupoids whose map of total arrows is differentiable at an arrow
+`a : x ⟶ y`. Then the derivative of `K.obj` carries the action of `a` on tangent vectors of `D` to
+the action of `K.map a` on tangent vectors of `C`: `act (K.map a) ∘ dK_x = dK_y ∘ act a`. No
+differentiability of `K.obj` is assumed: as source and target are local diffeomorphisms, `K.obj`
+is differentiable at `x` and `y` because the map of total arrows is differentiable at `a`. For a
+`C^∞` functor this holds for every arrow, so the derivative of the object map is an equivariant map
+from the tangent orbibundle of `D` to the pullback of the tangent orbibundle of `C`. -/
+theorem tangent_act_map_comp_mfderiv {K : D ⥤ C} {x y : D} (a : x ⟶ y)
+    (hKa : MDifferentiableAt J' J K.toPrefunctor.mapTotal (⟨x, y, a⟩ : Quiver.Total D)) :
+    ((tangent I J C hs).act (K.map a)).comp (mfderiv I' I K.obj x) =
+      (mfderiv I' I K.obj y).comp ((tangent I' J' D hs').act a) := by
+  -- Both sides agree after composing with the invertible derivative of the source at `a`.
+  have hinv := (hs' (⟨x, y, a⟩ : Quiver.Total D)).isInvertible_mfderiv (by simp)
+  have key : (((tangent I J C hs).act (K.map a)).comp (mfderiv I' I K.obj x)).comp
+        (mfderiv J' I' Quiver.Total.left (⟨x, y, a⟩ : Quiver.Total D)) =
+      ((mfderiv I' I K.obj y).comp ((tangent I' J' D hs').act a)).comp
+        (mfderiv J' I' Quiver.Total.left (⟨x, y, a⟩ : Quiver.Total D)) := by
+    -- The total arrow `K.mapTotal a` is `K.map a` only after unfolding, so the steps are
+    -- chained as terms rather than rewritten.
+    calc _ = ((tangent I J C hs).act (K.map a)).comp ((mfderiv I' I K.obj x).comp
+          (mfderiv J' I' Quiver.Total.left (⟨x, y, a⟩ : Quiver.Total D))) :=
+          ContinuousLinearMap.comp_assoc _ _ _
+      _ = ((tangent I J C hs).act (K.map a)).comp
+          ((mfderiv J I Quiver.Total.left (⟨K.obj x, K.obj y, K.map a⟩ : Quiver.Total C)).comp
+            (mfderiv J' J K.toPrefunctor.mapTotal (⟨x, y, a⟩ : Quiver.Total D))) :=
+          congrArg _ (Functor.mfderiv_obj_comp_mfderiv_left a (by simp) (hs' _)
+            ((IsLieGroupoid.contMDiff_source I J C).mdifferentiableAt (by simp)) hKa)
+      _ = (((tangent I J C hs).act (K.map a)).comp
+          (mfderiv J I Quiver.Total.left (⟨K.obj x, K.obj y, K.map a⟩ : Quiver.Total C))).comp
+            (mfderiv J' J K.toPrefunctor.mapTotal (⟨x, y, a⟩ : Quiver.Total D)) :=
+          (ContinuousLinearMap.comp_assoc _ _ _).symm
+      _ = (mfderiv J I Quiver.Total.right (⟨K.obj x, K.obj y, K.map a⟩ : Quiver.Total C)).comp
+            (mfderiv J' J K.toPrefunctor.mapTotal (⟨x, y, a⟩ : Quiver.Total D)) :=
+          congrArg (fun L ↦ L.comp
+            (mfderiv J' J K.toPrefunctor.mapTotal (⟨x, y, a⟩ : Quiver.Total D)))
+            (tangent_act_comp_mfderiv_left hs (K.map a))
+      _ = (mfderiv I' I K.obj y).comp
+            (mfderiv J' I' Quiver.Total.right (⟨x, y, a⟩ : Quiver.Total D)) :=
+          (Functor.mfderiv_obj_comp_mfderiv_right a (by simp)
+            ((IsLieGroupoid.isLocalDiffeomorph_source_iff_target I' J' D).1 hs' _)
+            ((IsLieGroupoid.contMDiff_target I J C).mdifferentiableAt (by simp)) hKa).symm
+      _ = (mfderiv I' I K.obj y).comp (((tangent I' J' D hs').act a).comp
+            (mfderiv J' I' Quiver.Total.left (⟨x, y, a⟩ : Quiver.Total D))) :=
+          congrArg _ (tangent_act_comp_mfderiv_left hs' a).symm
+      _ = _ := (ContinuousLinearMap.comp_assoc _ _ _).symm
+  rw [← ContinuousLinearMap.comp_id (((tangent I J C hs).act (K.map a)).comp _),
+    ← ContinuousLinearMap.comp_id ((mfderiv I' I K.obj y).comp _), ← hinv.self_comp_inverse,
+    ← ContinuousLinearMap.comp_assoc, key, ContinuousLinearMap.comp_assoc]
+
+end Functor
 
 end Orbibundle
 

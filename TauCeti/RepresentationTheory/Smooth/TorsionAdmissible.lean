@@ -7,9 +7,12 @@ module
 
 public import Mathlib.RingTheory.FiniteLength
 public import TauCeti.RepresentationTheory.Smooth.LocallyAdmissible
+import TauCeti.RepresentationTheory.Intertwining.DirectSum
 import TauCeti.RepresentationTheory.Invariants
 import TauCeti.RingTheory.Artinian.FiniteLength
 import TauCeti.RingTheory.Length
+import TauCeti.RingTheory.Length.Kernel
+import TauCeti.Topology.Algebra.Group.OpenSubgroup.FiniteIndex
 
 /-!
 # Torsion-admissible representations
@@ -46,6 +49,8 @@ torsion-admissible exactly when the representation is locally admissible
   `Representation.IsTorsionAdmissible.of_hasBasis`,
   `Representation.isTorsionAdmissible_iff_of_hasBasis`: it suffices to test a family of subgroups
   refining every compact open subgroup, such as a basis of neighbourhoods of `1`.
+* `Representation.IsTorsionAdmissible.of_forall_openNormalSubgroup`: for a compact group it suffices
+  that `V^N[a]` has finite length for every open normal subgroup `N`.
 * `Representation.IsTorsionAdmissible.of_injective`: torsion admissibility passes back along an
   injective intertwining map, so to subrepresentations
   (`Subrepresentation.isTorsionAdmissible_toRepresentation`), and equivalent representations are
@@ -54,6 +59,8 @@ torsion-admissible exactly when the representation is locally admissible
   direct sums of torsion-admissible representations are torsion-admissible.
 * `Representation.IsTorsionAdmissible.comp`: restriction along a continuous open homomorphism, in
   particular to an open subgroup, preserves torsion admissibility.
+* `OpenSubgroup.isTorsionAdmissible_comp_iff`: torsion admissibility can be tested
+  after restriction to one open subgroup.
 * `Representation.IsTorsionAdmissible.of_dvd_pow`: torsion admissibility for `b` implies it for
   every `a` dividing a power of `b`.
 * `Representation.IsTorsionAdmissible.of_isFiniteLength`: a representation on a module of finite
@@ -163,6 +170,18 @@ theorem isTorsionAdmissible_iff_of_hasBasis {ι : Type*} {p : ι → Prop} {U : 
   ⟨fun h i hi ↦ h.isFiniteLength (U i) (hUc i hi),
     IsTorsionAdmissible.of_hasBasis (U := fun i ↦ (U i : Subgroup G)) hU⟩
 
+/-- **Torsion admissibility for a compact group.** A representation of a compact group is
+torsion-admissible with respect to `a` as soon as `V^N[a]` has finite length for every open normal
+subgroup `N`. -/
+theorem IsTorsionAdmissible.of_forall_openNormalSubgroup [SeparatelyContinuousMul G]
+    [CompactSpace G] (h : ∀ N : OpenNormalSubgroup G, IsFiniteLength A
+      ↥(invariants (ρ.comp N.toSubgroup.subtype) ⊓ Submodule.torsionBy A V a)) :
+    IsTorsionAdmissible a ρ :=
+  -- The open normal subgroups are cofinal, and the length of `V^N[a]` bounds that of `V^N[a ^ j]`.
+  of_forall_le (p := fun _ : OpenNormalSubgroup G ↦ True) (U := fun N ↦ N.toSubgroup)
+    (fun K _ ↦ K.exists_openNormalSubgroup_le.imp fun _ hN ↦ ⟨True.intro, hN.1⟩)
+    fun N _ j ↦ Submodule.isFiniteLength_inf_torsionBy_pow (h N) j
+
 /-! ### Subrepresentations, direct sums and restriction -/
 
 /-- Torsion admissibility passes back along an injective intertwining map; in particular a
@@ -202,14 +221,11 @@ instance IsTorsionAdmissible.directSum {ι : Type*} [Finite ι] {V : ι → Type
     [∀ i, IsTorsionAdmissible a (ρ i)] : IsTorsionAdmissible a (directSum ρ) := by
   classical
   refine ⟨fun U hU j ↦ ?_⟩
-  let π i : (Representation.directSum ρ).IntertwiningMap (ρ i) :=
-    (DirectSum.component A ι V i).intertwiningMap_of_isIntertwiningMap _ _ fun g x ↦ by
-      simp only [← DirectSum.apply_eq_component, directSum_apply, DirectSum.lmap_apply]
   refine (IsFiniteLength.pi fun i ↦
     IsTorsionAdmissible.isFiniteLength (ρ := ρ i) U hU j).of_injective
-    (f := LinearMap.pi fun i ↦ (π i).invariantsInfTorsionByMap U (a ^ j))
-    fun x y h ↦ Subtype.ext <| DirectSum.ext_component A fun i ↦
-      congrArg Subtype.val (congrFun h i)
+    (f := LinearMap.pi fun i ↦ (IntertwiningMap.component ρ i).invariantsInfTorsionByMap U (a ^ j))
+    fun x y h ↦ Subtype.ext <| DFinsupp.ext fun i ↦ by
+      simpa using congrArg Subtype.val (congrFun h i)
 
 /-- The restriction of a torsion-admissible representation along a continuous open homomorphism
 is torsion-admissible: the image of a compact open subgroup is a compact open subgroup of `G`. -/
@@ -231,6 +247,22 @@ torsion-admissible. -/
 instance IsTorsionAdmissible.comp_openSubgroup [IsTorsionAdmissible a ρ] (H : OpenSubgroup G) :
     IsTorsionAdmissible a (ρ.comp (H : Subgroup G).subtype) :=
   IsTorsionAdmissible.comp continuous_subtypeVal H.isOpen.isOpenMap_subtypeVal
+
+/-- **Torsion admissibility is local.** A representation of a topological group is
+torsion-admissible if and only if its restriction to one open subgroup is. -/
+theorem _root_.OpenSubgroup.isTorsionAdmissible_comp_iff [SeparatelyContinuousMul G]
+    (H : OpenSubgroup G) :
+    IsTorsionAdmissible a (ρ.comp (H : Subgroup G).subtype) ↔ IsTorsionAdmissible a ρ := by
+  refine ⟨fun h ↦ ⟨fun K hK j ↦ ?_⟩, fun _ ↦ inferInstance⟩
+  let L : OpenSubgroup H := K.comap (H : Subgroup G).subtype continuous_subtypeVal
+  have hL : IsCompact (L : Set H) :=
+    H.isClosed.isClosedEmbedding_subtypeVal.isCompact_preimage hK
+  have hfin := h.isFiniteLength L hL j
+  rw [invariants_comp_comp_subtype] at hfin
+  have hLK : (L : Subgroup H).map (H : Subgroup G).subtype ≤ K :=
+    Subgroup.map_le_iff_le_comap.2 (OpenSubgroup.toSubgroup_comap K _ _).le
+  exact hfin.of_injective (Submodule.inclusion_injective
+    (inf_le_inf_right _ (invariants_comp_subtype_antitone hLK)))
 
 /-! ### Change of element and basic examples -/
 
@@ -320,12 +352,9 @@ theorem isLocallyAdmissible_iff_forall_isTorsionAdmissible [IsSmooth ρ]
   refine forall_congr' fun v ↦ ?_
   obtain ⟨n, hn⟩ := hV v
   have := hA n
-  -- `A[G] · v` is spanned by the translates of `v`, all killed by `a ^ n`.
-  have hle : (cyclicSubrepresentation ρ v).toSubmodule ≤ Submodule.torsionBy A V (a ^ n) := by
-    rw [toSubmodule_cyclicSubrepresentation, Submodule.span_le]
-    rintro _ ⟨g, rfl⟩
-    rw [SetLike.mem_coe, Submodule.mem_torsionBy_iff, ← map_smul, hn, map_zero]
-  exact (isTorsionAdmissible_iff_isAdmissible fun w ↦
-    Subtype.ext ((Submodule.mem_torsionBy_iff _ _).1 (hle w.property))).symm
+  -- `A[G] · v` lies in the subrepresentation of vectors killed by `a ^ n`.
+  have hle := cyclicSubrepresentation_le_iff.2 (mem_torsionBySubrepresentation (ρ := ρ).2 hn)
+  exact (isTorsionAdmissible_iff_isAdmissible fun w : (cyclicSubrepresentation ρ v).toSubmodule ↦
+    Subtype.ext (mem_torsionBySubrepresentation.1 (hle w.property))).symm
 
 end Representation

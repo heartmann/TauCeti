@@ -40,6 +40,10 @@ additive subgroup have the same class modulo it exactly when their difference li
 * `Valuation.map_natCast_eq_pow_factorization`: if `p` is prime with `v p < 1`, a nonzero natural
   number `n` has value `v p ^ k`, where `p ^ k` is the exact power of `p` dividing `n`.
 * `Valuation.map_sub_of_distinct_val`: when `v x ≠ v y`, `v (x - y) = max (v x) (v y)`.
+* `Valuation.map_add_mul_eq_of_lt_of_one_le`: if `v b < v a` and `1 ≤ v q`, then
+  `v (b + a * q) = v a * v q`.
+* `Valuation.map_units_eq_one_of_one_le`: a valuation that is at least `1` on all units is `1` on
+  all units.
 * `Valuation.map_eq_of_sub_lt_max`, `Valuation.map_le_iff_of_sub_lt_max`: if
   `v (x - y) < max (v y) γ`, then `x` and `y` have the same value as soon as one of the values is at
   least `γ`, and they satisfy the same bounds `v _ ≤ d` for `γ ≤ d`.
@@ -60,15 +64,21 @@ equal (in particular, one is congruent to `1` only if it is `1`):
 * `Valuation.map_mul_sub_one_lt_one`, `Valuation.map_inv_sub_one_lt_one`,
   `Valuation.map_div_sub_one_lt_one`, `Valuation.map_pow_sub_one_lt_one`: closure under products,
   inverses, quotients and powers.
+* `Valuation.map_prod_sub_one_lt_one`: closure under finite products.
+* `Valuation.map_prod_inv_one_sub_inv_pow_sub_one_lt_one`: if `v x > 1`, then the finite products of
+  factors `(1 - x⁻ᵐ)⁻¹` with `m ≠ 0` are such elements.
 * `Valuation.eq_one_of_pow_eq_one_of_sub_one_lt_one`: in a ring without zero divisors, if
   `z ^ m = 1`, `v m = 1` and `v (z - 1) < 1`, then `z = 1`.
 * `Valuation.eq_of_pow_eq_one_of_sub_lt_one`: in a commutative ring without zero divisors, two
   `m`-th roots of unity with `v m = 1` and `v (x - y) < 1` are equal.
+* `Valuation.IsNontrivial.exists_ne_zero_map_lt`: a nontrivial valuation takes nonzero values below
+  `1` and below any given nonzero value.
 * `Valuation.exists_monotone_mul`: for any `t : m → Rˣ` over a finite linear order `m`, there
   exists `d : m → Rˣ` such that both `i ↦ v (d i)` and `i ↦ v ((d * t) i)` are monotone.
-* `Valuation.map_pow_apply_of_forall_map_eq`, `Valuation.map_prod_range_pow_apply`: a
-  valuation-preserving ring endomorphism preserves `v` on every iterate `σ ^ l` and sends
-  `∏ l < p, (σ ^ l) x` to `v x ^ p`.
+* `Valuation.map_iterate_eq_of_forall_map_eq`: if a self-map `σ` preserves `v`, then
+  `v (σ^[n] x) = v x`.
+* `Valuation.map_prod_range_pow_apply`: for a valuation-preserving ring endomorphism `σ`, the
+  product `∏ l < p, (σ ^ l) x` has valuation `v x ^ p`.
 * `Valuation.IsEquiv.monotone_valuation_comp_map_iff`,
   `Valuation.IsEquiv.strictMono_valuation_comp_map_iff`: invariance of monotonicity and strict
   monotonicity of valuation sequences under equivalent valuations.
@@ -151,6 +161,19 @@ theorem map_natCast_le_map_natCast_of_prime {ℓ n : ℕ} (hℓ : ℓ.Prime) (hn
 /-- When `x` and `y` have distinct valuations, `v (x - y) = max (v x) (v y)`. -/
 theorem map_sub_of_distinct_val {x y : R} (h : v x ≠ v y) : v (x - y) = max (v x) (v y) := by
   rw [sub_eq_add_neg, v.map_add_of_distinct_val (by simpa [v.map_neg] using h), v.map_neg]
+
+/-- If `b` has smaller value than `a` and `q` has value at least `1`, then `a * q` dominates
+`b + a * q`. -/
+theorem map_add_mul_eq_of_lt_of_one_le {a b q : R} (hlt : v b < v a) (hq : 1 ≤ v q) :
+    v (b + a * q) = v a * v q := by
+  have h : v b < v (a * q) := by
+    rw [map_mul]
+    exact hlt.trans_le (le_mul_of_one_le_right' hq)
+  rw [v.map_add_eq_of_lt_right h, map_mul]
+
+/-- A valuation that is at least `1` on all units is `1` on all units. -/
+theorem map_units_eq_one_of_one_le (hv : ∀ u : Rˣ, 1 ≤ v u) (u : Rˣ) : v u = 1 :=
+  eq_one_of_mul_le_one_left (hv u) (hv u⁻¹) (by rw [← map_mul, u.mul_inv, map_one])
 
 /-- If `v (x - y) < max (v y) γ` and one of the values `v x`, `v y` is at least `γ`, then
 `v x = v y`. -/
@@ -246,6 +269,14 @@ theorem map_pow_sub_one_lt_one {x : R} (hx : v (x - 1) < 1) (n : ℕ) : v (x ^ n
   | zero => simpa using zero_le.trans_lt hx
   | succ n ih => rw [pow_succ]; exact v.map_mul_sub_one_lt_one ih hx
 
+/-- A finite product of elements congruent to `1`, modulo elements of value less than `1`, is
+congruent to `1`. -/
+theorem map_prod_sub_one_lt_one {ι : Type*} {s : Finset ι} {R Γ₀ : Type*} [CommRing R]
+    [LinearOrderedCommMonoidWithZero Γ₀] [Nontrivial Γ₀] (v : Valuation R Γ₀) {f : ι → R}
+    (hf : ∀ i ∈ s, v (f i - 1) < 1) : v (∏ i ∈ s, f i - 1) < 1 :=
+  Finset.prod_induction f (fun x ↦ v (x - 1) < 1) (fun _ _ ↦ v.map_mul_sub_one_lt_one)
+    (by simp) hf
+
 /-- **A root of unity congruent to `1` is `1` when its order is a unit for `v`.** In a ring
 without zero divisors, if `z ^ m = 1` and `v m = 1`, then `v (z - 1) < 1` forces `z = 1`: otherwise
 `1 + z + ⋯ + z ^ (m - 1) = 0`, while every term is congruent to `1`, so `m` would be congruent
@@ -283,13 +314,10 @@ theorem eq_of_pow_eq_one_of_sub_lt_one {R : Type*} [CommRing R] [NoZeroDivisors 
     _ = (x * y ^ (m - 1)) * y := (mul_assoc _ _ _).symm
     _ = y := by rw [h1, one_mul]
 
-/-- A valuation-preserving ring endomorphism preserves `v` on every iterate `σ ^ l`. -/
-theorem map_pow_apply_of_forall_map_eq {σ : R →+* R} (hv : ∀ x : R, v (σ x) = v x)
-    (l : ℕ) (x : R) : v ((σ ^ l) x) = v x := by
-  rw [RingHom.coe_pow]
-  induction l with
-  | zero => rfl
-  | succ l ih => rw [Function.iterate_succ_apply', hv, ih]
+/-- If a map `σ` preserves the valuation `v`, then so does every iterate of `σ`. -/
+theorem map_iterate_eq_of_forall_map_eq {σ : R → R} (hv : ∀ x, v (σ x) = v x) (n : ℕ) (x : R) :
+    v (σ^[n] x) = v x :=
+  congrFun (Function.iterate_invariant (funext hv) n) x
 
 /-- For a valuation-preserving ring endomorphism `σ : R →+* R` of a commutative ring, the
 valuation of the `p`-fold norm product `∏ l < p, (σ ^ l) x` is `v x ^ p`. -/
@@ -298,7 +326,8 @@ theorem map_prod_range_pow_apply {R Γ₀ : Type*} [CommRing R]
     (hv : ∀ x : R, v (σ x) = v x) (p : ℕ) (x : R) :
     v (∏ l ∈ Finset.range p, (σ ^ l) x) = v x ^ p := by
   rw [map_prod,
-    Finset.prod_congr rfl fun l _ ↦ v.map_pow_apply_of_forall_map_eq hv l x,
+    Finset.prod_congr rfl fun l _ ↦ by
+      rw [RingHom.coe_pow, v.map_iterate_eq_of_forall_map_eq hv],
     Finset.prod_const, Finset.card_range]
 
 end Valuation
@@ -315,11 +344,33 @@ theorem map_inv_sub_one_lt_one {x : K} (hx : v (x - 1) < 1) : v (x⁻¹ - 1) < 1
     rw [mul_sub, inv_mul_cancel₀ hx0, mul_one, neg_sub]
   rwa [h, map_neg, map_mul, map_inv₀, hx1, inv_one, one_mul]
 
+/-- If `x` has value greater than `1`, then a finite product of factors `(1 - x⁻ᵐ)⁻¹` with `m ≠ 0`
+is congruent to `1`, modulo elements of value less than `1`. -/
+theorem map_prod_inv_one_sub_inv_pow_sub_one_lt_one {ι : Type*} {s : Finset ι} {K Γ₀ : Type*}
+    [Field K] [LinearOrderedCommGroupWithZero Γ₀] (v : Valuation K Γ₀) {x : K} (hx : 1 < v x)
+    {m : ι → ℕ} (hm : ∀ i ∈ s, m i ≠ 0) : v (∏ i ∈ s, (1 - (x ^ m i)⁻¹)⁻¹ - 1) < 1 := by
+  refine v.map_prod_sub_one_lt_one fun i hi ↦ v.map_inv_sub_one_lt_one ?_
+  rw [sub_sub_cancel_left, Valuation.map_neg, map_inv₀, map_pow]
+  exact inv_lt_one_of_one_lt₀ (one_lt_pow₀ hx (hm i hi))
+
 /-- Elements congruent to `1` modulo the maximal ideal of `v` are closed under quotients. -/
 theorem map_div_sub_one_lt_one {x y : K} (hx : v (x - 1) < 1) (hy : v (y - 1) < 1) :
     v (x / y - 1) < 1 := by
   rw [div_eq_mul_inv]
   exact v.map_mul_sub_one_lt_one hx (v.map_inv_sub_one_lt_one hy)
+
+variable {v} in
+/-- For a nontrivial valuation there are nonzero elements whose value is smaller than `1` and than
+the value of a given nonzero element. -/
+theorem IsNontrivial.exists_ne_zero_map_lt (hv : v.IsNontrivial) {c : K} (hc : c ≠ 0) :
+    ∃ x ≠ 0, v x < v c ∧ v x < 1 := by
+  obtain ⟨t, ht0, ht⟩ := v.isNontrivial_iff_exists_lt_one.mp hv
+  rcases le_total (v c) 1 with h | h
+  · have hlt : v (c * t) < v c := by
+      rw [map_mul]
+      exact mul_lt_of_lt_one_right (v.pos_iff.mpr hc) ht
+    exact ⟨c * t, mul_ne_zero hc ht0, hlt, hlt.trans_le h⟩
+  · exact ⟨t, ht0, ht.trans_le h, ht⟩
 
 /-- For any `t : m → Rˣ` over a finite linear order `m`, there exists a dominant diagonal tuple
 `d : m → Rˣ` (meaning `i ↦ v (d i : R)` is monotone) such that `d * t` is also dominant. -/

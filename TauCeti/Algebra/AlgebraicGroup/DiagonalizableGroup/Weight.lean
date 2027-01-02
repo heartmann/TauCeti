@@ -19,7 +19,9 @@ import Mathlib.LinearAlgebra.Eigenspace.Semisimple
 import Mathlib.LinearAlgebra.Eigenspace.Triangularizable
 import TauCeti.Algebra.Bialgebra.Hom.Basic
 import TauCeti.Algebra.Coalgebra.Comodule.MatrixCoefficient.Regular
-import TauCeti.LinearAlgebra.Basis.SpanExtend
+import TauCeti.Algebra.Module.Projective.Complement
+import TauCeti.LinearAlgebra.Basis.Span.Extend
+import TauCeti.Order.SupIndep
 
 /-!
 # Weight spaces by corestriction to a monoid algebra
@@ -57,6 +59,10 @@ specialization to the adjoint representation.
   `π` acts on the vectors of weight `x` through its value at `x`.
 * `TauCeti.DiagonalizableGroup.isInternal_weightSpace`: **the corestricted comodule is the internal
   direct sum of its weight submodules.**
+* `TauCeti.DiagonalizableGroup.isCompl_weightSpace`: each weight submodule is a direct summand. It
+  is projective or finitely generated when the comodule is
+  (`TauCeti.DiagonalizableGroup.projective_weightSpace`,
+  `TauCeti.DiagonalizableGroup.finite_weightSpace`).
 * `TauCeti.DiagonalizableGroup.finite_setOf_weightSpace_ne_bot`: a comodule that is finitely
   generated as a module has finitely many nonzero weight submodules after corestriction.
 * `TauCeti.DiagonalizableGroup.finite_setOf_weightSpace_inf_ne_bot`: in any comodule, a finitely
@@ -95,6 +101,10 @@ specialization to the adjoint representation.
 * `TauCeti.DiagonalizableGroup.weightSpace_eq_map_of_surjective`: a surjective comodule morphism
   maps the weight submodules of its source onto those of its target; for a quotient by a
   subcomodule this is `TauCeti.DiagonalizableGroup.weightSpace_quotient`.
+* `TauCeti.DiagonalizableGroup.weightSpace_eq_bot_of_exact`: a weight of the middle term of an exact
+  sequence of comodules is a weight of one of the outer terms. The versions for injective and
+  surjective morphisms are `TauCeti.DiagonalizableGroup.weightSpace_eq_bot_of_injective` and
+  `TauCeti.DiagonalizableGroup.weightSpace_eq_bot_of_surjective`.
 * `TauCeti.DiagonalizableGroup.endOfPoint_tmul_of_mem_weightSpace`: a monoid-algebra point acts on
   the `x`-weight submodule by multiplication by its value on `x`; for a commutative group `X`,
   this is the corresponding action of a point of `D(X)`.
@@ -106,8 +116,7 @@ specialization to the adjoint representation.
 * `TauCeti.DiagonalizableGroup.exists_finite_subcomodule_weightSpace_ne_bot`: every weight in the
   image of `π` occurs in a finitely generated comodule.
 * `TauCeti.DiagonalizableGroup.map_det_coefficientMatrix_of_forall_mem_weightSpace`: the
-  determinant of a finite free comodule of pure weight `x` restricts to `x ^ n`, where `n` is the
-  rank.
+  determinant of a comodule with a finite basis of vectors of weights `x i` restricts to `∏ i, x i`.
 * `CoalgHom.exists_basis_mem_weightSpace_and_eigenspace`: joint eigenbases of a diagonalizable group
   and a semisimple endomorphism preserving its weight spaces.
 
@@ -182,6 +191,30 @@ theorem isInternal_weightSpace (π : C →ₗc[R] MonoidAlgebra R X) :
     DirectSum.IsInternal (weightSpace V π) :=
   letI : Comodule R (MonoidAlgebra R X) V := Comodule.Corestrict (M := V) π
   Comodule.isInternal_weightSpace R X V
+
+/-- Each weight submodule is a direct summand of the comodule, complemented by the sum of the other
+weight submodules. -/
+theorem isCompl_weightSpace (π : C →ₗc[R] MonoidAlgebra R X) (x : X) :
+    IsCompl (weightSpace V π x) (⨆ (y) (_ : y ≠ x), weightSpace V π y) :=
+  have h := isInternal_weightSpace V π
+  h.submodule_iSupIndep.isCompl_biSup_ne h.submodule_iSup_eq_top x
+
+/-- The weight submodules of a projective comodule are projective, as ranges of the weight
+projections. -/
+instance projective_weightSpace [Module.Projective R V] (π : C →ₗc[R] MonoidAlgebra R X) (x : X) :
+    Module.Projective R (weightSpace V π x) := by
+  let : Comodule R (MonoidAlgebra R X) V := Comodule.Corestrict (M := V) π
+  rw [weightSpace_eq_comoduleWeightSpace, ← Comodule.range_weightProj]
+  exact LinearMap.IsIdempotentElem.projective_range
+    (LinearMap.ext (Comodule.weightProj_weightProj_self x))
+
+/-- The weight submodules of a finitely generated comodule are finitely generated, as ranges of the
+weight projections. -/
+instance finite_weightSpace [Module.Finite R V] (π : C →ₗc[R] MonoidAlgebra R X) (x : X) :
+    Module.Finite R (weightSpace V π x) := by
+  let : Comodule R (MonoidAlgebra R X) V := Comodule.Corestrict (M := V) π
+  rw [weightSpace_eq_comoduleWeightSpace, ← Comodule.range_weightProj]
+  infer_instance
 
 /-- The weight projections of the comodule corestricted along `π` are contractions of the original
 coaction: the projection onto the `x`-weight submodule contracts the coaction against the
@@ -529,6 +562,34 @@ theorem weightSpace_eq_map_of_surjective (π : C →ₗc[R] MonoidAlgebra R X)
     weightSpace W π x = (weightSpace V π x).map f.toLinearMap :=
   ((isStrict_weightSpace π f).map_eq_of_surjective hf x).symm
 
+/-- A character with zero weight submodule in the target of an injective comodule morphism has zero
+weight submodule in its source. -/
+theorem weightSpace_eq_bot_of_injective (π : C →ₗc[R] MonoidAlgebra R X)
+    {f : Comodule.Hom R C V W} (hf : Function.Injective f) {x : X}
+    (hW : weightSpace W π x = ⊥) : weightSpace V π x = ⊥ :=
+  (Submodule.eq_bot_iff _).mpr fun _ hv ↦ hf <|
+    ((Submodule.eq_bot_iff _).mp hW _ (map_mem_weightSpace π f hv)).trans (map_zero f).symm
+
+/-- A character with zero weight submodule in the source of a surjective comodule morphism has zero
+weight submodule in its target. -/
+theorem weightSpace_eq_bot_of_surjective (π : C →ₗc[R] MonoidAlgebra R X)
+    {f : Comodule.Hom R C V W} (hf : Function.Surjective f) {x : X}
+    (hV : weightSpace V π x = ⊥) : weightSpace W π x = ⊥ := by
+  rw [weightSpace_eq_map_of_surjective π f hf, hV, Submodule.map_bot]
+
+/-- **Weights of an extension.** For an exact sequence `U → V → W` of comodules, a character with
+zero weight submodules in `U` and in `W` has zero weight submodule in `V`. -/
+theorem weightSpace_eq_bot_of_exact {U : Type*} [AddCommMonoid U] [Module R U] [Comodule R C U]
+    (π : C →ₗc[R] MonoidAlgebra R X) {f : Comodule.Hom R C U V} {g : Comodule.Hom R C V W}
+    (hfg : Function.Exact f g) {x : X} (hU : weightSpace U π x = ⊥)
+    (hW : weightSpace W π x = ⊥) : weightSpace V π x = ⊥ := by
+  refine (Submodule.eq_bot_iff _).mpr fun v hv ↦ ?_
+  have hr : v ∈ LinearMap.range f.toLinearMap := (hfg v).mp <|
+    (Submodule.eq_bot_iff _).mp hW _ <| map_mem_weightSpace π g hv
+  -- A vector of weight `x` in the range of `f` is the image of a vector of weight `x`.
+  have hv' := (LinearMap.isStrict_iff.mp (isStrict_weightSpace π f) x).ge ⟨hr, hv⟩
+  rwa [hU, Submodule.map_bot, Submodule.mem_bot] at hv'
+
 variable [Module.Flat R C]
 
 /-- The weight submodules of a subcomodule, with its inherited coaction, are the traces on it of
@@ -630,17 +691,16 @@ theorem exists_finite_subcomodule_weightSpace_ne_bot [CommSemiring R] [Nontrivia
     simp [hyx]
   simpa using hker hmem
 
-/-- If every vector of a finite free comodule has weight `x`, the determinant of its coefficient
-matrix restricts to the character `x ^ n`, where `n` is the rank. -/
+/-- If the vectors of a finite basis of a comodule have weights `x i`, the determinant of its
+coefficient matrix restricts to the character `∏ i, x i`. -/
 theorem map_det_coefficientMatrix_of_forall_mem_weightSpace [CommRing R] [CommRing C]
     [Bialgebra R C] [CommMonoid X] [AddCommMonoid W] [Module R W] [Comodule R C W] {ι : Type*}
-    [Fintype ι] [DecidableEq ι] (π : C →ₐc[R] MonoidAlgebra R X) {x : X}
-    (hW : ∀ w : W, w ∈ weightSpace W π.toCoalgHom x) (b : Module.Basis ι R W) :
-    π (Comodule.coefficientMatrix (C := C) b).det =
-      MonoidAlgebra.single (x ^ Fintype.card ι) 1 := by
+    [Fintype ι] [DecidableEq ι] (π : C →ₐc[R] MonoidAlgebra R X) (b : Module.Basis ι R W)
+    {x : ι → X} (hb : ∀ i, b i ∈ weightSpace W π.toCoalgHom (x i)) :
+    π (Comodule.coefficientMatrix (C := C) b).det = MonoidAlgebra.single (∏ i, x i) 1 := by
   have hmap : (Comodule.coefficientMatrix (C := C) b).map π.toAlgHom =
-      Matrix.diagonal fun _ ↦ MonoidAlgebra.single x 1 := Matrix.ext fun i j ↦ by
-    have h := map_matrixCoefficient_of_mem_weightSpace π.toCoalgHom (hW (b j)) (b.coord i)
+      Matrix.diagonal fun i ↦ MonoidAlgebra.single (x i) 1 := Matrix.ext fun i j ↦ by
+    have h := map_matrixCoefficient_of_mem_weightSpace π.toCoalgHom (hb j) (b.coord i)
     rw [BialgHom.toCoalgHom_apply] at h
     rw [Matrix.map_apply, Comodule.coefficientMatrix_apply, BialgHom.coe_toAlgHom, h,
       Module.Basis.coord_apply, Module.Basis.repr_self, Matrix.diagonal_apply,
@@ -648,8 +708,8 @@ theorem map_det_coefficientMatrix_of_forall_mem_weightSpace [CommRing R] [CommRi
     rcases eq_or_ne i j with rfl | hij
     · simp
     · simp [hij]
-  rw [← BialgHom.coe_toAlgHom, AlgHom.map_det, AlgHom.mapMatrix_apply, hmap, Matrix.det_diagonal,
-    Finset.prod_const, Finset.card_univ, MonoidAlgebra.single_pow, one_pow]
+  rw [← BialgHom.coe_toAlgHom, AlgHom.map_det, AlgHom.mapMatrix_apply, hmap, Matrix.det_diagonal]
+  simpa only [MonoidAlgebra.of_apply] using (map_prod (MonoidAlgebra.of R X) x Finset.univ).symm
 
 end MatrixCoefficient
 

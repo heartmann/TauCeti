@@ -75,10 +75,17 @@ equivalence.
 
 ## Main declarations
 
+* `CategoryTheory.Functor.map_rightMate_of_evaluation` and
+  `CategoryTheory.Functor.map_leftMate_of_evaluation` transport mates along a lax monoidal
+  functor when the evaluations agree after applying the tensor and unit maps.
+* `CategoryTheory.Functor.map_rightAdjointMate` and `CategoryTheory.Functor.map_leftAdjointMate`:
+  a strong monoidal functor sends the adjoint mates `fᘁ` and `ᘁf` to the mates of the image of `f`
+  for the image pairings.
 * `CategoryTheory.Functor.mapExactPairing`: the image of an exact pairing under a strong monoidal
   functor, with evaluation and coevaluation computed by
   `CategoryTheory.Functor.mapExactPairing_evaluation` and
-  `CategoryTheory.Functor.mapExactPairing_coevaluation`;
+  `CategoryTheory.Functor.mapExactPairing_coevaluation`, and computed for composites by
+  `CategoryTheory.Functor.mapExactPairing_comp`;
 * `CategoryTheory.Functor.mapExactPairing_unit_coevaluation` and
   `CategoryTheory.Functor.mapExactPairing_unit_evaluation`: the image of the pairing of the unit
   with itself, in terms of the unit comparison of `F`;
@@ -91,6 +98,8 @@ equivalence.
   image of the evaluation of `(ᘁR, R)`;
 * `CategoryTheory.Functor.mapHasLeftDual` and `CategoryTheory.Functor.mapHasRightDual`: the image
   of an object with a left or right dual has the image of that dual as a dual;
+* `CategoryTheory.Functor.nonempty_hasRightDual_of_essImage`: if every object of `C` has a right
+  dual, then so does every object in the essential image of `F`;
 * `CategoryTheory.Functor.mapRightDualIso`: the comparison `F.obj Xᘁ ≅ (F.obj X)ᘁ`, characterized
   by `CategoryTheory.Functor.mapRightDualIso_hom_whiskerRight_evaluation`, natural by
   `CategoryTheory.Functor.mapRightDualIso_hom_naturality`, and computed for identities and
@@ -125,6 +134,10 @@ equivalence.
   isomorphism from the identity to the fourth right dual functor, and to
   `CategoryTheory.Iso.hom_app_rightDual_of_doubleRightDual` for one to the double right dual
   functor;
+* `TauCeti.doubleRightDualFunctor_mapExactPairing`: the double right dual functor carries the chosen
+  pairing `(X, Xᘁ)` to the chosen pairing of `Xᘁᘁ`, and
+  `TauCeti.doubleRightDualFunctor_comp_mapExactPairing`, its form after a further strong monoidal
+  functor;
 * `CategoryTheory.Functor.mapDoubleRightDualIso`: the bidual comparison
   `F.obj Xᘁᘁ ≅ (F.obj X)ᘁᘁ`, characterized by
   `CategoryTheory.Functor.mapDoubleRightDualIso_hom_whiskerRight_evaluation`, natural by
@@ -140,7 +153,8 @@ equivalence.
   `CategoryTheory.Functor.isIso_map_dualTensorIhom_app`: the dual-tensor comparison under a
   strong monoidal functor;
 * `TauCeti.SendsSelfDuality`: a strong monoidal functor sends one self-duality to another
-  along an isomorphism.
+  along an isomorphism, preserved by composition (`TauCeti.SendsSelfDuality.comp`) and by passing
+  to the inverse of a monoidal equivalence (`TauCeti.SendsSelfDuality.inverse`).
 -/
 
 public section
@@ -154,6 +168,35 @@ universe v₁ v₂ u₁ u₂
 
 variable {C : Type u₁} [Category.{v₁} C] [MonoidalCategory C]
 variable {D : Type u₂} [Category.{v₂} D] [MonoidalCategory D]
+section Mate
+
+variable (F : C ⥤ D) [F.LaxMonoidal] (u : F.obj (𝟙_ C) ⟶ 𝟙_ D)
+    {X X' Y Y' : C}
+
+/-- A lax monoidal functor preserves right mates when both evaluations are transported
+by the tensor comparison and the same map from the image of the unit. -/
+theorem map_rightMate_of_evaluation (pX : ExactPairing X X') (pY : ExactPairing Y Y')
+    (qX : ExactPairing (F.obj X) (F.obj X')) (qY : ExactPairing (F.obj Y) (F.obj Y'))
+    (hX : ε_ (F.obj X) (F.obj X') = μ F X' X ≫ F.map (ε_ X X') ≫ u)
+    (hY : ε_ (F.obj Y) (F.obj Y') = μ F Y' Y ≫ F.map (ε_ Y Y') ≫ u) (f : X ⟶ Y) :
+    F.map (ExactPairing.rightMate pX pY f) = ExactPairing.rightMate qX qY (F.map f) := by
+  apply ExactPairing.rightHom_ext (X := F.obj X)
+  rw [ExactPairing.rightMate_comp_evaluation, hX, hY, μ_natural_left_assoc,
+    μ_natural_right_assoc, ← F.map_comp_assoc, ExactPairing.rightMate_comp_evaluation,
+    F.map_comp, Category.assoc]
+
+/-- A lax monoidal functor preserves left mates under the same compatibility of evaluations. -/
+theorem map_leftMate_of_evaluation (pX : ExactPairing X' X) (pY : ExactPairing Y' Y)
+    (qX : ExactPairing (F.obj X') (F.obj X)) (qY : ExactPairing (F.obj Y') (F.obj Y))
+    (hX : ε_ (F.obj X') (F.obj X) = μ F X X' ≫ F.map (ε_ X' X) ≫ u)
+    (hY : ε_ (F.obj Y') (F.obj Y) = μ F Y Y' ≫ F.map (ε_ Y' Y) ≫ u) (f : X ⟶ Y) :
+    F.map (ExactPairing.leftMate pX pY f) = ExactPairing.leftMate qX qY (F.map f) := by
+  have h := F.map_rightMate_of_evaluation u pY pX qY qX hY hX (ExactPairing.leftMate pX pY f)
+  rw [ExactPairing.rightMate_leftMate] at h
+  rw [h, ExactPairing.leftMate_rightMate]
+
+end Mate
+
 variable (F : C ⥤ D) [F.Monoidal]
 
 /-- The image of an exact pairing under a strong monoidal functor `F`. The evaluation of
@@ -195,6 +238,51 @@ theorem mapExactPairing_coevaluation (X Y : C) [ExactPairing X Y] :
     @ExactPairing.coevaluation D _ _ (F.obj X) (F.obj Y) (F.mapExactPairing X Y) =
       ε F ≫ F.map (η_ X Y) ≫ δ F X Y :=
   (rfl)
+
+/-- The image pairing of an exact pairing under a composite of strong monoidal functors is the
+image under the second functor of its image pairing under the first. -/
+theorem mapExactPairing_comp {E : Type*} [Category* E] [MonoidalCategory E] (F : C ⥤ D)
+    [F.Monoidal] (G : D ⥤ E) [G.Monoidal] (X Y : C) [ExactPairing X Y] :
+    (F ⋙ G).mapExactPairing X Y =
+      @Functor.mapExactPairing _ _ _ _ _ _ G _ _ _ (F.mapExactPairing X Y) := by
+  apply ExactPairing.ext_of_evaluation_eq
+  rw [mapExactPairing_evaluation]
+  -- The evaluation of the iterated image pairing is stated for the instance `F.mapExactPairing`,
+  -- which `rw` does not find behind the objects `(F ⋙ G).obj X`.
+  erw [mapExactPairing_evaluation (F := G), mapExactPairing_evaluation (F := F)]
+  simp
+
+/-- A strong monoidal functor sends a right mate to the right mate for the image pairings. -/
+theorem map_rightMate (F : C ⥤ D) [F.Monoidal] {X X' Y Y' : C}
+    (pX : ExactPairing X X') (pY : ExactPairing Y Y') (f : X ⟶ Y) :
+    F.map (ExactPairing.rightMate pX pY f) =
+      ExactPairing.rightMate (F.mapExactPairing X X') (F.mapExactPairing Y Y') (F.map f) :=
+  F.map_rightMate_of_evaluation (η F) pX pY _ _ (mapExactPairing_evaluation X X')
+    (mapExactPairing_evaluation Y Y') f
+
+/-- A strong monoidal functor sends the right adjoint mate `fᘁ` to the right mate of the image of
+`f` for the image pairings. -/
+theorem map_rightAdjointMate (F : C ⥤ D) [F.Monoidal] {X Y : C} [HasRightDual X] [HasRightDual Y]
+    (f : X ⟶ Y) :
+    F.map (fᘁ) =
+      ExactPairing.rightMate (F.mapExactPairing X Xᘁ) (F.mapExactPairing Y Yᘁ) (F.map f) := by
+  rw [TauCeti.rightAdjointMate_eq_rightMate, F.map_rightMate]
+
+/-- A strong monoidal functor sends a left mate to the left mate for the image pairings. -/
+theorem map_leftMate (F : C ⥤ D) [F.Monoidal] {X X' Y Y' : C}
+    (pX : ExactPairing X' X) (pY : ExactPairing Y' Y) (f : X ⟶ Y) :
+    F.map (ExactPairing.leftMate pX pY f) =
+      ExactPairing.leftMate (F.mapExactPairing X' X) (F.mapExactPairing Y' Y) (F.map f) :=
+  F.map_leftMate_of_evaluation (η F) pX pY _ _ (mapExactPairing_evaluation X' X)
+    (mapExactPairing_evaluation Y' Y) f
+
+/-- A strong monoidal functor sends the left adjoint mate `ᘁf` to the left mate of the image of `f`
+for the image pairings. -/
+theorem map_leftAdjointMate (F : C ⥤ D) [F.Monoidal] {X Y : C} [HasLeftDual X] [HasLeftDual Y]
+    (f : X ⟶ Y) :
+    F.map (ᘁf) =
+      ExactPairing.leftMate (F.mapExactPairing (ᘁX) X) (F.mapExactPairing (ᘁY) Y) (F.map f) := by
+  rw [TauCeti.leftAdjointMate_eq_leftMate, F.map_leftMate]
 
 /-- The image of the unit pairing `(𝟙_ C, 𝟙_ C)` under `F` has as coevaluation the inverse right
 unitor followed by the tensor square of the unit comparison of `F`. -/
@@ -304,6 +392,15 @@ theorem mapHasRightDual_rightDual (X : C) [HasRightDual X] :
     @HasRightDual.rightDual D _ _ (F.obj X) (F.mapHasRightDual X) = F.obj (Xᘁ) :=
   (rfl)
 
+variable (F) in
+/-- Let `F` be a strong monoidal functor on a category with right duals. Then every object in the
+essential image of `F` has a right dual. -/
+theorem nonempty_hasRightDual_of_essImage [RightRigidCategory C] {Y : D} (hY : F.essImage Y) :
+    Nonempty (HasRightDual Y) := by
+  obtain ⟨X, ⟨e⟩⟩ := hY
+  let := F.mapExactPairing X Xᘁ
+  exact ⟨{ rightDual := F.obj Xᘁ, exact := exactPairingCongrLeft e.symm }⟩
+
 /-! ### The comparison between the image of a dual and the dual of an image -/
 
 variable (F)
@@ -357,13 +454,9 @@ of the image of `f`. -/
 theorem mapRightDualIso_hom_naturality {X Y : C} [HasRightDual X] [HasRightDual Y]
     [HasRightDual (F.obj X)] [HasRightDual (F.obj Y)] (f : X ⟶ Y) :
     F.map (fᘁ) ≫ (F.mapRightDualIso X).hom = (F.mapRightDualIso Y).hom ≫ (F.map f)ᘁ := by
-  refine ExactPairing.rightHom_ext (X := F.obj X) ?_
-  -- Both sides evaluate to the image of the evaluation `Yᘁ ◁ f ≫ ε_ Y Yᘁ` of `fᘁ`.
-  have h : F.map (fᘁ ▷ X) ≫ F.map (ε_ X Xᘁ) = F.map (Yᘁ ◁ f) ≫ F.map (ε_ Y Yᘁ) := by
-    rw [← F.map_comp, rightAdjointMate_comp_evaluation, F.map_comp]
-  simp only [comp_whiskerRight, Category.assoc, mapRightDualIso_hom_whiskerRight_evaluation,
-    rightAdjointMate_comp_evaluation, ← whisker_exchange_assoc, μ_natural_left_assoc,
-    μ_natural_right_assoc, reassoc_of% h]
+  rw [F.map_rightAdjointMate, TauCeti.rightAdjointMate_eq_rightMate, mapRightDualIso,
+    mapRightDualIso]
+  exact (ExactPairing.rightDualIso_hom_comp_rightMate _ _ _ _ (F.map f)).symm
 
 /-- Naturality of the inverse of `F.mapRightDualIso`. -/
 @[reassoc]
@@ -415,10 +508,9 @@ theorem rightDualIso_eq_mapIso {X Y₁ Y₂ : C} (p₁ : ExactPairing X Y₁) (p
     (h₂ : @ExactPairing.evaluation _ _ _ _ _ q₂ =
       μ F Y₂ X ≫ F.map (@ExactPairing.evaluation _ _ _ _ _ p₂) ≫ η F) :
     rightDualIso q₁ q₂ = F.mapIso (rightDualIso p₁ p₂) := by
-  refine Iso.ext (@ExactPairing.rightHom_ext _ _ _ (F.obj X) (F.obj Y₂) _ q₂ _ _ ?_)
-  rw [ExactPairing.rightDualIso_hom_whiskerRight_evaluation, h₁, h₂, Functor.mapIso_hom,
-    μ_natural_left_assoc, ← F.map_comp_assoc,
-    ExactPairing.rightDualIso_hom_whiskerRight_evaluation]
+  apply Iso.ext
+  rw [Functor.mapIso_hom, ExactPairing.rightDualIso_hom, ExactPairing.rightDualIso_hom,
+    F.map_rightMate_of_evaluation (η F) p₂ p₁ q₂ q₁ h₂ h₁, F.map_id]
 
 variable (F) in
 /-- A strong monoidal functor carries the comparison
@@ -661,6 +753,38 @@ theorem SendsSelfDuality.comp {E : Type*} [Category* E] [MonoidalCategory E]
     simp only [Category.assoc]
     rw [hF.evaluation]
     exact hG.evaluation
+
+/-- If the functor of a monoidal equivalence `E` sends the self-duality of `g` to that of `W`, then
+the inverse of `E` sends the self-duality of `W` to that of `g`. The identification is the image of
+`e.symm` under `E.inverse`, followed by the inverse unit of `E` at `g`. -/
+theorem SendsSelfDuality.inverse {g : C} [ExactPairing g g] {W : D} [ExactPairing W W]
+    {E : C ≌ D} [E.functor.Monoidal] [E.inverse.Monoidal] [E.IsMonoidal]
+    {e : E.functor.obj g ≅ W} (h : SendsSelfDuality E.functor W e) :
+    SendsSelfDuality E.inverse g (E.inverse.mapIso e.symm ≪≫ (E.unitIso.app g).symm) where
+  coevaluation := by
+    have hδ : ε E.functor ≫ E.functor.map (η_ g g) ≫ δ E.functor g g ≫ (e.hom ⊗ₘ e.hom) =
+        η_ W W := by
+      rw [reassoc_of% h.coevaluation]
+      simp
+    have hε : ε E.inverse ≫ E.inverse.map (ε E.functor) = E.unitIso.hom.app (𝟙_ C) :=
+      E.toAdjunction.ε_comp_map_ε
+    simp only [Iso.trans_inv, Iso.symm_inv, Iso.app_hom, Functor.mapIso_inv,
+      ← tensorHom_comp_tensorHom, Category.assoc, μ_natural]
+    rw [← E.unitIso_hom_app_tensor_comp_inverse_map_δ_functor_assoc,
+      ← E.unit_naturality_assoc, ← hδ]
+    simp [reassoc_of% hε]
+  evaluation := by
+    have hδ : δ E.functor g g ≫ (e.hom ⊗ₘ e.hom) ≫ ε_ W W =
+        E.functor.map (ε_ g g) ≫ η E.functor := by
+      rw [← h.evaluation]
+      simp
+    have hmap := congrArg E.inverse.map hδ
+    simp only [Functor.map_comp] at hmap
+    simp only [Iso.trans_inv, Iso.symm_inv, Iso.app_hom, Functor.mapIso_inv,
+      ← tensorHom_comp_tensorHom, Category.assoc, μ_natural_assoc]
+    rw [← E.unitIso_hom_app_tensor_comp_inverse_map_δ_functor_assoc, reassoc_of% hmap,
+      E.unit_naturality_assoc, E.unitIso_hom_app_comp_inverse_map_η_functor_assoc]
+    simp
 
 end TauCeti
 
@@ -944,6 +1068,32 @@ theorem doubleRightDualFunctor_mapRightDualIso (X : C) :
   -- The object `Xᘁᘁᘁ` now appears both as `(Xᘁᘁ)ᘁ` and as `(Xᘁ)ᘁᘁ`, which agree only up to
   -- unfolding `doubleRightDualFunctor`.
   erw [Category.assoc, Functor.Monoidal.ε_η, Category.comp_id, id_whiskerRight, Category.id_comp]
+
+/-- The image under the double right dual functor of the chosen pairing `(X, Xᘁ)` is the chosen
+pairing `(Xᘁᘁ, Xᘁᘁᘁ)`. -/
+theorem doubleRightDualFunctor_mapExactPairing (X : C) :
+    (doubleRightDualFunctor C).mapExactPairing X Xᘁ =
+      HasRightDual.exact (X := (doubleRightDualFunctor C).obj X) := by
+  apply ExactPairing.ext_of_evaluation_eq
+  rw [Functor.mapExactPairing_evaluation, ← Category.assoc,
+    doubleRightDualFunctor_μ_comp_map_evaluation]
+  -- The object `Xᘁᘁᘁ` appears both as `(Xᘁᘁ)ᘁ` and as `(Xᘁ)ᘁᘁ`, which agree only after unfolding
+  -- `doubleRightDualFunctor`, so `rw` and `simp` do not find the composites.
+  exact (Category.assoc _ _ _).trans
+    ((congrArg (_ ≫ ·) (Functor.Monoidal.ε_η _)).trans (Category.comp_id _))
+
+/-- The image pairing of `(X, Xᘁ)` under the double right dual functor followed by a strong
+monoidal functor `H` is the image under `H` of the chosen pairing `(Xᘁᘁ, Xᘁᘁᘁ)`. -/
+theorem doubleRightDualFunctor_comp_mapExactPairing {D : Type*} [Category* D] [MonoidalCategory D]
+    (H : C ⥤ D) [H.Monoidal] (X : C) :
+    (doubleRightDualFunctor C ⋙ H).mapExactPairing X Xᘁ =
+      @Functor.mapExactPairing _ _ _ _ _ _ H _ _ _
+        (HasRightDual.exact (X := (doubleRightDualFunctor C).obj X)) :=
+  -- The right member is `(Xᘁ)ᘁᘁ` on the left and `(Xᘁᘁ)ᘁ` on the right; these agree only after
+  -- unfolding `doubleRightDualFunctor`, so `rw` does not close the goal.
+  (Functor.mapExactPairing_comp _ H X Xᘁ).trans
+    (congrArg (@Functor.mapExactPairing _ _ _ _ _ _ H _ _ _)
+      (doubleRightDualFunctor_mapExactPairing X))
 
 end TauCeti
 

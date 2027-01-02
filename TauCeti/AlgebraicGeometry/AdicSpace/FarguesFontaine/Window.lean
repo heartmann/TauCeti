@@ -6,9 +6,11 @@ Authors: The Tau Ceti contributors
 module
 
 public import TauCeti.AlgebraicGeometry.AdicSpace.FarguesFontaine.Y
-public import TauCeti.AlgebraicGeometry.AdicSpace.ValuationSpectrum.FractionalBound
+public import TauCeti.AlgebraicGeometry.AdicSpace.ValuationSpectrum.Fractional.Bound
+public import TauCeti.RingTheory.WittVector.Window.Localization
+
 import TauCeti.AlgebraicGeometry.AdicSpace.Cont.DominatingUnit
-import TauCeti.RingTheory.Huber.Adic
+import TauCeti.AlgebraicGeometry.AdicSpace.Spa.RationalSubset.FractionalBound
 
 /-!
 # Frobenius windows in `𝒴 = D(p) ∩ D([ϖ])`
@@ -61,6 +63,10 @@ on which the adic Fargues–Fontaine curve `𝒴 / φ^ℤ` is built.
 * `TauCeti.FarguesFontaine.exists_isRadiusLowerBound_zpow` : every point of `𝒴` has radius between
   consecutive powers of `p`.
 * `TauCeti.FarguesFontaine.iUnion_windowU_union_windowV` : the windows cover `𝒴`.
+* `TauCeti.FarguesFontaine.rationalSubset_windowNumerators` : the set `{v ∈ 𝒴 : q ≤ κ(v) ≤ q'}`,
+  for `q ≠ 0`, is the rational subset `R(T/s)` for the numerators `T`
+  (`TauCeti.WittVector.windowNumerators`) and the denominator `s`
+  (`TauCeti.WittVector.windowDenominator`).
 * `TauCeti.FarguesFontaine.val_preimage_windowU_mem_spaRationalFamily` and its `V` analogue : the
   windows are rational subsets.
 * `TauCeti.FarguesFontaine.isOpen_val_preimage_windowU` and its `V` analogue : the windows are
@@ -93,7 +99,8 @@ public section
 
 namespace TauCeti.FarguesFontaine
 
-open TauCeti.ValuationSpectrum _root_.WittVector Topology _root_.TopologicalSpace
+open TauCeti.ValuationSpectrum TauCeti.WittVector _root_.WittVector Topology
+  _root_.TopologicalSpace
 
 variable (p : ℕ) [Fact p.Prime] {R : Type*} [CommRing R]
 
@@ -148,10 +155,6 @@ theorem isRadiusUpperBound_of_not_isRadiusLowerBound {q : ℚ≥0} {v : Spv (Wit
   rw [isRadiusUpperBound_iff_mem_fracPowGE]
   exact mem_fracPowGE_of_notMem_fracPowLE h
 
-section CharP
-
-variable [CharP R p]
-
 /-- **Frobenius multiplies the radius by `p`, for lower bounds**: `q ≤ κ(φ v)` exactly when
 `q / p ≤ κ(v)`. -/
 theorem isRadiusLowerBound_comap_frobenius_iff (q : ℚ≥0) (v : Spv (WittVector p R)) :
@@ -169,8 +172,6 @@ theorem isRadiusUpperBound_comap_frobenius_iff (q : ℚ≥0) (v : Spv (WittVecto
     comap_frobenius_natCast_pow_vle_teichmuller_pow_iff,
     isRadiusUpperBound_iff_of_eq_div (mul_ne_zero (Fact.out : p.Prime).ne_zero q.den_ne_zero)]
   rw [Nat.cast_mul, mul_comm, ← div_div, NNRat.num_div_den]
-
-end CharP
 
 variable [TopologicalSpace (WittVector p R)]
 
@@ -211,12 +212,11 @@ theorem exists_isRadiusLowerBound_zpow
     {v : Spv (WittVector p R)} (hv : v ∈ spaY p ϖ) :
     ∃ n : ℤ, IsRadiusLowerBound p ϖ ((p : ℚ≥0) ^ n) v ∧
       IsRadiusUpperBound p ϖ ((p : ℚ≥0) ^ (n + 1)) v := by
-  have hpow := exists_pow_vlt_of_mem_spaY hI hv 1
-  rw [pow_one, pow_one] at hpow
+  have hpow := exists_pow_vlt_and_pow_vlt_of_mem_spaY hI hv
   simp only [isRadiusLowerBound_iff_mem_fracPowLE, isRadiusUpperBound_iff_mem_fracPowGE]
   exact exists_mem_fracPowLE_zpow_mem_fracPowGE_zpow
     (by exact_mod_cast (Fact.out : p.Prime).one_lt)
-    (((mem_spa_iff _ v).mp ((mem_spaY_iff p ϖ v).mp hv).1).2 _ (Subring.mem_top _)) hpow.1 hpow.2
+    (vle_one_of_mem_spaY hv _) hpow.1 hpow.2
 
 /-! ### The windows -/
 
@@ -269,39 +269,20 @@ theorem iUnion_windowU_union_windowV
 
 section Rational
 
-/-- An ideal whose radical contains `p` and `[ϖ]` is open for the `(p, [ϖ])`-adic topology. -/
-private theorem isOpen_of_span_le_radical
-    (hI : IsAdic (Ideal.span {(p : WittVector p R), teichmuller p ϖ}))
-    {J : Ideal (WittVector p R)}
-    (hJ : Ideal.span {(p : WittVector p R), teichmuller p ϖ} ≤ J.radical) :
-    IsOpen (J : Set (WittVector p R)) := by
-  have : IsTopologicalRing (WittVector p R) :=
-    hI ▸ (Ideal.span _).nonarchimedean.toIsTopologicalRing
-  have hfg : (Ideal.span {(p : WittVector p R), teichmuller p ϖ}).FG := Submodule.fg_span (by simp)
-  rwa [(Huber.PairOfDefinition.adic _ hI hfg).isOpen_iff_le_radical,
-    Huber.PairOfDefinition.adic_extendedIdealOfDefinition]
-
-/-- The set `{v ∈ 𝒴 : q ≤ κ(v) ≤ q'}`, for `q ≠ 0`, is the intersection of the rational subsets
-`R({[ϖ] ^ b, p ^ a} / p ^ a)` and `R({p ^ a', [ϖ] ^ b'} / [ϖ] ^ b')`, where `q = a / b` and
-`q' = a' / b'` in lowest terms. -/
-private theorem setOf_isRadiusLowerBound_isRadiusUpperBound_eq [DecidableEq (WittVector p R)]
-    {q q' : ℚ≥0} (hq : q ≠ 0) :
-    {v | v ∈ spaY p ϖ ∧ IsRadiusLowerBound p ϖ q v ∧ IsRadiusUpperBound p ϖ q' v} =
-      rationalSubset ⊤ {teichmuller p ϖ ^ q.den, (p : WittVector p R) ^ q.num}
-          ((p : WittVector p R) ^ q.num) ∩
-        rationalSubset ⊤ {(p : WittVector p R) ^ q'.num, teichmuller p ϖ ^ q'.den}
-          (teichmuller p ϖ ^ q'.den) := by
-  have hsupp {v : Spv (WittVector p R)} {x : WittVector p R} {k : ℕ} (hk : k ≠ 0) :
-      ¬ v.toValuativeRel.vle (x ^ k) 0 ↔ x ∉ v.supp := by
-    rw [vle_pow_zero_iff v x hk, mem_supp_iff]
+/-- **The window `{v ∈ 𝒴 : q ≤ κ(v) ≤ q'}` is the rational subset `R(T/s)`**, for `q ≠ 0`, where
+`T = {[ϖ] ^ (b + b'), p ^ (a + a')}` and `s = p ^ a [ϖ] ^ b'` for `q = a / b` and `q' = a' / b'` in
+lowest terms. Off the support of `s`, the inequalities `v([ϖ] ^ (b + b')) ≤ v(s)` and
+`v(p ^ (a + a')) ≤ v(s)` are the radius bounds `v([ϖ]) ^ b ≤ v(p) ^ a` and
+`v(p) ^ a' ≤ v([ϖ]) ^ b'`. -/
+theorem rationalSubset_windowNumerators (hq : q ≠ 0) :
+    rationalSubset (⊤ : Subring (WittVector p R)) (windowNumerators p ϖ q q')
+        (windowDenominator p ϖ q q') =
+      {v | v ∈ spaY p ϖ ∧ IsRadiusLowerBound p ϖ q v ∧ IsRadiusUpperBound p ϖ q' v} := by
+  rw [windowNumerators_eq_annulusNumerators, windowDenominator_eq_annulusDenominator,
+    rationalSubset_annulusNumerators_num_den _ _ _ hq]
   ext v
-  have h₁ := v.toValuativeRel.vle_refl ((p : WittVector p R) ^ q.num)
-  have h₂ := v.toValuativeRel.vle_refl (teichmuller p ϖ ^ q'.den)
-  simp only [Set.mem_ofPred_eq, Set.mem_inter_iff, mem_rationalSubset_iff, mem_spaY_iff,
-    Finset.mem_insert, Finset.mem_singleton, forall_eq_or_imp, forall_eq,
-    hsupp (NNRat.num_ne_zero.mpr hq), hsupp q'.den_ne_zero, IsRadiusLowerBound,
-    IsRadiusUpperBound, mem_fracPowLE, mem_fracPowGE]
-  tauto
+  simp only [Set.mem_ofPred_eq, mem_spaY_iff, isRadiusLowerBound_iff_mem_fracPowLE,
+    isRadiusUpperBound_iff_mem_fracPowGE, and_assoc]
 
 /-- The set `{v ∈ 𝒴 : q ≤ κ(v) ≤ q'}`, for `q ≠ 0`, is a rational subset of
 `Spa(𝕎 R, 𝕎 R)`. -/
@@ -310,25 +291,9 @@ private theorem val_preimage_setOf_mem_spaRationalFamily
     (hq : q ≠ 0) :
     (Subtype.val ⁻¹'
         {v | v ∈ spaY p ϖ ∧ IsRadiusLowerBound p ϖ q v ∧ IsRadiusUpperBound p ϖ q' v} :
-        Set (spa (⊤ : Subring (WittVector p R)))) ∈ spaRationalFamily ⊤ := by
-  classical
-  have : IsTopologicalRing (WittVector p R) :=
-    hI ▸ (Ideal.span _).nonarchimedean.toIsTopologicalRing
-  -- a numerator set containing a power of `p` and a power of `[ϖ]` spans an open ideal
-  have hopen {k l : ℕ} {T : Finset (WittVector p R)} (hk : (p : WittVector p R) ^ k ∈ T)
-      (hl : teichmuller p ϖ ^ l ∈ T) :
-      IsOpen (Ideal.span (T : Set (WittVector p R)) : Set (WittVector p R)) := by
-    refine isOpen_of_span_le_radical hI (Ideal.span_le.mpr ?_)
-    rw [Set.insert_subset_iff, Set.singleton_subset_iff]
-    exact ⟨Ideal.mem_radical_of_pow_mem (Ideal.le_radical (Ideal.subset_span hk)),
-      Ideal.mem_radical_of_pow_mem (Ideal.le_radical (Ideal.subset_span hl))⟩
-  have hfg : (Ideal.span {(p : WittVector p R), teichmuller p ϖ}).FG := Submodule.fg_span (by simp)
-  rw [setOf_isRadiusLowerBound_isRadiusUpperBound_eq hq, Set.preimage_inter]
-  exact inter_mem_spaRationalFamily_of_pairOfDefinition (Huber.PairOfDefinition.adic _ hI hfg)
-    (mem_spaRationalFamily_iff.mpr
-      ⟨_, _, hopen (k := q.num) (l := q.den) (by simp) (by simp), rfl⟩)
-    (mem_spaRationalFamily_iff.mpr
-      ⟨_, _, hopen (k := q'.num) (l := q'.den) (by simp) (by simp), rfl⟩)
+        Set (spa (⊤ : Subring (WittVector p R)))) ∈ spaRationalFamily ⊤ :=
+  mem_spaRationalFamily_iff.mpr ⟨_, _, isOpen_span_windowNumerators hI,
+    congrArg _ (rationalSubset_windowNumerators hq).symm⟩
 
 variable (ϖ) in
 /-- **`U_n` is a rational subset** of `Spa(𝕎 R, 𝕎 R)`, for the `(p, [ϖ])`-adic topology. -/
@@ -498,8 +463,6 @@ theorem disjoint_windowV (hI : IsAdic (Ideal.span {(p : WittVector p R), teichmu
 
 section CharP
 
-variable [CharP R p]
-
 /-- Dividing `p ^ (n + 1)` by `p`, the arithmetic behind the index shift under Frobenius. -/
 private theorem zpow_add_one_div (n : ℤ) : (p : ℚ≥0) ^ (n + 1) / p = (p : ℚ≥0) ^ n := by
   have hp : (p : ℚ≥0) ≠ 0 := Nat.cast_ne_zero.mpr (Fact.out : p.Prime).ne_zero
@@ -508,28 +471,28 @@ private theorem zpow_add_one_div (n : ℤ) : (p : ℚ≥0) ^ (n + 1) / p = (p : 
 /-- **Frobenius shifts the `U` windows**: pulling a point of `U_n` back along Frobenius gives a
 point of `U_(n+1)`. -/
 theorem comap_frobenius_mem_windowU
-    (hI : IsAdic (Ideal.span {(p : WittVector p R), teichmuller p ϖ}))
+    (hφ : Continuous (frobenius : WittVector p R →+* WittVector p R))
     {v : Spv (WittVector p R)} {n : ℤ} (hv : v ∈ windowU p ϖ n) :
     comap frobenius v ∈ windowU p ϖ (n + 1) := by
   obtain ⟨hY, hl, hu⟩ := hv
-  refine ⟨comap_frobenius_mem_spaY hI hY, ?_, ?_⟩
+  refine ⟨comap_frobenius_mem_spaY hφ hY, ?_, ?_⟩
   · rwa [isRadiusLowerBound_comap_frobenius_iff, zpow_add_one_div]
   · rwa [isRadiusUpperBound_comap_frobenius_iff, mul_div_assoc, zpow_add_one_div]
 
 /-- **Frobenius shifts the `V` windows**: pulling a point of `V_n` back along Frobenius gives a
 point of `V_(n+1)`. -/
 theorem comap_frobenius_mem_windowV
-    (hI : IsAdic (Ideal.span {(p : WittVector p R), teichmuller p ϖ}))
+    (hφ : Continuous (frobenius : WittVector p R →+* WittVector p R))
     {v : Spv (WittVector p R)} {n : ℤ} (hv : v ∈ windowV p ϖ n) :
     comap frobenius v ∈ windowV p ϖ (n + 1) := by
   obtain ⟨hY, hl, hu⟩ := hv
-  refine ⟨comap_frobenius_mem_spaY hI hY, ?_, ?_⟩
+  refine ⟨comap_frobenius_mem_spaY hφ hY, ?_, ?_⟩
   · rwa [isRadiusLowerBound_comap_frobenius_iff, mul_div_assoc, zpow_add_one_div]
   · rwa [isRadiusUpperBound_comap_frobenius_iff, zpow_add_one_div]
 
 /-- **Frobenius shifts the `U` windows exactly**: for perfect `R`, a point lies in `U_n` exactly
 when its pullback along Frobenius lies in `U_(n+1)`. -/
-theorem comap_frobenius_mem_windowU_iff [PerfectRing R p]
+theorem comap_frobenius_mem_windowU_iff [CharP R p] [PerfectRing R p]
     (hI : IsAdic (Ideal.span {(p : WittVector p R), teichmuller p ϖ}))
     (v : Spv (WittVector p R)) (n : ℤ) :
     comap frobenius v ∈ windowU p ϖ (n + 1) ↔ v ∈ windowU p ϖ n := by
@@ -539,7 +502,7 @@ theorem comap_frobenius_mem_windowU_iff [PerfectRing R p]
 
 /-- **Frobenius shifts the `V` windows exactly**: for perfect `R`, a point lies in `V_n` exactly
 when its pullback along Frobenius lies in `V_(n+1)`. -/
-theorem comap_frobenius_mem_windowV_iff [PerfectRing R p]
+theorem comap_frobenius_mem_windowV_iff [CharP R p] [PerfectRing R p]
     (hI : IsAdic (Ideal.span {(p : WittVector p R), teichmuller p ϖ}))
     (v : Spv (WittVector p R)) (n : ℤ) :
     comap frobenius v ∈ windowV p ϖ (n + 1) ↔ v ∈ windowV p ϖ n := by
@@ -549,39 +512,41 @@ theorem comap_frobenius_mem_windowV_iff [PerfectRing R p]
 
 /-- Iterating Frobenius `k` times carries `U_n` into `U_(n+k)`. -/
 theorem mapsTo_iterate_comap_frobenius_windowU
-    (hI : IsAdic (Ideal.span {(p : WittVector p R), teichmuller p ϖ})) (n : ℤ) (k : ℕ) :
+    (hφ : Continuous (frobenius : WittVector p R →+* WittVector p R)) (n : ℤ) (k : ℕ) :
     Set.MapsTo (comap frobenius)^[k] (windowU p ϖ n) (windowU p ϖ (n + k)) := by
   induction k with
   | zero => simpa using Set.mapsTo_id _
   | succ k ih =>
     intro v hv
     rw [Function.iterate_succ_apply', Nat.cast_succ, ← add_assoc]
-    exact comap_frobenius_mem_windowU hI (ih hv)
+    exact comap_frobenius_mem_windowU hφ (ih hv)
 
 /-- Iterating Frobenius `k` times carries `V_n` into `V_(n+k)`. -/
 theorem mapsTo_iterate_comap_frobenius_windowV
-    (hI : IsAdic (Ideal.span {(p : WittVector p R), teichmuller p ϖ})) (n : ℤ) (k : ℕ) :
+    (hφ : Continuous (frobenius : WittVector p R →+* WittVector p R)) (n : ℤ) (k : ℕ) :
     Set.MapsTo (comap frobenius)^[k] (windowV p ϖ n) (windowV p ϖ (n + k)) := by
   induction k with
   | zero => simpa using Set.mapsTo_id _
   | succ k ih =>
     intro v hv
     rw [Function.iterate_succ_apply', Nat.cast_succ, ← add_assoc]
-    exact comap_frobenius_mem_windowV hI (ih hv)
+    exact comap_frobenius_mem_windowV hφ (ih hv)
 
 /-- **The `U` windows are wandering**: a nontrivial Frobenius iterate moves `U_n` off itself. -/
 theorem disjoint_image_iterate_comap_frobenius_windowU
     (hI : IsAdic (Ideal.span {(p : WittVector p R), teichmuller p ϖ})) (n : ℤ) {k : ℕ}
     (hk : k ≠ 0) : Disjoint ((comap frobenius)^[k] '' windowU p ϖ n) (windowU p ϖ n) :=
   (disjoint_windowU hI (by omega)).mono_left
-    (mapsTo_iterate_comap_frobenius_windowU hI n k).image_subset
+    (mapsTo_iterate_comap_frobenius_windowU
+      (TauCeti.WittVector.continuous_frobenius hI (Ideal.subset_span (by simp))) n k).image_subset
 
 /-- **The `V` windows are wandering**: a nontrivial Frobenius iterate moves `V_n` off itself. -/
 theorem disjoint_image_iterate_comap_frobenius_windowV
     (hI : IsAdic (Ideal.span {(p : WittVector p R), teichmuller p ϖ})) (n : ℤ) {k : ℕ}
     (hk : k ≠ 0) : Disjoint ((comap frobenius)^[k] '' windowV p ϖ n) (windowV p ϖ n) :=
   (disjoint_windowV hI (by omega)).mono_left
-    (mapsTo_iterate_comap_frobenius_windowV hI n k).image_subset
+    (mapsTo_iterate_comap_frobenius_windowV
+      (TauCeti.WittVector.continuous_frobenius hI (Ideal.subset_span (by simp))) n k).image_subset
 
 /-- **Frobenius acts freely on `𝒴`**: no nontrivial Frobenius iterate fixes a point of `𝒴`. -/
 theorem iterate_comap_frobenius_ne
@@ -594,6 +559,8 @@ theorem iterate_comap_frobenius_ne
       (Set.mem_image_of_mem _ hn) hn
   · exact (disjoint_image_iterate_comap_frobenius_windowV hI n hk).ne_of_mem
       (Set.mem_image_of_mem _ hn) hn
+
+variable [CharP R p]
 
 variable [PerfectRing R p]
 

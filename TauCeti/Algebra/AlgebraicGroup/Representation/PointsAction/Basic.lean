@@ -15,6 +15,7 @@ public import TauCeti.Algebra.Coalgebra.Comodule.MatrixCoefficient.Basic
 public import TauCeti.Algebra.Coalgebra.Comodule.PointAction
 public import TauCeti.Algebra.Coalgebra.Comodule.Weight.Space
 public import TauCeti.Algebra.Coalgebra.Subcomodule.Basic
+public import TauCeti.LinearAlgebra.LinearMap.LocallyFinite
 public import TauCeti.LinearAlgebra.TensorProduct.Basic
 public import Mathlib.LinearAlgebra.GeneralLinearGroup.Basic
 public import Mathlib.LinearAlgebra.Semisimple
@@ -22,6 +23,7 @@ public import Mathlib.LinearAlgebra.Unimodular
 public import Mathlib.RepresentationTheory.Semisimple
 import TauCeti.Algebra.Coalgebra.Comodule.Eigenvalue
 import TauCeti.Algebra.Coalgebra.Comodule.Evaluation
+import TauCeti.Algebra.Coalgebra.Comodule.LocallyFinite
 import TauCeti.Algebra.Coalgebra.Subcomodule.PointSeparation
 import TauCeti.Algebra.Module.Equiv.Basic
 import TauCeti.LinearAlgebra.Eigenspace.JointEigenvector.Basic
@@ -56,13 +58,18 @@ action transports across `R ⊗[R] V ≃ₗ[R] V` to a representation on `V` its
 * `TauCeti.Comodule.basePointsRepresentation` and
   `TauCeti.Comodule.basePointsRepresentation_apply_eq_tensorComponent`: the action of base-valued
   points on the original comodule, computed by contracting the coefficient leg of the coaction.
+* `TauCeti.Comodule.basePointsAction`: the same action, by linear automorphisms of the comodule.
 * `TauCeti.Comodule.lid_endOfPoint`: the equivalence `R ⊗[R] M ≃ₗ[R] M` intertwines the two actions
   of a base-valued point; `TauCeti.Comodule.basePointsRepresentation_eq_conj_endOfPoint` states this
   as a conjugation of endomorphisms.
+* `TauCeti.Comodule.isLocallyFinite_basePointsRepresentation`: over a noetherian ring, base-valued
+  points act by locally finite endomorphisms.
 * `TauCeti.Comodule.mapsTo_endOfPoint_baseChange_iff_basePointsRepresentation`: a base-valued point
   preserves a submodule exactly when it preserves its scalar extension along the identity.
 * `TauCeti.Comodule.isNilpotent_endOfPoint_sub_one_iff`: a base-valued point acts unipotently on
   `R ⊗[R] M` exactly when it acts unipotently on `M`.
+* `TauCeti.Comodule.pointsAction_mapValue_algebraOfId`: the constant `A`-valued point of a
+  base-valued point acts on `A ⊗[R] M` by the base change of its action on `M`.
 * `TauCeti.Comodule.basePointsRepresentation_eq_convolutionAction`: the same action, read in the
   convolution algebra of linear functionals on `H`.
 * `TauCeti.Comodule.basePointsRepresentation_apply_of_mem_weightSpace`: base-valued points act on
@@ -161,7 +168,25 @@ noncomputable def basePointsRepresentation
   (TensorProduct.lid R M).conjRingEquiv.toMonoidHom.comp
     (pointsRepresentation (R := R) (H := H) (A := R) M)
 
+/-- The action of the group of base-valued points on the original comodule by linear
+automorphisms. -/
+noncomputable def basePointsAction (M : Type w) [AddCommMonoid M] [Module R M] [Comodule R H M] :
+    WithConv (H →ₐ[R] R) →* (M ≃ₗ[R] M) :=
+  (LinearMap.GeneralLinearGroup.generalLinearEquiv R M).toMonoidHom.comp
+    (Representation.asGroupHom (basePointsRepresentation (H := H) M))
+
 variable {M : Type w} [AddCommMonoid M] [Module R M] [Comodule R H M]
+
+@[simp]
+theorem basePointsAction_toLinearMap (g : WithConv (H →ₐ[R] R)) :
+    (basePointsAction M g : M →ₗ[R] M) = basePointsRepresentation (H := H) M g := by
+  rw [basePointsAction, MonoidHom.comp_apply, MulEquiv.toMonoidHom_eq_coe, MonoidHom.coe_ofClass,
+    LinearMap.GeneralLinearGroup.generalLinearEquiv_to_linearMap, Representation.asGroupHom_apply]
+
+@[simp]
+theorem basePointsAction_apply (g : WithConv (H →ₐ[R] R)) (m : M) :
+    basePointsAction M g m = basePointsRepresentation (H := H) M g m :=
+  LinearMap.congr_fun (basePointsAction_toLinearMap g) m
 
 /-- A base-valued point acts on `m` by contracting the coefficient leg of its coaction. -/
 theorem basePointsRepresentation_apply (g : WithConv (H →ₐ[R] R)) (m : M) :
@@ -185,6 +210,16 @@ theorem basePointsRepresentation_eq_conj_endOfPoint (g : WithConv (H →ₐ[R] R
     basePointsRepresentation (H := H) M g = (TensorProduct.lid R M).conj (endOfPoint M g.ofConv) :=
   LinearMap.ext fun m ↦ by
     rw [LinearEquiv.conj_apply_apply, lid_endOfPoint, LinearEquiv.apply_symm_apply]
+
+/-- Over a noetherian ring, a base-valued point acts on every comodule by a locally finite
+endomorphism. -/
+theorem isLocallyFinite_basePointsRepresentation {R H M : Type*} [CommRing R] [IsNoetherianRing R]
+    [Semiring H] [HopfAlgebra R H] [AddCommGroup M] [Module R M] [Comodule R H M]
+    (g : WithConv (H →ₐ[R] R)) :
+    LinearMap.IsLocallyFinite (basePointsRepresentation (H := H) M g) :=
+  (Module.End.isLocallyFinite_bot_iff_linearMapIsLocallyFinite.mp
+    (isLocallyFinite_endOfPoint g.ofConv)).of_surjective
+      (TensorProduct.lid R M).surjective (lid_endOfPoint g)
 
 /-- A base-valued point preserves the scalar extension of a submodule along the identity exactly
 when it preserves the submodule. -/
@@ -230,10 +265,7 @@ theorem isUnimodular_basePointsRepresentation_iff
     (g : WithConv (H →ₐ[R] R)) (m : M) :
     Module.IsUnimodular R (basePointsRepresentation (H := H) M g m) ↔
       Module.IsUnimodular R m := by
-  simpa [Representation.asGroupHom_apply] using
-    ((LinearMap.GeneralLinearGroup.generalLinearEquiv R M)
-      (Representation.asGroupHom
-        (basePointsRepresentation (R := R) (H := H) M) g)).isUnimodular_apply_iff (m := m)
+  simpa using (basePointsAction M g).isUnimodular_apply_iff (m := m)
 
 /-- A base-valued point acts on a vector of group-like weight `c` by the scalar `g c`. -/
 theorem basePointsRepresentation_apply_of_mem_weightSpace (g : WithConv (H →ₐ[R] R))
@@ -276,6 +308,20 @@ theorem endOfPoint_mapValue_algebraOfId
   refine LinearMap.restrictScalars_injective R (TensorProduct.ext' fun a m ↦ ?_)
   rw [LinearMap.restrictScalars_apply, LinearMap.restrictScalars_apply,
     endOfPoint_mapValue_algebraOfId_tmul, LinearMap.baseChange_tmul]
+
+variable (M) in
+/-- **Constant points act by base change.** The automorphism of `A ⊗[R] M` given by the constant
+algebra-valued point of a base-valued point is the base change of the automorphism of `M` given by
+`basePointsRepresentation`. -/
+theorem pointsAction_mapValue_algebraOfId {A : Type*} [CommSemiring A] [Algebra R A]
+    (g : WithConv (H →ₐ[R] R)) :
+    pointsAction M (AlgHom.mapValue (Algebra.ofId R A) g) =
+      ((LinearMap.GeneralLinearGroup.generalLinearEquiv R M)
+        (Representation.asGroupHom (basePointsRepresentation (H := H) M) g)).baseChange
+          R A M M := by
+  apply LinearEquiv.toLinearMap_injective
+  rw [pointsAction_toLinearMap, endOfPoint_mapValue_algebraOfId, LinearEquiv.coe_baseChange,
+    LinearMap.GeneralLinearGroup.generalLinearEquiv_to_linearMap, Representation.asGroupHom_apply]
 
 /-- Evaluating a matrix coefficient at a base-valued point pairs the functional with the
 point's action on the vector. -/

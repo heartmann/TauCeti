@@ -6,8 +6,11 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.FieldTheory.IntermediateField.Adjoin.Basic
+public import TauCeti.Dynamics.PeriodicPts.Preperiodic
 public import TauCeti.Dynamics.RationalMap.Action
 public import TauCeti.LinearAlgebra.Projectivization.BaseChange
+
+import TauCeti.Dynamics.RationalMap.GoodReduction
 
 /-!
 # Base change of rational maps of the projective line
@@ -15,7 +18,8 @@ public import TauCeti.LinearAlgebra.Projectivization.BaseChange
 Applying a field embedding to the coefficients of a homogeneous lift induces an injective
 monoid homomorphism on rational maps. The degree is preserved, and evaluation commutes with
 the coordinate map on projective points. Thus the original dynamics agree with the extended
-dynamics on points coming from the smaller field.
+dynamics on points coming from the smaller field. In particular such a point is preperiodic for the
+extended map exactly when it is preperiodic for the original one.
 
 Over an algebraic extension, each rational map descends to some finite intermediate extension.
 Over an algebraic extension of `ℚ` this gives a number field of definition, as used in the
@@ -75,42 +79,27 @@ theorem degree_map (σ : K →+* L) (f : RationalMap K) : (map σ f).degree = f.
 theorem map_ofPolynomial (σ : K →+* L) (p : K[X]) :
     map σ (ofPolynomial p) = ofPolynomial (p.map σ) := by
   rw [← mk_ofPolynomial, map_mk, ← mk_ofPolynomial]
-  apply mk_eq_mk_of_forms_eq
-  funext i
-  fin_cases i <;>
-    simp [HomogeneousLift.forms_ofPolynomial, Polynomial.toTupleMvPolynomial_zero_eq,
-      Polynomial.toTupleMvPolynomial_one_eq, Polynomial.natDegree_map_eq_of_injective σ.injective,
-      Polynomial.homogenize_map]
+  refine mk_eq_mk_of_forms_eq (funext fun i ↦ ?_)
+  rw [HomogeneousLift.forms_map, HomogeneousLift.forms_ofPolynomial,
+    HomogeneousLift.forms_ofPolynomial, Polynomial.toTupleMvPolynomial_map
+      (Polynomial.natDegree_map_eq_of_injective σ.injective p)]
 
 /-- Distinct rational maps stay distinct after any extension of the field. -/
 theorem map_injective (σ : K →+* L) : Function.Injective (map σ) := by
   intro f g h
   induction f with | mk d F => induction g with | mk e G =>
-  have hd := congrArg degree h
-  simp only [degree_map, degree_mk] at hd
-  subst e
-  have hmap : mk (F.map σ) = mk (G.map σ) := by simpa only [map_mk] using h
-  obtain ⟨c, hc⟩ := mk_eq_mk_iff.mp hmap
-  -- Compare the two lifts as projective points in the space of coefficient tuples.
-  let coeffs (H : HomogeneousLift K d) (j : Fin 2 × (Fin 2 →₀ ℕ)) :=
-    (H.forms j.1).coeff j.2
-  have coeffs_ne_zero (H : HomogeneousLift K d) : coeffs H ≠ 0 := by
-    intro hz
-    apply H.forms_ne_zero
-    funext i
-    exact MvPolynomial.ext _ _ fun m ↦ by simpa [coeffs] using congrFun hz (i, m)
-  have hproj :
-      σ.mapProjective (Projectivization.mk K (coeffs G) (coeffs_ne_zero G)) =
-        σ.mapProjective (Projectivization.mk K (coeffs F) (coeffs_ne_zero F)) := by
-    rw [RingHom.mapProjective_mk, RingHom.mapProjective_mk, Projectivization.mk_eq_mk_iff]
-    refine ⟨c, funext fun j ↦ ?_⟩
-    simpa [coeffs, Units.smul_def, smul_eq_C_mul, coeff_C_mul, coeff_map] using
-      congrArg (fun H : HomogeneousLift L d ↦ (H.forms j.1).coeff j.2) hc
-  obtain ⟨a, ha⟩ := (Projectivization.mk_eq_mk_iff _ _ _ _ _).mp
-    (σ.mapProjective_injective hproj)
-  apply mk_eq_mk_iff.mpr
-  refine ⟨a, HomogeneousLift.forms_injective (funext fun i ↦ MvPolynomial.ext _ _ fun m ↦ ?_)⟩
-  simpa [coeffs, Units.smul_def, smul_eq_C_mul, coeff_C_mul] using congrFun ha (i, m)
+  obtain rfl : d = e := by simpa using congrArg degree h
+  let := σ.toAlgebra
+  -- Over the field `K` every nonzero coefficient is a unit, so the forms of a lift are a normalized
+  -- model of its extension.
+  have hmodel (H : HomogeneousLift K d) : (H.map σ).IsNormalizedModel H.forms := by
+    obtain ⟨i, hi⟩ := Function.ne_iff.mp H.forms_ne_zero
+    obtain ⟨m, hm⟩ := ne_zero_iff.mp hi
+    exact ⟨fun j ↦ (H.forms_map σ j).symm, i, m, hm.isUnit⟩
+  rw [map_mk, map_mk, (hmodel F).mk_eq_mk_iff (hmodel G)] at h
+  obtain ⟨u, hu⟩ := h
+  exact mk_eq_mk_iff.mpr ⟨u, HomogeneousLift.forms_injective <| by
+    simpa only [HomogeneousLift.forms_smul, Units.smul_def] using hu⟩
 
 /-- Extending a point and evaluating the extended map gives the extension of its image. -/
 @[simp]
@@ -125,6 +114,15 @@ theorem toEnd_map_mapProjective (σ : K →+* L) (f : RationalMap K) (P : ℙ K 
 theorem semiconj_mapProjective (σ : K →+* L) (f : RationalMap K) :
     Function.Semiconj σ.mapProjective (toEnd f) (toEnd (map σ f)) :=
   fun P ↦ (toEnd_map_mapProjective σ f P).symm
+
+/-- Extending the field of coefficients neither creates nor destroys preperiodicity: `σ P` is
+preperiodic for the base change of `f` along `σ` if and only if `P` is preperiodic for `f`. -/
+@[simp]
+theorem isPreperiodicPt_map_mapProjective_iff (σ : K →+* L) {f : RationalMap K}
+    {P : ℙ K (Fin 2 → K)} :
+    Function.IsPreperiodicPt (toEnd (map σ f)) (σ.mapProjective P) ↔
+      Function.IsPreperiodicPt (toEnd f) P :=
+  (semiconj_mapProjective σ f).isPreperiodicPt_iff σ.mapProjective_injective
 
 /-- A rational map over an algebraic extension is the base change of a rational map over some
 finite intermediate extension. -/

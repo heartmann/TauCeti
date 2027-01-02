@@ -8,12 +8,15 @@ module
 public import Mathlib.RingTheory.AlgebraicIndependent.Basic
 public import Mathlib.RingTheory.KrullDimension.Basic
 public import Mathlib.RingTheory.Valuation.Extension
+import Mathlib.RingTheory.KrullDimension.Field
 import TauCeti.Algebra.BigOperators.Finsupp.ZPow
 import TauCeti.Algebra.GroupWithZero.Range
+import TauCeti.GroupTheory.Subgroup.AdditiveRank
 import TauCeti.Order.KrullDimension
 import TauCeti.RingTheory.AlgebraicIndependent.Basic
-import TauCeti.RingTheory.Valuation.Height
 import TauCeti.RingTheory.Valuation.LinearIndependent
+import TauCeti.RingTheory.Valuation.Ramification.Tower
+import TauCeti.RingTheory.Valuation.RationalRank
 import TauCeti.RingTheory.Valuation.ValuationSubring
 
 /-!
@@ -32,6 +35,8 @@ the subgroup of values of elements of `K`, `κ_K` and `κ_L` the residue fields,
 rank `rr` of an abelian group is its rank as a `ℤ`-module. More generally, `trdeg(L / K)` can be
 replaced by `trdeg(E / K)` for a `K`-algebra `E` that approximates `L`: every `y ≠ 0` in `L` has the
 same leading term as the image of an element of `E`. So the inequality holds for a dense subfield.
+The image of `E` may also lie in a valued extension `M` of `L` and approximate the image of `L`
+there, as a dense subfield of `M` does.
 
 It also bounds heights: the height `ringKrullDim W` of a valuation subring `W` of `L` is at most
 the height of its pullback `W ∩ K` plus `trdeg(L / K)`. The coarsenings of `W` form a chain, and
@@ -54,10 +59,17 @@ height when its restriction to `K` does.
   such elements.
 * `Valuation.HasExtension.lift_rank_add_lift_trdeg_le`: the Abhyankar inequality
   `rr(Γ_L / Γ_K) + trdeg(κ_L / κ_K) ≤ trdeg(L / K)`.
+* `Valuation.HasExtension.rank_valueGroup_add_trdeg_le_rank_valueGroup_add_trdeg`: the same
+  inequality with the value groups of the valuation subrings of `K` and `L`, in the additive form
+  `rr(Γ_L) + trdeg(κ_L / κ_K) ≤ rr(Γ_K) + trdeg(L / K)`, in `ℕ∞`.
 * `Valuation.HasExtension.lift_rank_add_lift_trdeg_le_of_forall_exists_map_sub_lt`: the same with
   `trdeg(E / K)` on the right, for a `K`-algebra `E` that approximates `L`.
+* `Valuation.HasExtension.lift_rank_add_lift_trdeg_le_of_forall_exists_map_sub_algebraMap_lt`: the
+  same for a `K`-algebra `E` that approximates the image of `L` in a valued extension `M`.
 * `ValuationSubring.ringKrullDim_le_ringKrullDim_comap_add`: the height bound
   `ht W ≤ ht (W ∩ K) + trdeg(L / K)`.
+* `LTSeries.length_le_toENat_trdeg_of_comap_eq_top`: a strict chain of valuation subrings
+  of `L` whose least member is trivial on `K` has length at most `trdeg(L / K)`.
 
 ## Implementation notes
 
@@ -270,6 +282,63 @@ private lemma map_prod_ne_of_linearIndependent {ι : Type*}
   simpa only [Finsupp.linearCombination_apply, Finsupp.sum, ← hg, ofMul_prod, ofMul_zpow,
     ofMul_one] using congrArg Additive.ofMul hmem
 
+/-- **The Abhyankar inequality for an approximating algebra in an extension.** Let `vL` extend
+`vK` and `vM` extend `vL`, and let `f : E → M` be a map of `K`-algebras approximating the image of
+`L` in `M`: every nonzero `y : L` has some `a : E` with `vM (f a - y) < vM y`. Then the rational
+rank of `Γ_L / Γ_K` plus the transcendence degree of the residue field extension of `L / K` is at
+most the transcendence degree of `E` over `K`. For example, `E` can be a subfield of an extension
+`M` of `L` that is dense for the topology of `vM`. -/
+theorem lift_rank_add_lift_trdeg_le_of_forall_exists_map_sub_algebraMap_lt {M : Type*} [Field M]
+    [Algebra K M] [Algebra L M] [IsScalarTower K L M] {Γ₂ : Type*}
+    [LinearOrderedCommGroupWithZero Γ₂] (vM : Valuation M Γ₂) [vL.HasExtension vM]
+    {E : Type w} [CommRing E] [Algebra K E] (f : E →ₐ[K] M)
+    (hf : ∀ y : L, y ≠ 0 → ∃ a : E, vM (f a - algebraMap L M y) < vM (algebraMap L M y)) :
+    Cardinal.lift.{max v w} (Module.rank ℤ (Additive (vL.valueGroup ⧸
+      (vL.comap (algebraMap K L)).valueGroup.subgroupOf vL.valueGroup))) +
+      Cardinal.lift.{max u w} (Algebra.trdeg (ResidueField K₀) (ResidueField L₀)) ≤
+      Cardinal.lift.{max u v} (Algebra.trdeg K E) := by
+  classical
+  have := HasExtension.comp vK vL vM
+  rw [Module.rank_def, Algebra.trdeg, Cardinal.lift_iSup Cardinal.bddAbove_of_small,
+    Cardinal.lift_iSup Cardinal.bddAbove_of_small,
+    Cardinal.ciSup_add_ciSup _ Cardinal.bddAbove_of_small _ Cardinal.bddAbove_of_small]
+  refine ciSup_le' fun s ↦ ciSup_le' fun t ↦ ?_
+  -- Lift the elements of `s` to elements of `L` with the given values.
+  choose g hg using fun q : s.val ↦ QuotientGroup.mk_surjective (Additive.toMul q.val)
+  have hrange (q : s.val) : ∃ x : L, vL x = ((g q : Γ₁ˣ) : Γ₁) := by
+    obtain ⟨x, hx⟩ := MonoidWithZeroHom.mem_valueGroup_iff.1 (g q).property
+    exact ⟨x, by rwa [coe_toMonoidWithZeroHom] at hx⟩
+  choose x hx using hrange
+  have hx' := map_prod_ne_of_linearIndependent vL (q := fun q : s.val ↦ q.val) s.property
+    (fun q ↦ by rw [hg, ofMul_toMul]) hx
+  -- Replace them by elements of `E` whose images in `M` have the same values.
+  have happrox (q : s.val) : ∃ a : E, vM (f a) = vM (algebraMap L M (x q)) := by
+    have hne : x q ≠ 0 := vL.ne_zero_iff.1 (by rw [hx]; exact Units.ne_zero _)
+    obtain ⟨a, ha⟩ := hf _ hne
+    exact ⟨a, vM.map_eq_of_sub_lt ha⟩
+  choose a ha using happrox
+  have ha' (n : s.val →₀ ℤ) (hn : n ≠ 0) (c : K) :
+      vM (n.prod fun i k ↦ f (a i) ^ k) ≠ vM (algebraMap K M c) := by
+    intro h
+    refine hx' n hn c ((HasExtension.val_map_eq_iff vL vM _ _).1 ?_)
+    rw [← IsScalarTower.algebraMap_apply, ← h]
+    simp [Finsupp.prod, ha]
+  -- Lift the elements of `t` to elements of `E` whose images in `M` have the image residues.
+  choose y hy₀ hy using fun j : t.val ↦
+    exists_residue_eq_algebraMap_of_forall_exists_map_sub_lt vL vM f (fun z hz ↦
+      (hf z (vL.ne_zero_iff.1 (hz ▸ one_ne_zero))).imp fun _ ha ↦
+        ha.trans_eq ((val_map_eq_one_iff vL vM z).2 hz)) j.val
+  have hy' : AlgebraicIndependent (ResidueField K₀)
+      fun j ↦ residue vM.valuationSubring ⟨f (y j), hy₀ j⟩ := by
+    rw [funext hy]
+    exact t.property.map' (f := IsScalarTower.toAlgHom _ _ _) (RingHom.injective _)
+  -- The family is algebraically independent in `E` because its image in `M` is.
+  have hxy : AlgebraicIndependent K (Sum.elim a y) := by
+    refine AlgebraicIndependent.of_comp f ?_
+    rw [Sum.comp_elim]
+    exact algebraicIndependent_sumElim vK vM (y := fun j ↦ ⟨f (y j), hy₀ j⟩) ha' hy'
+  simpa [Cardinal.mk_sum] using hxy.lift_cardinalMk_le_trdeg
+
 /-- **The Abhyankar inequality for an approximating algebra.** Let `vL` extend `vK`, and let
 `f : E → L` be a map of `K`-algebras such that every nonzero `y : L` has some `a : E` with
 `vL (f a - y) < vL y`. Then the rational rank of `Γ_L / Γ_K` plus the transcendence degree of the
@@ -280,33 +349,9 @@ theorem lift_rank_add_lift_trdeg_le_of_forall_exists_map_sub_lt {E : Type w} [Co
     Cardinal.lift.{max v w} (Module.rank ℤ (Additive (vL.valueGroup ⧸
       (vL.comap (algebraMap K L)).valueGroup.subgroupOf vL.valueGroup))) +
       Cardinal.lift.{max u w} (Algebra.trdeg (ResidueField K₀) (ResidueField L₀)) ≤
-      Cardinal.lift.{max u v} (Algebra.trdeg K E) := by
-  classical
-  rw [Module.rank_def, Algebra.trdeg, Cardinal.lift_iSup Cardinal.bddAbove_of_small,
-    Cardinal.lift_iSup Cardinal.bddAbove_of_small,
-    Cardinal.ciSup_add_ciSup _ Cardinal.bddAbove_of_small _ Cardinal.bddAbove_of_small]
-  refine ciSup_le' fun s ↦ ciSup_le' fun t ↦ ?_
-  -- Lift the elements of `s` to elements of `E` with the given values.
-  choose g hg using fun q : s.val ↦ QuotientGroup.mk_surjective (Additive.toMul q.val)
-  have hrange (q : s.val) : ∃ a : E, vL (f a) = ((g q : Γ₁ˣ) : Γ₁) := by
-    obtain ⟨x, hx⟩ := MonoidWithZeroHom.mem_valueGroup_iff.1 (g q).property
-    rw [coe_toMonoidWithZeroHom] at hx
-    obtain ⟨a, ha⟩ := hf x ((Valuation.ne_zero_iff vL).1 (hx ▸ Units.ne_zero _))
-    exact ⟨a, (vL.map_eq_of_sub_lt ha).trans hx⟩
-  choose x hx using hrange
-  choose y hy₀ hy using fun j : t.val ↦ vL.exists_residue_eq_of_forall_exists_map_sub_lt f
-    (fun z hz ↦ (hf z (vL.ne_zero_iff.1 (hz ▸ one_ne_zero))).imp fun _ ha ↦ ha.trans_eq hz) j.val
-  have hx' := map_prod_ne_of_linearIndependent vL (q := fun q : s.val ↦ q.val) s.property
-    (fun q ↦ by rw [hg, ofMul_toMul]) hx
-  have hy' : AlgebraicIndependent (ResidueField K₀) fun j ↦ residue L₀ ⟨f (y j), hy₀ j⟩ := by
-    rw [funext hy]
-    exact t.property
-  -- The family is algebraically independent in `E` because its image in `L` is.
-  have hxy : AlgebraicIndependent K (Sum.elim x y) := by
-    refine AlgebraicIndependent.of_comp f ?_
-    rw [Sum.comp_elim]
-    exact algebraicIndependent_sumElim vK vL (y := fun j ↦ ⟨f (y j), hy₀ j⟩) hx' hy'
-  simpa [Cardinal.mk_sum] using hxy.lift_cardinalMk_le_trdeg
+      Cardinal.lift.{max u v} (Algebra.trdeg K E) :=
+  lift_rank_add_lift_trdeg_le_of_forall_exists_map_sub_algebraMap_lt vK vL vL f fun y hy ↦ by
+    simpa using hf y hy
 
 /-- **The Abhyankar inequality.** If `vL` extends `vK`, then the rational rank of `Γ_L / Γ_K`
 plus the transcendence degree of the residue field extension is at most the transcendence degree
@@ -322,6 +367,49 @@ theorem lift_rank_add_lift_trdeg_le :
     ⟨y, by simpa [pos_iff_ne_zero] using hy⟩
 
 end Valuation.HasExtension
+
+namespace Valuation
+
+variable {K : Type u} {Γ₀ : Type v} [Field K] [LinearOrderedCommGroupWithZero Γ₀]
+
+namespace HasExtension
+
+variable {L : Type*} [Field L] [Algebra K L] {Γ₁ : Type*} [LinearOrderedCommGroupWithZero Γ₁]
+  (vK : Valuation K Γ₀) (vL : Valuation L Γ₁) [vK.HasExtension vL]
+
+/-- **The Abhyankar inequality, additive form.** If `vL` extends `vK`, then the rational rank of
+the value group of `L`, plus the transcendence degree of the residue field extension, is at most
+the rational rank of the value group of `K` plus the transcendence degree of `L / K`:
+`rr(Γ_L) + trdeg(κ_L / κ_K) ≤ rr(Γ_K) + trdeg(L / K)`. The value groups are those of the valuation
+subrings, and the two sides are compared in `ℕ∞`. -/
+theorem rank_valueGroup_add_trdeg_le_rank_valueGroup_add_trdeg :
+    ((Module.rank ℤ (Additive vL.valuationSubring.ValueGroupˣ)).toENat +
+      (Algebra.trdeg (ResidueField vK.valuationSubring)
+        (ResidueField vL.valuationSubring)).toENat : ℕ∞) ≤
+      (Module.rank ℤ (Additive vK.valuationSubring.ValueGroupˣ)).toENat +
+        (Algebra.trdeg K L).toENat := by
+  have h := OrderHomClass.mono Cardinal.toENat (lift_rank_add_lift_trdeg_le vK vL)
+  simp only [map_add, Cardinal.toENat_lift] at h
+  -- `Γ_L` has the rank of `Γ_L / Γ_K` plus the rank of the image `H` of `Γ_K`.
+  set H := (vL.comap (algebraMap K L)).valueGroup.subgroupOf vL.valueGroup
+  have hH := congrArg Cardinal.toENat ((Subgroup.subgroupOfEquivOfLe
+    (valueGroup_comap_le vL (algebraMap K L))).trans (val_isEquiv_comap (vR := vK)
+      (vA := vL)).symm.orderMonoidIso.toMulEquiv).toAdditive.toIntLinearEquiv.lift_rank_eq
+  have hK := congrArg Cardinal.toENat
+    (lift_rank_valueGroup_eq_lift_rank_valueGroup_valuationSubring vK)
+  have hL := congrArg Cardinal.toENat
+    (lift_rank_valueGroup_eq_lift_rank_valueGroup_valuationSubring vL)
+  simp only [Cardinal.toENat_lift] at hH hK hL
+  rw [← hK, ← hL, ← Subgroup.rank_additive_quotient_add_rank_additive H, map_add, hH]
+  calc _ = (Module.rank ℤ (Additive vK.valueGroup)).toENat +
+        ((Module.rank ℤ (Additive (vL.valueGroup ⧸ H))).toENat +
+          (Algebra.trdeg (ResidueField vK.valuationSubring)
+            (ResidueField vL.valuationSubring)).toENat) := by ring
+    _ ≤ _ := add_le_add le_rfl h
+
+end HasExtension
+
+end Valuation
 
 namespace ValuationSubring
 
@@ -420,3 +508,23 @@ theorem ringKrullDim_le_ringKrullDim_comap_add :
   exact Order.krullDim_le_krullDim_add_of_monotone _ (comapIci_mono W) (natCard_le_toENat_trdeg W)
 
 end ValuationSubring
+
+namespace LTSeries
+
+open Order ValuationSubring
+
+/-- A strict chain of valuation subrings of `L` whose least member is trivial on
+`k` has length at most the transcendence degree of `L` over `k`. -/
+theorem length_le_toENat_trdeg_of_comap_eq_top
+    {k L : Type*} [Field k] [Field L] [Algebra k L] (p : LTSeries (ValuationSubring L))
+    (h : p.head.comap (algebraMap k L) = ⊤) :
+    (p.length : ℕ∞) ≤ (Algebra.trdeg k L).toENat := by
+  have hlen : (p.length : ℕ∞) ≤ coheight p.head := length_le_coheight_head
+  have hdim : (p.length : WithBot ℕ∞) ≤ (coheight p.head : WithBot ℕ∞) := by
+    exact_mod_cast hlen
+  rw [coheight_eq_krullDim_Ici, ← ringKrullDim_eq_krullDim_overring] at hdim
+  have hd := p.head.ringKrullDim_le_ringKrullDim_comap_add (K := k)
+  rw [h, ringKrullDim_eq_zero_of_field (⊤ : ValuationSubring k), zero_add] at hd
+  exact_mod_cast hdim.trans hd
+
+end LTSeries
